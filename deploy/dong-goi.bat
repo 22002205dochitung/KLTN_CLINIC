@@ -27,5 +27,5 @@ if errorlevel 1 (echo Nen that bai & pause & exit /b 1)
 
 echo.
 echo Xong! File can tai len VPS: deploy\thct-clinic-deploy.zip
-echo Xem huong dan: deploy\HUONG_DAN_DEPLOY.md
+echo Cai dat tren VPS: giai nen roi chay deploy/setup-vps.sh
 pause
