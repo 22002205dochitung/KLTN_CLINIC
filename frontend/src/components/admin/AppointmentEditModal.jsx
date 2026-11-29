@@ -3,6 +3,7 @@ import axios from 'axios';
 import { API_BASE } from '../../config/api';
 import CalendarPicker from '../common/CalendarPicker';
 
+import Icon from '../common/Icon';
 const pad = (n) => String(n).padStart(2, '0');
 /** DB date (ISO string at local midnight) -> 'YYYY-MM-DD' in local time */
 export const toLocalYmd = (value) => {
@@ -114,7 +115,7 @@ const AppointmentEditModal = ({ appointment, onClose, onSaved }) => {
     <div className="aem-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <form className="aem" role="dialog" aria-modal="true" aria-labelledby="aem-title" onSubmit={save}>
         <div className="aem-head">
-          <h2 id="aem-title">✏️ Sửa lịch hẹn #{appointment.id}</h2>
+          <h2 id="aem-title"><Icon name="edit" size="1em" className="ic-inline" /> Sửa lịch hẹn {appointment.id}</h2>
           <button type="button" className="aem-x" onClick={onClose} aria-label="Đóng">×</button>
         </div>
 
@@ -206,7 +207,7 @@ const AppointmentEditModal = ({ appointment, onClose, onSaved }) => {
           <button type="button" className="aem-btn" onClick={onClose}>Đóng</button>
           {!locked && (
             <button type="submit" className="aem-btn is-primary" disabled={saving}>
-              {saving ? 'Đang lưu…' : '💾 Lưu thay đổi'}
+              {saving ? 'Đang lưu…' : <><Icon name="save" size="1em" className="ic-inline" /> Lưu thay đổi</>}
             </button>
           )}
         </div>

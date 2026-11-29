@@ -1,6 +1,7 @@
 import React from 'react';
 import './CompactBookingPreview.css';
 
+import Icon from '../common/Icon';
 /**
  * CompactBookingPreview - Form nhỏ gọn trên trang chủ
  * Click vào sẽ mở modal form đầy đủ
@@ -9,7 +10,7 @@ const CompactBookingPreview = ({ onOpenFullForm }) => {
   return (
     <div className="compact-booking-preview" onClick={onOpenFullForm}>
       <div className="preview-header">
-        <h3>🏥 Đăng Ký Khám Nhanh</h3>
+        <h3><Icon name="hospital" size="1em" className="ic-inline" /> Đăng Ký Khám Nhanh</h3>
         <p>Điền thông tin để đặt lịch khám bệnh</p>
       </div>
 
@@ -49,12 +50,12 @@ const CompactBookingPreview = ({ onOpenFullForm }) => {
             onOpenFullForm();
           }}
         >
-          📝 Điền Đầy Đủ Thông Tin →
+          <Icon name="note" size="1em" className="ic-inline" /> Điền Đầy Đủ Thông Tin →
         </button>
       </div>
 
       <div className="preview-footer">
-        <p>💡 Click vào form để mở đầy đủ các trường</p>
+        <p><Icon name="bulb" size="1em" className="ic-inline" /> Click vào form để mở đầy đủ các trường</p>
       </div>
     </div>
   );

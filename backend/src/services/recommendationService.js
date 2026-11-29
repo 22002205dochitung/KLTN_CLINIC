@@ -455,6 +455,7 @@ class RecommendationService {
               SUM(booking_source = 'specialty') AS specialty,
               SUM(booking_source = 'slot') AS slot,
               SUM(booking_source = 'followup') AS followup,
+              SUM(booking_source = 'ai') AS ai,
               SUM(booking_source IS NOT NULL AND status IN ('checked_in', 'completed')) AS from_suggestion_attended,
               SUM(booking_source IS NOT NULL) AS from_suggestion
        FROM appointments
@@ -469,7 +470,7 @@ class RecommendationService {
       total_bookings: total,
       from_suggestion: fromSuggestion,
       rate: total ? Math.round((fromSuggestion / total) * 1000) / 10 : 0,
-      by_type: { specialty: n(row.specialty), slot: n(row.slot), followup: n(row.followup) },
+      by_type: { specialty: n(row.specialty), slot: n(row.slot), followup: n(row.followup), ai: n(row.ai) },
       attended_from_suggestion: n(row.from_suggestion_attended)
     };
   }

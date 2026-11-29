@@ -6,6 +6,7 @@ import { API_BASE } from '../../config/api';
 import QueueEstimate from '../appointments/QueueEstimate';
 import './Dashboard.css';
 
+import Icon from '../common/Icon';
 /**
  * PatientDashboard Component - Dashboard for patient role
  * 
@@ -33,11 +34,11 @@ const formatDay = (ymd) => (ymd ? ymd.split('-').reverse().join('/') : '');
 const effectiveStatus = (a) => (a.status === 'booked' && toYMD(a.appointment_date) < toYMD(new Date()) ? 'no_show' : a.status);
 
 const STATUS_TEXT = {
-  booked: { icon: '📅', text: 'Đã xác nhận' },
-  checked_in: { icon: '⏳', text: 'Đã check-in' },
-  completed: { icon: '✅', text: 'Đã khám' },
+  booked: { icon: <Icon name="calendar" size="1em" className="ic-inline" />, text: 'Đã xác nhận' },
+  checked_in: { icon: <Icon name="hourglass" size="1em" className="ic-inline" />, text: 'Đã check-in' },
+  completed: { icon: <Icon name="checkCircle" size="1em" className="ic-inline" />, text: 'Đã khám' },
   cancelled: { icon: '✕', text: 'Đã huỷ' },
-  no_show: { icon: '⚠️', text: 'Không đến' }
+  no_show: { icon: <Icon name="alert" size="1em" className="ic-inline" />, text: 'Không đến' }
 };
 
 const PatientDashboard = ({ onNavigate }) => {
@@ -101,7 +102,7 @@ const PatientDashboard = ({ onNavigate }) => {
   // Each counter opens the page that lists what it counts
   const statCards = [
     {
-      icon: '📅', label: 'Lịch hẹn sắp tới', color: '#26a69a',
+      icon: <Icon name="calendar" size="1em" className="ic-inline" />, label: 'Lịch hẹn sắp tới', color: '#26a69a',
       value: mine.filter((a) => {
         if (a.status !== 'booked') return false;
         const d = new Date(a.appointment_date);
@@ -113,17 +114,17 @@ const PatientDashboard = ({ onNavigate }) => {
       action: () => onNavigate && onNavigate('appointment-history', { filter: 'pending' })
     },
     {
-      icon: '⏳', label: 'Đã check-in, chờ khám', color: '#3b82f6',
+      icon: <Icon name="hourglass" size="1em" className="ic-inline" />, label: 'Đã check-in, chờ khám', color: '#3b82f6',
       value: mine.filter((a) => a.status === 'checked_in').length,
       action: () => onNavigate && onNavigate('appointment-history', { filter: 'pending' })
     },
     {
-      icon: '✅', label: 'Lần khám đã hoàn thành', color: '#10b981',
+      icon: <Icon name="checkCircle" size="1em" className="ic-inline" />, label: 'Lần khám đã hoàn thành', color: '#10b981',
       value: mine.filter((a) => a.status === 'completed').length,
       action: () => onNavigate && onNavigate('appointment-history', { filter: 'completed' })
     },
     {
-      icon: '💰', label: 'Phí khám chưa thanh toán', color: '#ef4444',
+      icon: <Icon name="wallet" size="1em" className="ic-inline" />, label: 'Phí khám chưa thanh toán', color: '#ef4444',
       value: mine.filter((a) => a.status !== 'cancelled' && a.payment_status === 'unpaid').length,
       action: () => onNavigate && onNavigate('payment-history')
     }
@@ -134,7 +135,7 @@ const PatientDashboard = ({ onNavigate }) => {
       id: 'booking',
       title: 'Đặt lịch khám',
       description: 'Đặt lịch khám bệnh với bác sĩ',
-      icon: '📅',
+      icon: <Icon name="calendar" size="1em" className="ic-inline" />,
       color: '#26a69a',
       action: () => onNavigate && onNavigate('booking')
     },
@@ -142,7 +143,7 @@ const PatientDashboard = ({ onNavigate }) => {
       id: 'appointment-history',
       title: 'Lịch hẹn của tôi',
       description: 'Xem, đổi lịch, huỷ lịch và theo dõi số thứ tự',
-      icon: '📋',
+      icon: <Icon name="clipboard" size="1em" className="ic-inline" />,
       color: '#108578',
       action: () => onNavigate && onNavigate('appointment-history')
     },
@@ -150,7 +151,7 @@ const PatientDashboard = ({ onNavigate }) => {
       id: 'my-qr',
       title: 'Mã QR check-in',
       description: 'Đưa mã QR cho lễ tân quét khi đến khám',
-      icon: '📱',
+      icon: <Icon name="phone" size="1em" className="ic-inline" />,
       color: '#108578',
       action: () => onNavigate && onNavigate('my-qr')
     },
@@ -158,7 +159,7 @@ const PatientDashboard = ({ onNavigate }) => {
       id: 'payment-history',
       title: 'Lịch sử thanh toán',
       description: 'Xem các khoản phí khám và tiền thuốc đã trả',
-      icon: '💳',
+      icon: <Icon name="card" size="1em" className="ic-inline" />,
       color: '#f59e0b',
       action: () => onNavigate && onNavigate('payment-history')
     },
@@ -166,7 +167,7 @@ const PatientDashboard = ({ onNavigate }) => {
       id: 'medical-records',
       title: 'Hồ sơ y tế',
       description: 'Xem hồ sơ và kết quả khám',
-      icon: '📁',
+      icon: <Icon name="folder" size="1em" className="ic-inline" />,
       color: '#f093fb',
       action: () => setShowMedicalHistory(true)
     },
@@ -174,7 +175,7 @@ const PatientDashboard = ({ onNavigate }) => {
       id: 'profile',
       title: 'Thông tin cá nhân',
       description: 'Cập nhật thông tin tài khoản',
-      icon: '👤',
+      icon: <Icon name="user" size="1em" className="ic-inline" />,
       color: '#4facfe',
       action: () => onNavigate && onNavigate('profile')
     }
@@ -198,7 +199,7 @@ const PatientDashboard = ({ onNavigate }) => {
       {/* Dashboard Header */}
       <div className="dashboard-header">
         <div className="dashboard-welcome">
-          <h1>Xin chào, {user.fullName}! 👋</h1>
+          <h1>Xin chào, {user.fullName}! <Icon name="hand" size="1em" className="ic-inline" /></h1>
           <p className="dashboard-subtitle">Chào mừng bạn đến với THCT Clinic</p>
         </div>
         <div className="dashboard-user-info">
@@ -246,7 +247,7 @@ const PatientDashboard = ({ onNavigate }) => {
       {/* Today's visits: queue place / expected time (live) */}
       {todayVisits.length > 0 && (
         <div className="dashboard-section today-visit">
-          <h2 className="section-title">🏥 Lượt khám hôm nay</h2>
+          <h2 className="section-title"><Icon name="hospital" size="1em" className="ic-inline" /> Lượt khám hôm nay</h2>
           {todayVisits.map((a) => (
             <div key={a.id} className="today-visit-item">
               <div className="today-visit-meta">
@@ -282,7 +283,7 @@ const PatientDashboard = ({ onNavigate }) => {
       {/* Follow-up visits the doctor asked for (real data from medical records) */}
       {followUps.length > 0 && (
         <div className="dashboard-section">
-          <h2 className="section-title">🔁 Lịch tái khám</h2>
+          <h2 className="section-title"><Icon name="refresh" size="1em" className="ic-inline" /> Lịch tái khám</h2>
           <div className="followup-list">
             {followUps.map((f) => (
               <div key={f.medical_record_id} className={`followup-item ${f.overdue ? 'is-overdue' : ''}`}>
@@ -325,7 +326,7 @@ const PatientDashboard = ({ onNavigate }) => {
         {myAppointments === null ? (
           <p style={{ color: '#6b7280' }}>Đang tải…</p>
         ) : recent.length === 0 ? (
-          <p style={{ color: '#6b7280' }}>📭 Bạn chưa có lịch hẹn nào. Bấm <strong>Đặt lịch khám</strong> để bắt đầu.</p>
+          <p style={{ color: '#6b7280' }}><Icon name="inbox" size="1em" className="ic-inline" /> Bạn chưa có lịch hẹn nào. Bấm <strong>Đặt lịch khám</strong> để bắt đầu.</p>
         ) : (
           <div className="activity-list">
             {recent.map((a) => {

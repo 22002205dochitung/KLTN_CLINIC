@@ -2,30 +2,46 @@ import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { API_BASE } from '../../config/api';
 import './HomeStore.css';
+import Icon from '../common/Icon';
 
 const SLIDES = ['bia.png', 'bia2.png', 'bia3.png'];
-// icon per specialty (matched on the name, works for specialties added later too)
-const DEPT_ICONS = [
-  [/tim/i, '❤️'], [/nhi/i, '🧸'], [/sản|phụ/i, '🤰'], [/mắt/i, '👁️'], [/da/i, '🧴'],
-  [/tai|mũi|họng/i, '👂'], [/ngoại/i, '🩹'], [/răng|nha/i, '🦷'], [/thần kinh/i, '🧠'], [/nội|khám bệnh/i, '🩺']
+// quick promo shown next to the banner (was a strip of 4 boxes under it)
+const PROMO = [
+  ['zap', 'Đặt lịch 30 giây', 'Không cần xếp hàng lấy số'],
+  ['sparkles', 'Gợi ý thông minh', 'Chuyên khoa & giờ phù hợp với bạn'],
+  ['qr', 'Check-in bằng QR', 'Quét mã, nhận số thứ tự ngay'],
+  ['card', 'Thanh toán VietQR', 'Chuyển khoản nhanh, an toàn']
 ];
-const deptIcon = (name) => (DEPT_ICONS.find(([re]) => re.test(name)) || [null, '🏥'])[1];
+// icon per specialty (matched on the name, works for specialties added later too)
+// [match, icon, accent colour]
+const DEPT_ICONS = [
+  [/tim/i, 'heartPulse', '#e11d48'], [/nhi/i, 'baby', '#f59e0b'], [/sản|phụ/i, 'mother', '#db2777'],
+  [/mắt/i, 'eye', '#2563eb'], [/da/i, 'skin', '#ea580c'], [/tai|mũi|họng/i, 'ear', '#7c3aed'],
+  [/ngoại/i, 'bandage', '#0891b2'], [/răng|nha/i, 'tooth', '#0d9488'], [/thần kinh/i, 'brain', '#9333ea'],
+  [/nội|khám bệnh/i, 'stethoscope', '#108578']
+];
+const deptIcon = (name) => {
+  const [, icon, color] = DEPT_ICONS.find(([re]) => re.test(name)) || [null, 'hospital', '#108578'];
+  return { icon, color };
+};
 const shortDept = (name) => String(name).replace(/^Khoa\s+/i, '').replace(/^Khám Bệnh - /i, '');
 const initials = (name) => String(name || '').replace(/^(ThS\.)?\s*BS\.\s*/i, '').split(/\s+/).slice(-2).map((w) => w[0]).join('').toUpperCase();
-const pad = (n) => String(n).padStart(2, '0');
-const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 /**
- * HomeStore - trang chủ kiểu thương mại điện tử: banner + đặt lịch nhanh, cam kết dịch vụ,
+ * HomeStore - trang chủ kiểu thương mại điện tử: banner + lối tắt (đặt lịch do Trợ lý Khỉ đảm nhận), cam kết dịch vụ,
  * danh mục chuyên khoa, bác sĩ nổi bật, quy trình khám và số liệu.
  */
 const HomeStore = ({ user, onNavigate, onBook }) => {
   const [slide, setSlide] = useState(0);
+  const [promo, setPromo] = useState(0); // highlighted line of the promo card
   const [data, setData] = useState({ departments: [], doctors: [] });
-  const [quick, setQuick] = useState({ departmentId: '', doctorId: '', date: '' });
 
   useEffect(() => {
     const t = setInterval(() => setSlide((s) => (s + 1) % SLIDES.length), 5000);
+    return () => clearInterval(t);
+  }, []);
+  useEffect(() => {
+    const t = setInterval(() => setPromo((p) => (p + 1) % PROMO.length), 2500);
     return () => clearInterval(t);
   }, []);
 
@@ -36,7 +52,6 @@ const HomeStore = ({ user, onNavigate, onBook }) => {
   }, []);
 
   const openDepartments = data.departments.filter((d) => d.doctor_count > 0);
-  const quickDoctors = data.doctors.filter((d) => !quick.departmentId || String(d.department_id) === String(quick.departmentId));
   const featured = useMemo(() => [...data.doctors]
     .sort((a, b) => (b.avg_rating || 0) - (a.avg_rating || 0) || (b.experience_years || 0) - (a.experience_years || 0))
     .slice(0, 4), [data.doctors]);
@@ -51,18 +66,9 @@ const HomeStore = ({ user, onNavigate, onBook }) => {
   };
   const canBook = !user || user.role !== 'doctor';
 
-  const submitQuick = (e) => {
-    e.preventDefault();
-    onBook({
-      departmentId: quick.departmentId || undefined,
-      doctorId: quick.doctorId || undefined,
-      appointmentDate: quick.date || undefined
-    });
-  };
-
   return (
     <div className="hs">
-      {/* ---------- Hero: banner + quick booking ---------- */}
+      {/* ---------- Hero banner (booking is done with the Trợ lý Khỉ assistant) ---------- */}
       <section className="hs-hero">
         <div className="hs-banner" aria-label="Banner">
           {SLIDES.map((img, i) => (
@@ -80,61 +86,33 @@ const HomeStore = ({ user, onNavigate, onBook }) => {
           </div>
         </div>
 
-        <aside className="hs-quick">
-          {canBook ? (
-            <form onSubmit={submitQuick}>
-              <h2>📅 Đặt lịch nhanh</h2>
-              <p>Chọn chuyên khoa – hệ thống gợi ý giờ trống phù hợp.</p>
-              <label>
-                <span>Chuyên khoa</span>
-                <select value={quick.departmentId} onChange={(e) => setQuick({ departmentId: e.target.value, doctorId: '', date: quick.date })}>
-                  <option value="">Tất cả chuyên khoa</option>
-                  {openDepartments.map((d) => <option key={d.id} value={d.id}>{shortDept(d.name)}</option>)}
-                </select>
-              </label>
-              <label>
-                <span>Bác sĩ</span>
-                <select value={quick.doctorId} onChange={(e) => setQuick({ ...quick, doctorId: e.target.value })}>
-                  <option value="">Bác sĩ bất kỳ</option>
-                  {quickDoctors.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                </select>
-              </label>
-              <label>
-                <span>Ngày khám</span>
-                <input type="date" value={quick.date} min={ymd(new Date())} onChange={(e) => setQuick({ ...quick, date: e.target.value })} />
-              </label>
-              <button type="submit" className="hs-btn-cta">Tìm giờ trống →</button>
-            </form>
-          ) : (
-            <div>
-              <h2>👨‍⚕️ Xin chào bác sĩ</h2>
-              <p>Gọi bệnh nhân vào khám từ bàn gọi số.</p>
-              <button type="button" className="hs-btn-cta" onClick={() => onNavigate('doctor-queue')}>📢 Mở bàn gọi số</button>
-            </div>
-          )}
-          <div className="hs-quick-links">
-            <button type="button" onClick={() => onNavigate(user ? 'appointment-history' : 'booking')}>🗓️<span>Lịch hẹn</span></button>
-            <button type="button" onClick={() => onNavigate(user ? 'my-qr' : 'booking')}>🔳<span>Mã QR</span></button>
-            <button type="button" onClick={() => onNavigate('queue-board')}>📺<span>Hàng đợi</span></button>
-            <button type="button" onClick={() => onNavigate('doctors')}>👨‍⚕️<span>Bác sĩ</span></button>
+        <aside className="hs-promo" aria-label="Vì sao chọn THCT Clinic">
+          <div className="hs-promo-head">
+            <span className="hs-promo-badge">THCT CLINIC</span>
+            <h3>Đặt khám thông minh chỉ trong 30 giây</h3>
           </div>
+          <ul className="hs-promo-list">
+            {PROMO.map(([icon, title, text], i) => (
+              <li key={title} className={i === promo ? 'is-on' : ''} onMouseEnter={() => setPromo(i)}>
+                <span className="hs-promo-icon" aria-hidden="true"><Icon name={icon} size={18} strokeWidth={2} /></span>
+                <span><b>{title}</b><small>{text}</small></span>
+              </li>
+            ))}
+          </ul>
+          {canBook && (
+            <button type="button" className="hs-promo-cta" onClick={() => onBook({})}><Icon name="calendar" size={18} strokeWidth={2.2} /> Đặt lịch ngay</button>
+          )}
         </aside>
       </section>
 
-      {/* ---------- USP strip ---------- */}
-      <section className="hs-usp">
-        {[
-          ['⚡', 'Đặt lịch 30 giây', 'Không cần xếp hàng lấy số'],
-          ['✨', 'Gợi ý thông minh', 'Chuyên khoa & giờ phù hợp với bạn'],
-          ['🔳', 'Check-in bằng QR', 'Quét mã, nhận số thứ tự ngay'],
-          ['💳', 'Thanh toán VietQR', 'Chuyển khoản nhanh, an toàn']
-        ].map(([icon, title, text]) => (
-          <div key={title} className="hs-usp-item">
-            <span aria-hidden="true">{icon}</span>
-            <div><b>{title}</b><small>{text}</small></div>
-          </div>
-        ))}
-      </section>
+      {/* ---------- Shortcuts ---------- */}
+      <nav className="hs-quick-links hs-shortcuts" aria-label="Lối tắt">
+        {!canBook && <button type="button" onClick={() => onNavigate('doctor-queue')}><i><Icon name="megaphone" /></i><span>Bàn gọi số</span></button>}
+        <button type="button" onClick={() => onNavigate(user ? 'appointment-history' : 'booking')}><i><Icon name="calendar" /></i><span>Lịch hẹn</span></button>
+        <button type="button" onClick={() => onNavigate(user ? 'my-qr' : 'booking')}><i><Icon name="qr" /></i><span>Mã QR</span></button>
+        <button type="button" onClick={() => onNavigate('queue-board')}><i><Icon name="queue" /></i><span>Hàng đợi</span></button>
+        <button type="button" onClick={() => onNavigate('doctors')}><i><Icon name="doctor" /></i><span>Bác sĩ</span></button>
+      </nav>
 
       {/* ---------- Specialties ---------- */}
       <section className="hs-section">
@@ -152,7 +130,9 @@ const HomeStore = ({ user, onNavigate, onBook }) => {
               disabled={!d.doctor_count}
               title={d.description || ''}
             >
-              <span className="hs-dept-icon" aria-hidden="true">{deptIcon(d.name)}</span>
+              <span className="hs-dept-icon" aria-hidden="true" style={{ '--dept': deptIcon(d.name).color }}>
+                <Icon name={deptIcon(d.name).icon} size={26} />
+              </span>
               <b>{shortDept(d.name)}</b>
               <small>{d.doctor_count ? `${d.doctor_count} bác sĩ` : 'Sắp mở'}</small>
             </button>

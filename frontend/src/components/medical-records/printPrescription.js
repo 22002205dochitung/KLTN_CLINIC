@@ -56,7 +56,7 @@ export const buildPrescriptionHtml = (record, prescriptions, origin = '') => {
 <html lang="vi">
 <head>
 <meta charset="utf-8" />
-<title>Đơn thuốc #${esc(r.medical_record_id)}</title>
+<title>Đơn thuốc ${esc(r.medical_record_id)}</title>
 <style>
   @page { size: A5 portrait; margin: 9mm; }
   * { box-sizing: border-box; }
@@ -100,7 +100,7 @@ export const buildPrescriptionHtml = (record, prescriptions, origin = '') => {
 </style>
 </head>
 <body>
-  <div class="actions"><button onclick="window.print()">🖨 In đơn thuốc</button></div>
+  <div class="actions"><button onclick="window.print()"> In đơn thuốc</button></div>
   <div class="page">
     <div class="head">
       <div class="clinic">
@@ -108,8 +108,8 @@ export const buildPrescriptionHtml = (record, prescriptions, origin = '') => {
         <div><b>THCT CLINIC</b><small>Hotline 1900-1234</small></div>
       </div>
       <div class="code">
-        Mã hồ sơ: <b>#${esc(r.medical_record_id)}</b><br/>
-        Lịch hẹn: #${esc(r.appointment_id)}<br/>
+        Mã hồ sơ: <b>${esc(r.medical_record_id)}</b><br/>
+        Lịch hẹn: ${esc(r.appointment_id)}<br/>
         ${esc(r.department_name)}${r.doctor_room ? ` · P.${esc(r.doctor_room)}` : ''}
       </div>
     </div>

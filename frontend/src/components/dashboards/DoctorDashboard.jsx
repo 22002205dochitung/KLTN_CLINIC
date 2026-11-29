@@ -4,6 +4,7 @@ import { CheckedInPatientsList } from '../medical-records';
 import { ScheduleItem, fetchDoctorSchedule, localYMD } from '../doctor/DoctorSchedule';
 import './Dashboard.css';
 
+import Icon from '../common/Icon';
 /**
  * DoctorDashboard Component - Dashboard for doctor role
  * 
@@ -66,7 +67,7 @@ const DoctorDashboard = ({ onNavigate }) => {
       id: 'checked-in-patients',
       title: 'Bệnh nhân đã check-in',
       description: 'Xem danh sách bệnh nhân đã check-in hôm nay',
-      icon: '✅',
+      icon: <Icon name="checkCircle" size="1em" className="ic-inline" />,
       color: '#10b981',
       action: () => setShowCheckedInPatients(true)
     },
@@ -74,7 +75,7 @@ const DoctorDashboard = ({ onNavigate }) => {
       id: 'doctor-queue',
       title: 'Gọi số khám bệnh',
       description: 'Gọi số tiếp theo, gọi lại, đánh dấu vắng mặt – hiện trên màn hình sảnh',
-      icon: '📢',
+      icon: <Icon name="megaphone" size="1em" className="ic-inline" />,
       color: '#26a69a',
       action: () => onNavigate && onNavigate('doctor-queue')
     },
@@ -82,7 +83,7 @@ const DoctorDashboard = ({ onNavigate }) => {
       id: 'save-medical-record',
       title: 'Khám bệnh & kê đơn',
       description: 'Tạo hồ sơ khám, kê đơn thuốc, hoàn tất lịch hẹn',
-      icon: '📝',
+      icon: <Icon name="note" size="1em" className="ic-inline" />,
       color: '#ef4444',
       action: () => onNavigate && onNavigate('save-medical-record')
     },
@@ -90,7 +91,7 @@ const DoctorDashboard = ({ onNavigate }) => {
       id: 'doctor-schedule',
       title: 'Lịch làm việc',
       description: 'Xem lịch hẹn của bệnh nhân theo ngày',
-      icon: '🗓️',
+      icon: <Icon name="calendar" size="1em" className="ic-inline" />,
       color: '#26a69a',
       action: () => onNavigate && onNavigate('doctor-schedule')
     },
@@ -98,7 +99,7 @@ const DoctorDashboard = ({ onNavigate }) => {
       id: 'doctor-ratings',
       title: 'Đánh giá của bệnh nhân',
       description: 'Điểm trung bình và nhận xét sau khám',
-      icon: '⭐',
+      icon: <Icon name="star" size="1em" className="ic-inline" />,
       color: '#f59e0b',
       action: () => onNavigate && onNavigate('doctor-ratings')
     },
@@ -106,15 +107,23 @@ const DoctorDashboard = ({ onNavigate }) => {
       id: 'doctor-leaves',
       title: 'Lịch nghỉ của tôi',
       description: 'Khai báo ngày nghỉ để bệnh nhân không đặt trùng',
-      icon: '🌴',
+      icon: <Icon name="palm" size="1em" className="ic-inline" />,
       color: '#64748b',
       action: () => onNavigate && onNavigate('doctor-leaves')
+    },
+    {
+      id: 'doctor-rx-templates',
+      title: 'Đơn thuốc mẫu',
+      description: 'Soạn sẵn đơn theo loại bệnh, chọn một lần là điền xong',
+      icon: <Icon name="pill" size="1em" className="ic-inline" />,
+      color: '#0891b2',
+      action: () => onNavigate && onNavigate('doctor-rx-templates')
     },
     {
       id: 'doctor-follow-ups',
       title: 'Bệnh nhân hẹn tái khám',
       description: 'Ai sắp đến hẹn, ai chưa đặt lịch, ai đã quá hạn',
-      icon: '🔁',
+      icon: <Icon name="refresh" size="1em" className="ic-inline" />,
       color: '#f59e0b',
       action: () => onNavigate && onNavigate('doctor-follow-ups')
     },
@@ -122,7 +131,7 @@ const DoctorDashboard = ({ onNavigate }) => {
       id: 'patients',
       title: 'Tra cứu hồ sơ bệnh nhân',
       description: 'Xem tiền sử khám của bệnh nhân mình điều trị',
-      icon: '📋',
+      icon: <Icon name="clipboard" size="1em" className="ic-inline" />,
       color: '#8b5cf6',
       action: () => onNavigate && onNavigate('doctor-patients')
     },
@@ -130,7 +139,7 @@ const DoctorDashboard = ({ onNavigate }) => {
       id: 'profile',
       title: 'Thông tin cá nhân',
       description: 'Cập nhật thông tin tài khoản',
-      icon: '👤',
+      icon: <Icon name="user" size="1em" className="ic-inline" />,
       color: '#f59e0b',
       action: () => onNavigate && onNavigate('profile')
     }
@@ -154,7 +163,7 @@ const DoctorDashboard = ({ onNavigate }) => {
       {/* Dashboard Header */}
       <div className="dashboard-header">
         <div className="dashboard-welcome">
-          <h1>Xin chào, BS. {doctorName}! 👨‍⚕️</h1>
+          <h1>Xin chào, BS. {doctorName}! <Icon name="doctor" size="1em" className="ic-inline" /></h1>
           <p className="dashboard-subtitle">Chúc bác sĩ một ngày làm việc hiệu quả</p>
         </div>
         <div className="dashboard-user-info">
@@ -179,10 +188,10 @@ const DoctorDashboard = ({ onNavigate }) => {
       {!scheduleLoading && !scheduleError && (
         <div className="dashboard-stats">
           {[
-            { key: 'all', icon: '📅', label: 'Lịch hẹn hôm nay', value: todayStats.total, color: '#26a69a' },
-            { key: 'checked_in', icon: '⏳', label: 'Đang chờ khám', value: todayStats.checked_in, color: '#3b82f6' },
-            { key: 'booked', icon: '🕒', label: 'Chưa đến', value: todayStats.booked, color: '#f59e0b' },
-            { key: 'completed', icon: '✅', label: 'Đã khám xong', value: todayStats.completed, color: '#10b981' }
+            { key: 'all', icon: <Icon name="calendar" size="1em" className="ic-inline" />, label: 'Lịch hẹn hôm nay', value: todayStats.total, color: '#26a69a' },
+            { key: 'checked_in', icon: <Icon name="hourglass" size="1em" className="ic-inline" />, label: 'Đang chờ khám', value: todayStats.checked_in, color: '#3b82f6' },
+            { key: 'booked', icon: <Icon name="clock" size="1em" className="ic-inline" />, label: 'Chưa đến', value: todayStats.booked, color: '#f59e0b' },
+            { key: 'completed', icon: <Icon name="checkCircle" size="1em" className="ic-inline" />, label: 'Đã khám xong', value: todayStats.completed, color: '#10b981' }
           ].map((s) => (
             <div
               className="stat-card"
@@ -240,7 +249,7 @@ const DoctorDashboard = ({ onNavigate }) => {
                 onClick={() => onNavigate && onNavigate('doctor-queue')}
                 style={{ padding: '8px 14px', background: '#3b82f6', color: '#fff', border: 'none', borderRadius: 8, cursor: 'pointer', fontWeight: 600 }}
               >
-                📢 Gọi số khám bệnh
+                <Icon name="megaphone" size="1em" className="ic-inline" /> Gọi số khám bệnh
               </button>
             )}
             {todayFilter !== 'all' && (
@@ -259,7 +268,7 @@ const DoctorDashboard = ({ onNavigate }) => {
           <p style={{ color: '#b91c1c' }}>{scheduleError}</p>
         ) : todayAppointments.length === 0 ? (
           <p style={{ color: '#6b7280' }}>
-            📭 {todayFilter === 'all' ? 'Hôm nay chưa có lịch hẹn nào.' : `Không có lịch hẹn nào ở mục "${FILTER_LABELS[todayFilter]}".`}
+            <Icon name="inbox" size="1em" className="ic-inline" /> {todayFilter === 'all' ? 'Hôm nay chưa có lịch hẹn nào.' : `Không có lịch hẹn nào ở mục "${FILTER_LABELS[todayFilter]}".`}
           </p>
         ) : (
           <div className="schedule-list">

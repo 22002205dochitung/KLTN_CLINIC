@@ -8,6 +8,7 @@ import {
 import { printPrescription } from '../medical-records/printPrescription';
 import './DoctorExamFlow.css';
 
+import Icon from '../common/Icon';
 /**
  * DoctorExamFlow - Quy trình khám bệnh của bác sĩ
  *
@@ -43,7 +44,7 @@ const DoctorExamFlow = ({ patient: initialPatient, onExit, onNextPatient }) => {
         <div className="exam-flow-patient">
           <strong>{patient.patient_fullname || patient.patient_name || 'Bệnh nhân'}</strong>
           {patient.patient_phone && <span> · {patient.patient_phone}</span>}
-          <span className="exam-flow-muted"> · Lịch hẹn #{patient.appointment_id}{patient.time_slot ? ` · ${patient.time_slot}` : ''}</span>
+          <span className="exam-flow-muted"> · Lịch hẹn {patient.appointment_id}{patient.time_slot ? ` · ${patient.time_slot}` : ''}</span>
         </div>
         <ol className="exam-flow-steps">
           {STEPS.map((label, i) => (
@@ -82,7 +83,7 @@ const DoctorExamFlow = ({ patient: initialPatient, onExit, onNextPatient }) => {
       {step === 2 && record && (
         <div className="exam-flow-finish">
           <div className="exam-flow-summary">
-            <div>✓ Đã lưu hồ sơ khám <b>#{record.id}</b> – {record.diagnosis}</div>
+            <div>✓ Đã lưu hồ sơ khám <b>{record.id}</b> – {record.diagnosis}</div>
             <div>
               {prescriptionCount > 0
                 ? <>✓ Đã kê <b>{prescriptionCount}</b> loại thuốc – bệnh nhân thanh toán tiền thuốc tại quầy thu ngân</>
@@ -93,16 +94,16 @@ const DoctorExamFlow = ({ patient: initialPatient, onExit, onNextPatient }) => {
               className="btn btn-outline exam-flow-print"
               onClick={() => { if (!printPrescription(record.id)) alert('Trình duyệt đã chặn cửa sổ in. Hãy cho phép pop-up rồi thử lại.'); }}
             >
-              🖨 In đơn thuốc
+              <Icon name="printer" size="1em" className="ic-inline" /> In đơn thuốc
             </button>
           </div>
 
           {completed ? (
             <div className="exam-flow-done">
-              <p>🎉 Đã hoàn tất lịch khám.</p>
+              <p><Icon name="sparkles" size="1em" className="ic-inline" /> Đã hoàn tất lịch khám.</p>
               <div className="exam-flow-actions">
                 <button className="btn btn-primary" onClick={onNextPatient || reset}>
-                  {onNextPatient ? '📢 Gọi số tiếp theo' : 'Khám bệnh nhân tiếp theo'}
+                  {onNextPatient ? <><Icon name="megaphone" size="1em" className="ic-inline" /> Gọi số tiếp theo</> : 'Khám bệnh nhân tiếp theo'}
                 </button>
                 <button className="btn btn-secondary" onClick={onExit}>Về Dashboard</button>
               </div>

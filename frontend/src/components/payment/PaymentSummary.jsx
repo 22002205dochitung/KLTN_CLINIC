@@ -1,6 +1,7 @@
 import React from 'react';
 import './PaymentSummary.css';
 
+import Icon from '../common/Icon';
 /**
  * PaymentSummary Component
  * Displays payment summary before confirmation
@@ -24,11 +25,11 @@ const PaymentSummary = ({
 
   const getPaymentMethodLabel = (method) => {
     const methods = {
-      cash: '💵 Tiền mặt',
-      bank_transfer: '🏦 Chuyển khoản',
-      card: '💳 Thẻ',
-      momo: '📱 Ví MoMo',
-      vnpay: '🔷 VNPay'
+      cash: 'Tiền mặt',
+      bank_transfer: 'Chuyển khoản',
+      card: 'Thẻ',
+      momo: 'Ví MoMo',
+      vnpay: 'VNPay'
     };
     return methods[method] || method;
   };
@@ -36,7 +37,7 @@ const PaymentSummary = ({
   return (
     <div className="payment-summary">
       <div className="summary-header">
-        <h3>📋 Tóm tắt thanh toán</h3>
+        <h3><Icon name="clipboard" size="1em" className="ic-inline" /> Tóm tắt thanh toán</h3>
       </div>
 
       {showDetails && appointmentDetails && (
@@ -91,7 +92,7 @@ const PaymentSummary = ({
       </div>
 
       <div className="payment-note">
-        <strong>📌 Lưu ý:</strong>
+        <strong><Icon name="pin" size="1em" className="ic-inline" /> Lưu ý:</strong>
         <ul>
           <li>Vui lòng mang theo CMND/CCCD khi đến khám</li>
           <li>Đến trước giờ hẹn 15 phút để làm thủ tục</li>

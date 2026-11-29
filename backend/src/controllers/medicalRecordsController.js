@@ -708,7 +708,12 @@ const getPatientMedicalHistory = async (req, res) => {
                 DATE_FORMAT(mr.reexamination_date, '%Y-%m-%d') as reexamination_ymd,
                 mr.created_at,
                 a.appointment_date,
+                DATE_FORMAT(a.appointment_date, '%Y-%m-%d') as appointment_ymd,
                 a.time_slot,
+                a.booking_code,
+                a.exam_type,
+                a.consultation_fee,
+                (SELECT COUNT(*) FROM prescriptions p WHERE p.medical_record_id = mr.id) as prescription_count,
                 d.id as doctor_id,
                 dept.id as department_id,
                 u.fullname as doctor_fullname,
@@ -986,9 +991,11 @@ const getPatientRecordsByReceptionist = async (req, res) => {
     try {
         const patient_id = parseInt(req.params.patientId);
         
-        // Check if patient exists
+        // Check if patient exists (+ the administrative part of the e-health record)
         const [patients] = await db.query(
-            'SELECT id FROM users WHERE id = ? AND role = ?',
+            `SELECT id, fullname, gender, DATE_FORMAT(date_of_birth, '%Y-%m-%d') AS date_of_birth,
+                    phone, email, citizen_id, blood_type, allergies, chronic_conditions, created_at
+             FROM users WHERE id = ? AND role = ?`,
             [patient_id, 'patient']
         );
         
@@ -1001,7 +1008,19 @@ const getPatientRecordsByReceptionist = async (req, res) => {
                 }
             });
         }
-        
+
+        // A doctor only opens the record of a patient they have an appointment with
+        // (same rule as GET /medical-records/:id); front desk and admin see any patient.
+        if (req.user && req.user.role === 'doctor') {
+            const [[doc]] = await db.query('SELECT id FROM doctors WHERE user_id = ?', [req.user.id]);
+            if (!doc || !(await doctorTreatsPatient(doc.id, { doctor_id: null, patient_id: patient_id }))) {
+                return res.status(403).json({
+                    success: false,
+                    error: { code: 'NOT_AUTHORIZED', message: 'Bạn chỉ xem được hồ sơ của bệnh nhân đã có lịch khám với mình' }
+                });
+            }
+        }
+
         // Query medical records for this patient
         const [records] = await db.query(`
             SELECT 
@@ -1011,8 +1030,12 @@ const getPatientRecordsByReceptionist = async (req, res) => {
                 mr.note,
                 mr.reexamination_date,
                 mr.created_at,
+                DATE_FORMAT(mr.reexamination_date, '%Y-%m-%d') as reexamination_ymd,
                 a.appointment_date,
+                DATE_FORMAT(a.appointment_date, '%Y-%m-%d') as appointment_ymd,
                 a.time_slot,
+                a.booking_code,
+                a.exam_type,
                 u.fullname as doctor_fullname,
                 dept.name as department_name
             FROM medical_records mr
@@ -1024,12 +1047,46 @@ const getPatientRecordsByReceptionist = async (req, res) => {
             ORDER BY a.appointment_date DESC
         `, [patient_id]);
         
+        // Đơn thuốc of every visit (tab "Đơn thuốc")
+        const [prescriptions] = await db.query(`
+            SELECT p.id, p.medical_record_id, p.medicine_name, p.dosage, p.quantity, p.unit, p.instructions,
+                   DATE_FORMAT(a.appointment_date, '%Y-%m-%d') AS appointment_ymd, a.booking_code,
+                   u.fullname AS doctor_fullname, dept.name AS department_name, mr.diagnosis
+            FROM prescriptions p
+            JOIN medical_records mr ON mr.id = p.medical_record_id
+            JOIN appointments a ON a.id = mr.appointment_id
+            JOIN doctors d ON d.id = a.doctor_id
+            JOIN users u ON u.id = d.user_id
+            LEFT JOIN departments dept ON dept.id = d.department_id
+            WHERE a.patient_id = ?
+            ORDER BY a.appointment_date DESC, p.id
+        `, [patient_id]);
+
+        // Latest BHYT card the patient booked with
+        const [[card]] = await db.query(`
+            SELECT insurance_number, DATE_FORMAT(insurance_expiry, '%Y-%m-%d') AS insurance_expiry
+            FROM appointments
+            WHERE patient_id = ? AND exam_type = 'insurance' AND insurance_number IS NOT NULL
+            ORDER BY appointment_date DESC, id DESC LIMIT 1
+        `, [patient_id]);
+
+        // Staff opening a patient's medical record is logged (who looked at whose record)
+        require('../services/auditLogService').logActivity({
+            userId: req.user && req.user.id,
+            eventType: 'patient_record_viewed',
+            eventDetails: { patientId: patient_id, by: req.user && req.user.role },
+            ipAddress: req.ip,
+            userAgent: req.get && req.get('user-agent')
+        }).catch(() => undefined);
+
         res.json({
             success: true,
             data: {
                 patientId: patient_id,
+                patient: { ...patients[0], insurance: card || null },
                 records,
-                count: records.length
+                count: records.length,
+                prescriptions
             }
         });
         

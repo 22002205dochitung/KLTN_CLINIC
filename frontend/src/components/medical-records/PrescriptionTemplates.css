@@ -155,3 +155,23 @@
 .ptpl-link.is-danger {
   color: #b91c1c;
 }
+
+/* ---- chọn nhanh theo loại bệnh ---- */
+.ptpl-search { flex: 1 1 240px; min-width: 0; height: 38px; padding: 0 12px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; font-size: 14px; background: #fff; }
+.ptpl-search:focus { outline: 2px solid #99d5cb; border-color: var(--brand, #108578); }
+.ptpl-empty { margin: 10px 0 0; font-size: 13.5px; }
+.ptpl-groups { display: flex; gap: 6px; margin-top: 12px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
+.ptpl-groups button { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid #cfe3df; border-radius: 999px; background: #fff; color: #334155; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.ptpl-groups button span { min-width: 20px; padding: 0 6px; border-radius: 999px; background: #eef6f4; color: #0b6b60; font-size: 12px; text-align: center; }
+.ptpl-groups button:hover { border-color: var(--brand, #108578); }
+.ptpl-groups button.is-on { background: var(--brand, #108578); border-color: var(--brand, #108578); color: #fff; }
+.ptpl-groups button.is-on span { background: rgba(255, 255, 255, 0.22); color: #fff; }
+.ptpl-groups button.is-hint:not(.is-on) { border-style: dashed; border-color: #f59e0b; }
+.ptpl-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin-top: 10px; }
+.ptpl-card { display: grid; gap: 3px; text-align: left; padding: 10px 12px; border: 1px solid #d7e7e3; border-radius: 10px; background: #fff; font: inherit; cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s; }
+.ptpl-card:hover:not(:disabled) { border-color: var(--brand, #108578); box-shadow: 0 4px 12px rgba(16, 133, 120, .12); transform: translateY(-1px); }
+.ptpl-card b { color: #0f2a26; font-size: 14px; }
+.ptpl-card small { color: #64748b; font-size: 12.5px; }
+.ptpl-card em { color: #475569; font-style: normal; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ptpl-card.is-picked { border-color: var(--brand, #108578); background: #ecfaf7; box-shadow: inset 0 0 0 1px var(--brand, #108578); }
+.ptpl-card:disabled { opacity: .6; cursor: not-allowed; }

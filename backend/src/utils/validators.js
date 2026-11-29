@@ -448,18 +448,8 @@ class Validators {
                 };
             }
 
-            // Check minimum age (13 years old for account creation)
-            const minAge = 13;
-            const minAgeDate = new Date();
-            minAgeDate.setFullYear(currentDate.getFullYear() - minAge);
-            
-            if (date > minAgeDate) {
-                return {
-                    isValid: false,
-                    error: `Must be at least ${minAge} years old`,
-                    date: null
-                };
-            }
+            // No minimum age: every patient has an own account, parents register their children
+            // (the age drives the BHYT share, e.g. 0–1 tuổi 100%).
 
             // Check maximum age (120 years)
             const maxAge = 120;
@@ -559,14 +549,12 @@ class Validators {
                 sanitizedData.password = userData.password; // Don't sanitize password, just validate
             }
 
-            // Validate date of birth
-            if (userData.dateOfBirth) {
-                const dobValidation = this.validateDateOfBirth(userData.dateOfBirth);
-                if (!dobValidation.isValid) {
-                    errors.dateOfBirth = dobValidation.error;
-                } else {
-                    sanitizedData.dateOfBirth = userData.dateOfBirth;
-                }
+            // Date of birth is required: bookings and the BHYT share by age depend on it
+            const dobValidation = this.validateDateOfBirth(userData.dateOfBirth);
+            if (!dobValidation.isValid) {
+                errors.dateOfBirth = dobValidation.error;
+            } else {
+                sanitizedData.dateOfBirth = userData.dateOfBirth;
             }
 
             // Validate role (optional, defaults to 'patient')

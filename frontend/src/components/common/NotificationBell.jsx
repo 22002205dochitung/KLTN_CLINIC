@@ -3,6 +3,7 @@ import axios from 'axios';
 import { API_BASE } from '../../config/api';
 import './NotificationBell.css';
 
+import Icon from './Icon';
 const storageKey = (userId) => `notif-read-${userId}`;
 
 const readSet = (userId) => {
@@ -22,7 +23,7 @@ const saveSet = (userId, set) => {
 };
 
 /**
- * NotificationBell - 🔔 with an unread badge; the list comes from GET /api/notifications.
+ * NotificationBell - bell with an unread badge; the list comes from GET /api/notifications.
  * Notifications are computed server-side from live data; "read" is remembered per browser.
  */
 const NotificationBell = ({ userId, onNavigate }) => {
@@ -82,7 +83,7 @@ const NotificationBell = ({ userId, onNavigate }) => {
   const openItem = (item) => {
     markRead([item.id]);
     setOpen(false);
-    if (item.page && onNavigate) onNavigate(item.page);
+    if (item.page && onNavigate) onNavigate(item.page, item.data || null);
   };
 
   return (
@@ -94,7 +95,7 @@ const NotificationBell = ({ userId, onNavigate }) => {
         aria-expanded={open}
         onClick={() => { setOpen((o) => !o); if (!open) load(); }}
       >
-        <span aria-hidden="true">🔔</span>
+        <span aria-hidden="true"><Icon name="bell" size="1em" className="ic-inline" /></span>
         {unread > 0 && <span className="nb-badge">{unread > 9 ? '9+' : unread}</span>}
       </button>
       {open && (
@@ -118,7 +119,7 @@ const NotificationBell = ({ userId, onNavigate }) => {
                     className={`nb-item is-${i.level} ${read.has(i.id) ? 'is-read' : ''}`}
                     onClick={() => openItem(i)}
                   >
-                    <span className="nb-icon" aria-hidden="true">{i.icon}</span>
+                    <span className="nb-icon" aria-hidden="true"><Icon name={/^[a-zA-Z]+$/.test(String(i.icon)) ? i.icon : 'bell'} size={18} /></span>
                     <span className="nb-text">
                       <span className="nb-title">{i.title}</span>
                       <span className="nb-msg">{i.message}</span>

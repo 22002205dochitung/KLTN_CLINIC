@@ -291,7 +291,7 @@ const ProfileView = ({ onEditClick, onChangePasswordClick }) => {
             <div className="info-grid">
               <div className="info-item">
                 <label className="info-label">ID người dùng</label>
-                <div className="info-value">#{user.id}</div>
+                <div className="info-value">{user.id}</div>
               </div>
               
               <div className="info-item">

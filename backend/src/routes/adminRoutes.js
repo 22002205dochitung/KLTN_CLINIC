@@ -46,6 +46,25 @@ router.get('/dashboard-stats', adminController.getDashboardStats);
 // CSV reports for Excel (appointments / revenue over a date range)
 router.get('/reports/export', adminController.exportReport);
 
+/**
+ * Nhắc lịch khám qua email
+ * GET  /api/admin/reminders      - mail mode (email / demo), sent today, waiting
+ * POST /api/admin/reminders/run  - send the due reminders now (demo / testing)
+ */
+const reminderService = require('../services/reminderService');
+router.get('/reminders', async (req, res) => {
+  try { res.json({ success: true, data: await reminderService.status() }); }
+  catch (e) { console.error('Reminder status error:', e); res.status(500).json({ success: false, error: { code: 'INTERNAL_ERROR', message: 'Không tải được trạng thái nhắc lịch' } }); }
+});
+router.post('/reminders/run', async (req, res) => {
+  try {
+    const sent = await reminderService.runReminders(new Date(), { ignoreQuietHours: true });
+    const total = sent.day + sent.soon + sent.followup;
+    const demo = sent.mode === 'demo' ? ' (chế độ demo: chưa cấu hình SMTP, nội dung in ở console backend)' : '';
+    res.json({ success: true, message: `Đã gửi ${total} email nhắc lịch${demo}`, data: { sent, status: await reminderService.status() } });
+  } catch (e) { console.error('Reminder run error:', e); res.status(500).json({ success: false, error: { code: 'INTERNAL_ERROR', message: 'Không gửi được email nhắc lịch' } }); }
+});
+
 // Department management (Requirements 16.1-16.7)
 router.get('/departments', adminController.getDepartments);
 router.post('/departments', adminController.createDepartment);

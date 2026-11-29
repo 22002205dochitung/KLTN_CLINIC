@@ -429,6 +429,22 @@ npm test
 
 ---
 
+## 🐒 TRỢ LÝ AI ĐẶT LỊCH ("Trợ lý Khỉ")
+
+Chú khỉ ở góc phải màn hình (bệnh nhân và khách mới thấy; bác sĩ, lễ tân, admin và màn hình bảng gọi số thì ẩn). Bấm vào khỉ để mở khung chat đặt lịch:
+khám gì → BHYT hay dịch vụ → ngày, giờ → bác sĩ còn trống giờ đó → thanh toán → xác nhận. Nếu chọn thanh toán online thì hiện luôn VietQR, các nút mở app ngân hàng và cổng SePay ngay trên điện thoại.
+
+- **Chưa có API key:** trợ lý chạy **chế độ cơ bản**. Nó hiểu từ khoá tiếng Việt ("mai 9h", "thứ 6", "25/12", "BHYT", "chuyển khoản", tên khoa, triệu chứng) và có các nút chọn.
+- **Bật AI (Claude):** thêm vào `backend/.env` rồi khởi động lại backend:
+  ```
+  ANTHROPIC_API_KEY=sk-ant-...
+  # tuỳ chọn: AI_BOOKING_MODEL=claude-opus-5-5   AI_BOOKING_MAX_TURNS=40 (tin nhắn / 10 phút / IP)
+  ```
+  Khi AI lỗi hoặc hết hạn mức, trợ lý tự quay về chế độ cơ bản. AI không tự đặt lịch: người dùng phải bấm **Xác nhận đặt lịch**. Bấm nút chọn không tốn lượt gọi AI.
+- API: `POST /api/ai-booking/chat`, `GET /api/ai-booking/status`.
+
+---
+
 ## 🔧 CÔNG CỤ HỖ TRỢ
 
 ### Kiểm tra API với Postman/Thunder Client
@@ -499,3 +515,36 @@ Nếu gặp lỗi không nằm trong danh sách trên:
 **✅ Chúc bạn chạy thành công!**
 
 *Last updated: 2026 | Version 1.0.0*
+
+## 🧾 Lễ tân: xác minh BHYT, bệnh nhân đến trễ, thời hạn hủy (theo đặc tả khóa luận)
+
+Chạy thêm 2 file SQL (thứ tự trong `database/migrations.txt`): `thesis_reception_ai.sql`, `insurance_age_discount_2026.sql`.
+
+- **Xác minh BHYT (UC 3.2.2.8):** lịch khám BHYT khi quét QR / tìm bệnh nhân sẽ hiện bảng "Xác minh thông tin BHYT": lễ tân đối chiếu thẻ + giấy tờ, sửa số thẻ nhập sai, bấm "Xác nhận hợp lệ & check-in" hoặc "Không hợp lệ" kèm lý do.
+- **Đến trễ (UC 3.2.2.23):** trễ trong `LATE_GRACE_MINUTES` phút (mặc định 30) vẫn check-in, xếp hàng theo giờ đến thực tế; trễ hơn thì lễ tân chọn "Đổi sang khung giờ trống khác" hoặc "Hủy lịch".
+- **Hủy lịch (UC 3.2.2.9):** bệnh nhân chỉ tự hủy được trước giờ khám ít nhất `CANCEL_MIN_HOURS` giờ (mặc định 2); lịch đã thanh toán được cảnh báo phí không hoàn lại.
+- **BHYT chi trả theo tuổi:** dưới 6 tuổi 100% · 6–17 tuổi 80% · 18–59 tuổi 80% · 60–69 tuổi 95% · từ 70 tuổi 100% (admin sửa ở Thanh toán → "BHYT theo tuổi").
+- **Lịch sử trò chuyện với Trợ lý Khỉ** của bệnh nhân đã đăng nhập được lưu ở bảng `ai_chat_messages`; lịch đặt qua trợ lý có `booking_source = 'ai'`.
+
+## 📧 Nhắc lịch khám qua email (miễn phí với Gmail)
+
+Chạy thêm `database/appointment_reminders.sql`. Hệ thống tự gửi mail (kiểm tra mỗi 5 phút):
+- **trước 1 ngày** ("Ngày mai bạn có lịch khám…"), **trước giờ khám 2 giờ**, và **trước ngày tái khám 2 ngày** nếu bệnh nhân chưa đặt lịch;
+- mỗi lịch chỉ nhận mỗi loại mail 1 lần; mail "trước 1 ngày" và "tái khám" chỉ gửi từ 7:00 đến 21:00;
+- bỏ qua tài khoản không có email thật (khách vãng lai `...@temp.com`) và lịch chuyển khoản chưa thanh toán.
+
+**Cấu hình gửi thật** – dùng 1 tài khoản Gmail làm hộp thư gửi đi:
+1. Bật **Xác minh 2 bước** cho tài khoản Gmail đó (myaccount.google.com → Bảo mật).
+2. Vào https://myaccount.google.com/apppasswords → tạo **Mật khẩu ứng dụng** (16 ký tự). KHÔNG dùng mật khẩu đăng nhập Gmail.
+3. Thêm vào `backend/.env` rồi khởi động lại backend:
+   ```
+   SMTP_HOST=smtp.gmail.com
+   SMTP_PORT=465
+   SMTP_USER=dia-chi-gmail-gui-di@gmail.com
+   SMTP_PASS=matkhauungdung16kytu
+   MAIL_FROM="THCT Clinic <dia-chi-gmail-gui-di@gmail.com>"
+   APP_URL=http://localhost:3000
+   ```
+Chưa cấu hình SMTP thì tác vụ tự động không chạy; Admin → Dashboard → "Gửi nhắc lịch ngay" vẫn chạy ở chế độ demo (nội dung mail in ở console backend).
+Tuỳ chỉnh: `REMINDER_HOURS_BEFORE=2`, `REMINDER_FOLLOWUP_DAYS=2`, `REMINDER_SEND_FROM_HOUR=7`, `REMINDER_SEND_UNTIL_HOUR=21`, tắt hẳn bằng `REMINDER_EMAILS=off`.
+Gmail cá nhân gửi tối đa khoảng 500 mail/ngày.

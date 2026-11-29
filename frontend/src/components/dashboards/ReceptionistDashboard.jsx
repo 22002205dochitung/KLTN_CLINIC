@@ -5,6 +5,7 @@ import './Dashboard.css';
 import { API_BASE } from '../../config/api';
 import { printAppointmentSlip } from '../appointments/printSlip';
 
+import Icon from '../common/Icon';
 const localYMD = (d = new Date()) => {
   const pad = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -98,10 +99,10 @@ const ReceptionistDashboard = ({ onNavigate }) => {
     unpaid: (a) => a.status !== 'cancelled' && a.payment_status === 'unpaid'
   };
   const todayStats = [
-    { key: 'all', icon: '📅', label: 'Lịch hẹn hôm nay', color: '#26a69a' },
-    { key: 'booked', icon: '🕒', label: 'Chưa đến', color: '#f59e0b' },
-    { key: 'checked_in', icon: '⏳', label: 'Đang chờ khám', color: '#3b82f6' },
-    { key: 'unpaid', icon: '💰', label: 'Chưa thu phí khám', color: '#ef4444' }
+    { key: 'all', icon: <Icon name="calendar" size="1em" className="ic-inline" />, label: 'Lịch hẹn hôm nay', color: '#26a69a' },
+    { key: 'booked', icon: <Icon name="clock" size="1em" className="ic-inline" />, label: 'Chưa đến', color: '#f59e0b' },
+    { key: 'checked_in', icon: <Icon name="hourglass" size="1em" className="ic-inline" />, label: 'Đang chờ khám', color: '#3b82f6' },
+    { key: 'unpaid', icon: <Icon name="wallet" size="1em" className="ic-inline" />, label: 'Chưa thu phí khám', color: '#ef4444' }
   ].map((s) => ({ ...s, value: todayList.filter(FILTERS[s.key]).length }));
   const filteredToday = todayList.filter(FILTERS[todayFilter]);
   const currentFilterLabel = todayStats.find((s) => s.key === todayFilter)?.label;
@@ -153,7 +154,7 @@ const ReceptionistDashboard = ({ onNavigate }) => {
       id: 'qr-checkin',
       title: 'QR Check-in',
       description: 'Quét mã QR check-in bệnh nhân',
-      icon: '📱',
+      icon: <Icon name="phone" size="1em" className="ic-inline" />,
       color: '#f59e0b',
       action: () => onNavigate && onNavigate('qr-checkin')
     },
@@ -161,7 +162,7 @@ const ReceptionistDashboard = ({ onNavigate }) => {
       id: 'cashier',
       title: 'Thu ngân',
       description: 'Thu phí khám và tiền thuốc tại quầy',
-      icon: '💰',
+      icon: <Icon name="wallet" size="1em" className="ic-inline" />,
       color: '#5ec9bc',
       action: () => onNavigate && onNavigate('cashier')
     },
@@ -169,7 +170,7 @@ const ReceptionistDashboard = ({ onNavigate }) => {
       id: 'appointment-management',
       title: 'Quản lý lịch hẹn',
       description: 'Xem và quản lý các lịch hẹn',
-      icon: '📅',
+      icon: <Icon name="calendar" size="1em" className="ic-inline" />,
       color: '#3b82f6',
       action: () => onNavigate && onNavigate('appointment-management')
     },
@@ -177,7 +178,7 @@ const ReceptionistDashboard = ({ onNavigate }) => {
       id: 'patient-records-lookup',
       title: 'Tra cứu hồ sơ bệnh nhân',
       description: 'Tìm kiếm và xem hồ sơ y tế bệnh nhân',
-      icon: '🔍',
+      icon: <Icon name="search" size="1em" className="ic-inline" />,
       color: '#ec4899',
       action: () => setShowSearchResults(true)
     },
@@ -185,7 +186,7 @@ const ReceptionistDashboard = ({ onNavigate }) => {
       id: 'doctor-leaves',
       title: 'Lịch nghỉ bác sĩ',
       description: 'Bác sĩ nào nghỉ, bệnh nhân nào cần gọi đổi lịch',
-      icon: '🌴',
+      icon: <Icon name="palm" size="1em" className="ic-inline" />,
       color: '#64748b',
       action: () => onNavigate && onNavigate('doctor-leaves')
     },
@@ -193,7 +194,7 @@ const ReceptionistDashboard = ({ onNavigate }) => {
       id: 'patient-registration',
       title: 'Đặt lịch cho bệnh nhân',
       description: 'Đặt lịch hộ bệnh nhân đến quầy / gọi điện',
-      icon: '➕',
+      icon: <Icon name="plus" size="1em" className="ic-inline" />,
       color: '#10b981',
       action: () => onNavigate && onNavigate('booking')
     },
@@ -201,7 +202,7 @@ const ReceptionistDashboard = ({ onNavigate }) => {
       id: 'profile',
       title: 'Thông tin cá nhân',
       description: 'Cập nhật thông tin tài khoản',
-      icon: '👤',
+      icon: <Icon name="user" size="1em" className="ic-inline" />,
       color: '#8b5cf6',
       action: () => onNavigate && onNavigate('profile')
     }
@@ -212,7 +213,7 @@ const ReceptionistDashboard = ({ onNavigate }) => {
       {/* Dashboard Header */}
       <div className="dashboard-header">
         <div className="dashboard-welcome">
-          <h1>Xin chào, {user.fullName}! 💼</h1>
+          <h1>Xin chào, {user.fullName}! <Icon name="briefcase" size="1em" className="ic-inline" /></h1>
           <p className="dashboard-subtitle">Chúc bạn một ngày làm việc vui vẻ</p>
         </div>
         <div className="dashboard-user-info">
@@ -285,7 +286,7 @@ const ReceptionistDashboard = ({ onNavigate }) => {
       {showSearchResults && (
         <div className="dashboard-section">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-            <h2 className="section-title">🔍 Tra cứu hồ sơ bệnh nhân</h2>
+            <h2 className="section-title"><Icon name="search" size="1em" className="ic-inline" /> Tra cứu hồ sơ bệnh nhân</h2>
             <button 
               onClick={() => setShowSearchResults(false)}
               style={{
@@ -357,7 +358,7 @@ const ReceptionistDashboard = ({ onNavigate }) => {
                       {patient.fullName}
                     </h4>
                     <p style={{ margin: '0', fontSize: '14px', color: '#718096' }}>
-                      📞 {patient.phone}{patient.email ? ` | 📧 ${patient.email}` : ''}
+                      <Icon name="phone" size="1em" className="ic-inline" /> {patient.phone}{patient.email ? `| ${patient.email}` : ''}
                     </p>
                   </div>
                   <button
@@ -401,7 +402,7 @@ const ReceptionistDashboard = ({ onNavigate }) => {
                 onClick={() => onNavigate && onNavigate('cashier')}
                 style={{ padding: '8px 14px', background: '#ef4444', color: '#fff', border: 'none', borderRadius: 8, cursor: 'pointer', fontWeight: 600 }}
               >
-                💰 Mở quầy thu ngân
+                <Icon name="wallet" size="1em" className="ic-inline" /> Mở quầy thu ngân
               </button>
             )}
             {todayFilter === 'booked' && filteredToday.length > 0 && (
@@ -409,7 +410,7 @@ const ReceptionistDashboard = ({ onNavigate }) => {
                 onClick={() => onNavigate && onNavigate('qr-checkin')}
                 style={{ padding: '8px 14px', background: '#f59e0b', color: '#fff', border: 'none', borderRadius: 8, cursor: 'pointer', fontWeight: 600 }}
               >
-                📷 Quét QR check-in
+                <Icon name="camera" size="1em" className="ic-inline" /> Quét QR check-in
               </button>
             )}
             {todayFilter !== 'all' && (
@@ -424,7 +425,7 @@ const ReceptionistDashboard = ({ onNavigate }) => {
         </div>
         {checkinMessage && (
           <div className={`quick-checkin-msg ${checkinMessage.type === 'error' ? 'is-error' : ''}`} role="status">
-            {checkinMessage.type === 'error' ? '⚠️ ' : '✅ '}{checkinMessage.text}
+            {checkinMessage.type === 'error' ? <Icon name="alert" size="1em" className="ic-inline" /> : <Icon name="checkCircle" size="1em" className="ic-inline" />}{checkinMessage.text}
           </div>
         )}
         {todayLoading ? (
@@ -433,7 +434,7 @@ const ReceptionistDashboard = ({ onNavigate }) => {
           <p style={{ color: '#b91c1c' }}>{todayError}</p>
         ) : filteredToday.length === 0 ? (
           <p style={{ color: '#6b7280' }}>
-            📭 {todayFilter === 'all' ? 'Hôm nay chưa có lịch hẹn nào.' : `Không có lịch hẹn nào ở mục "${currentFilterLabel}".`}
+            <Icon name="inbox" size="1em" className="ic-inline" /> {todayFilter === 'all' ? 'Hôm nay chưa có lịch hẹn nào.' : `Không có lịch hẹn nào ở mục "${currentFilterLabel}".`}
           </p>
         ) : (
           <div className="checkin-list">
@@ -446,7 +447,7 @@ const ReceptionistDashboard = ({ onNavigate }) => {
                     <div className="checkin-patient">{a.patient_name} · {a.patient_phone}{a.booking_code ? <span className="checkin-code"> · {a.booking_code}</span> : null}</div>
                     <div className="checkin-doctor">
                       BS. {a.doctor_name} – {a.department_name}
-                      {a.status !== 'cancelled' && a.payment_status === 'unpaid' ? ' · 💰 chưa thu phí' : ''}
+                      {a.status !== 'cancelled' && a.payment_status === 'unpaid' ? <> · <Icon name="wallet" size="1em" className="ic-inline" /> chưa thu phí</> : ''}
                     </div>
                   </div>
                   {a.status !== 'cancelled' && (
@@ -461,7 +462,7 @@ const ReceptionistDashboard = ({ onNavigate }) => {
                         }
                       }}
                     >
-                      🖨
+                      <Icon name="printer" size="1em" className="ic-inline" />
                     </button>
                   )}
                   {a.status === 'booked' && a.qr_code_token ? (

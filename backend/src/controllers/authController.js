@@ -90,6 +90,33 @@ class AuthController {
         try {
             const { fullName, email, phone, password, dateOfBirth, role } = req.body;
 
+            // Thẻ BHYT – không bắt buộc. Nếu nhập thì số thẻ 15 ký tự, hạn thẻ (nếu có) là ngày hợp lệ.
+            const insuranceCard = String(req.body.insuranceNumber || '').replace(/\s+/g, '').toUpperCase();
+            const insuranceExpiry = String(req.body.insuranceExpiry || '').trim();
+            if (insuranceCard && !/^[A-Z]{2}[1-5]\d{12}$/.test(insuranceCard)) {
+                return res.status(400).json({
+                    success: false,
+                    error: {
+                        code: 'VALIDATION_ERROR',
+                        message: 'Invalid registration data',
+                        details: { insuranceNumber: 'Mã thẻ BHYT gồm 15 ký tự (VD: DN4797915396725)' }
+                    }
+                });
+            }
+            if (insuranceCard && insuranceExpiry && !/^\d{4}-\d{2}-\d{2}$/.test(insuranceExpiry)) {
+                return res.status(400).json({
+                    success: false,
+                    error: { code: 'VALIDATION_ERROR', message: 'Invalid registration data', details: { insuranceExpiry: 'Hạn thẻ BHYT không hợp lệ' } }
+                });
+            }
+            const saveInsuranceCard = async (userId) => {
+                if (!insuranceCard) return;
+                await executeQuery(
+                    'UPDATE users SET insurance_number = ?, insurance_expiry = ? WHERE id = ?',
+                    [insuranceCard, insuranceExpiry || null, userId]
+                ).catch((e) => console.warn('BHYT card not saved at registration:', e.message));
+            };
+
             // Validate and sanitize registration data
             const validation = validators.validateRegistrationData({
                 fullName,
@@ -170,6 +197,7 @@ class AuthController {
                     ]
                 );
 
+                await saveInsuranceCard(existingUserByPhone.user_id);
                 await auditLogService.logRegistration(existingUserByPhone.user_id, ipAddress, userAgent);
                 if (otpService.isEnabled()) {
                     return res.status(201).json(await startOtpVerification(
@@ -239,6 +267,7 @@ class AuthController {
 
                 return insertResult;
             });
+            await saveInsuranceCard(result.insertId);
 
             if (otpService.isEnabled()) {
                 await auditLogService.logRegistration(result.insertId, ipAddress, userAgent);
@@ -574,6 +603,11 @@ class AuthController {
             auditLogService.logActivity({
                 userId: result.userId, eventType: 'email_verified_otp', eventDetails: { alreadyVerified: Boolean(result.alreadyVerified) }, ipAddress, userAgent
             }).catch(() => undefined);
+            // First confirmation: send a welcome e-mail (in the background – the account is active either way)
+            if (result.verified) {
+                require('../services/welcomeMail').sendWelcome(result.userId)
+                    .catch((e) => console.warn('Welcome mail not sent:', e.message));
+            }
             res.json({
                 success: true,
                 message: result.alreadyVerified

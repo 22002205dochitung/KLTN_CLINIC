@@ -1,0 +1,471 @@
+/* ============ Trợ lý Khỉ – mascot stage (bottom-right corner) ============ */
+.monkey-stage {
+  position: fixed;
+  right: 12px;
+  bottom: 8px;
+  width: 170px;
+  height: 200px;
+  pointer-events: none;
+  z-index: 2050; /* above the install-app banner (2000), below the chat panel (2100) */
+  /* --mk-user: the size the user picked with Ctrl +/− on the monkey (1 = default) */
+  transform: scale(calc(1.15 * var(--mk-user, 1))); /* positions inside stay in 170x200 units */
+  transform-origin: 100% 100%;
+}
+.monkey-stage :is(.monkey-bubble) { font-size: 9.5px; max-width: 118px; padding: 0; }
+.state-climb .mk-shadow, .state-reach .mk-shadow, .state-pick .mk-shadow, .state-drop .mk-shadow,
+.state-down .mk-shadow, .state-held .mk-shadow { display: none; }
+.coco-tree {
+  overflow: visible;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 110px;
+  height: 200px;
+}
+.coco-fronds {
+  transform-box: fill-box;
+  transform-origin: 50% 90%;
+  animation: coco-sway 4s ease-in-out infinite alternate;
+}
+.state-top .coco-fronds { animation-duration: 0.9s; }
+
+.monkey-btn {
+  position: absolute;
+  left: 0;
+  bottom: 2px;
+  width: 60px;
+  height: 60px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+  transition-property: transform;
+  transition-timing-function: linear;
+  -webkit-tap-highlight-color: transparent;
+}
+.monkey-btn { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.monkey-btn.is-held { cursor: grabbing; }
+.monkey-stage.is-placed { transform-origin: 0 0; }
+.state-held .coco-fronds { animation-duration: 0.6s; }
+
+/* picked up: arms up, legs dangling, swinging */
+.pose-held { transform-origin: 50% 0%; animation: mk-dangle 0.7s ease-in-out infinite alternate; }
+.pose-held .mk-arm-front { transform: rotate(-165deg); }
+.pose-held .mk-arm-back { transform: rotate(160deg); }
+.pose-held .mk-leg-front { animation: mk-kick 0.25s ease-in-out infinite alternate; }
+.pose-held .mk-leg-back { animation: mk-kick 0.25s ease-in-out infinite alternate-reverse; }
+@keyframes mk-dangle { from { transform: rotate(-10deg); } to { transform: rotate(10deg); } }
+
+.monkey-btn:focus-visible { outline: 3px solid #108578; outline-offset: 2px; border-radius: 50%; }
+.monkey-btn:hover .monkey-svg { filter: drop-shadow(0 0 6px rgba(16, 133, 120, 0.55)); }
+.monkey-flip { display: block; width: 100%; height: 100%; transition: transform 0.18s ease; }
+.monkey-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+
+/* what the monkey says: text only (no box), bold with a white outline so it reads on any background */
+.monkey-bubble {
+  position: absolute;
+  bottom: 96px; /* above the wooden sign (88 tall) */
+  left: -4px;
+  width: max-content;
+  max-width: 120px;
+  color: #0b5f57;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: left;
+  text-shadow:
+    -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 1px 0 #fff,
+    0 -1.5px 0 #fff, 0 1.5px 0 #fff, -1.5px 0 0 #fff, 1.5px 0 0 #fff,
+    0 2px 6px rgba(0, 0, 0, 0.25);
+  animation: bubble-in 0.25s ease-out;
+}
+.monkey-bubble.to-left { left: auto; right: -2px; text-align: right; }
+
+/* limbs rotate around shoulder / hip */
+/* (fixed points of the 100x100 drawing, so holding a coconut does not move the pivots) */
+.mk-leg, .mk-arm, .mk-tail, .mk-head { transform-box: view-box; }
+.mk-leg-back { transform-origin: 43px 74px; }
+.mk-leg-front { transform-origin: 54px 74px; }
+.mk-arm-front { transform-origin: 55px 56px; }
+.mk-arm-back { transform-origin: 42px 56px; }
+.mk-tail { transform-origin: 33px 72px; animation: mk-tail 1.6s ease-in-out infinite alternate; }
+.mk-head { transform-origin: 51px 50px; }
+.mk-eyes { transform-box: fill-box; transform-origin: 50% 50%; animation: mk-blink 4s infinite; }
+
+.pose-idle .mk-head { animation: mk-tilt 2.4s ease-in-out infinite alternate; }
+
+.pose-run { animation: mk-bob 0.3s ease-in-out infinite alternate; }
+.pose-run .mk-leg-front, .pose-run .mk-arm-back { animation: mk-swing 0.3s ease-in-out infinite alternate; }
+.pose-run .mk-leg-back, .pose-run .mk-arm-front { animation: mk-swing 0.3s ease-in-out infinite alternate-reverse; }
+
+.pose-climb { animation: mk-shimmy 0.35s ease-in-out infinite alternate; }
+.pose-climb .mk-arm-front { animation: mk-reach 0.35s ease-in-out infinite alternate; }
+.pose-climb .mk-arm-back { animation: mk-reach 0.35s ease-in-out infinite alternate-reverse; }
+.pose-climb .mk-leg-front { animation: mk-kick 0.35s ease-in-out infinite alternate-reverse; }
+.pose-climb .mk-leg-back { animation: mk-kick 0.35s ease-in-out infinite alternate; }
+
+.pose-sit .mk-leg { transform: rotate(-70deg); }
+.pose-sit .mk-arm-back { transform: rotate(30deg); }
+.pose-sit .mk-arm-front { animation: mk-wave 0.5s ease-in-out infinite alternate; }
+.pose-sit .mk-head { animation: mk-tilt 1s ease-in-out infinite alternate; }
+
+/* hugging the trunk, front hand twisting the coconut off */
+.pose-pick { animation: mk-shimmy 0.5s ease-in-out infinite alternate; }
+.pose-pick .mk-arm-back { transform: rotate(-150deg); }
+.pose-pick .mk-arm-front { animation: mk-twist 0.22s ease-in-out infinite alternate; }
+.pose-pick .mk-leg-front { transform: rotate(-35deg); }
+.pose-pick .mk-leg-back { transform: rotate(-20deg); }
+
+/* both arms up, cheering */
+.pose-cheer { animation: mk-bob 0.25s ease-in-out infinite alternate; }
+.pose-cheer .mk-arm-front { animation: mk-wave 0.25s ease-in-out infinite alternate; }
+.pose-cheer .mk-arm-back { animation: mk-wave-back 0.25s ease-in-out infinite alternate; }
+.pose-cheer .mk-leg-front { transform: rotate(-25deg); }
+
+/* sitting, coconut to the mouth, head back, gulping */
+.pose-drink .mk-leg { transform: rotate(-70deg); }
+.pose-drink .mk-arm-front { transform: rotate(-110deg); }
+.mk-coco-drink { display: none; }
+.pose-drink .mk-coco-drink { display: inline; transform-box: view-box; transform-origin: 53px 41px; animation: mk-sip 0.6s ease-in-out infinite alternate; }
+.pose-drink .mk-coconut { display: none; }
+.pose-drink .mk-arm-back { transform: rotate(120deg); }
+.pose-drink .mk-head { animation: mk-gulp 0.6s ease-in-out infinite alternate; }
+
+/* the coconut the monkey picks */
+.coco-fruit {
+  position: absolute;
+  left: 114px;
+  top: 48px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #b5e07a, #5f9e2e 55%, #3a6b1a); /* green Vietnamese coconut */
+  box-shadow: inset -2px -2px 0 rgba(0, 0, 0, 0.15), 0 0 0 0.6px #2f5a16;
+  pointer-events: none;
+  z-index: 1;
+}
+.coco-fruit.is-tree { animation: coco-grow 0.9s ease-out; }
+.coco-fruit.is-falling { animation: coco-drop 1.1s cubic-bezier(0.5, 0, 0.75, 0.6) forwards; }
+.coco-fruit.is-ground { transform: translate(-44px, 138px) rotate(-200deg); }
+.coco-fruit.is-carried, .coco-fruit.is-gone { opacity: 0; }
+
+@keyframes mk-twist { from { transform: rotate(-88deg); } to { transform: rotate(-70deg); } }
+@keyframes mk-wave-back { from { transform: rotate(150deg); } to { transform: rotate(110deg); } }
+@keyframes mk-sip { from { transform: rotate(0deg); } to { transform: rotate(-10deg); } }
+@keyframes mk-gulp { from { transform: rotate(-14deg); } to { transform: rotate(-6deg); } }
+@keyframes coco-grow { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes coco-drop {
+  0% { transform: translate(0, 0) rotate(0); }
+  62% { transform: translate(-10px, 138px) rotate(-90deg); }
+  78% { transform: translate(-28px, 120px) rotate(-150deg); }
+  90% { transform: translate(-38px, 138px) rotate(-185deg); }
+  95% { transform: translate(-41px, 134px) rotate(-192deg); }
+  100% { transform: translate(-44px, 138px) rotate(-200deg); }
+}
+
+@keyframes mk-bob { from { transform: translateY(0); } to { transform: translateY(-4px); } }
+@keyframes mk-swing { from { transform: rotate(-32deg); } to { transform: rotate(32deg); } }
+@keyframes mk-shimmy { from { transform: translateX(-1px) rotate(-3deg); } to { transform: translateX(1px) rotate(3deg); } }
+@keyframes mk-reach { from { transform: rotate(-150deg); } to { transform: rotate(-110deg); } }
+@keyframes mk-kick { from { transform: rotate(-40deg); } to { transform: rotate(10deg); } }
+@keyframes mk-wave { from { transform: rotate(-160deg); } to { transform: rotate(-110deg); } }
+@keyframes mk-tilt { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+@keyframes mk-tail { from { transform: rotate(-10deg); } to { transform: rotate(14deg); } }
+@keyframes mk-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+@keyframes coco-sway { from { transform: rotate(-2.5deg); } to { transform: rotate(2.5deg); } }
+@keyframes bubble-in { from { opacity: 0; transform: translateY(6px) scale(0.95); } to { opacity: 1; transform: none; } }
+
+@media (max-width: 600px) {
+  .monkey-stage { transform: scale(calc(0.85 * var(--mk-user, 1))); right: 4px; bottom: 4px; }
+  .monkey-stage :is(.monkey-bubble) { font-size: 12px; max-width: 140px; padding: 0; }
+}
+/* The monkey always moves (the clinic asked for it), even when Windows animation effects are off */
+
+/* ============ Chat panel ============ */
+.aib-panel {
+  --aib-brand: #108578;
+  --aib-brand-dark: #0b6b60;
+  --aib-brand-soft: #e7f6f3;
+  --aib-ink: #1f2937;
+  --aib-muted: #6b7280;
+  --aib-line: #e5e7eb;
+  --aib-bg: #f6faf9;
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 2100; /* above the install-app banner (2000) */
+  width: 390px;
+  height: min(660px, calc(100vh - 32px));
+  display: flex;
+  flex-direction: column;
+  background: var(--aib-bg);
+  color: var(--aib-ink);
+  border-radius: 18px;
+  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.25);
+  overflow: hidden;
+  animation: bubble-in 0.2s ease-out;
+  font-size: 14px;
+}
+.aib-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: linear-gradient(135deg, #108578, #2f9e5b);
+  color: #fff;
+}
+.aib-head-avatar { width: 40px; height: 40px; background: #fff; border-radius: 50%; padding: 3px; flex: none; }
+.aib-head-title { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.aib-head-title strong { font-size: 16px; }
+.aib-head-title small { opacity: 0.9; font-size: 12px; }
+.aib-icon {
+  width: 34px; height: 34px; border-radius: 50%; border: 0;
+  background: rgba(255, 255, 255, 0.18); color: #fff; font-size: 16px; cursor: pointer;
+}
+.aib-icon:hover { background: rgba(255, 255, 255, 0.32); }
+
+.aib-list { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 14px 12px; display: flex; flex-direction: column; gap: 10px; }
+.aib-msg { display: flex; gap: 8px; align-items: flex-start; }
+.aib-msg.is-user { justify-content: flex-end; }
+.aib-avatar { width: 30px; height: 30px; flex: none; background: #fff; border-radius: 50%; padding: 2px; border: 1px solid var(--aib-line); }
+.aib-msg-body { display: flex; flex-direction: column; gap: 8px; max-width: calc(100% - 38px); min-width: 0; }
+.aib-msg.is-assistant .aib-msg-body { flex: 1; }
+.aib-msg.is-assistant .aib-bubble { align-self: flex-start; }
+.aib-msg.is-user .aib-msg-body { align-items: flex-end; }
+.aib-bubble {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 16px 16px 16px 4px;
+  background: #fff;
+  border: 1px solid var(--aib-line);
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.aib-msg.is-user .aib-bubble { background: var(--aib-brand); color: #fff; border-color: transparent; border-radius: 16px 16px 4px 16px; }
+.aib-msg.is-error .aib-bubble { background: #fff4f2; border-color: #f6c8bf; color: #9a3412; }
+
+.aib-typing { display: inline-flex; gap: 4px; }
+.aib-typing i { width: 7px; height: 7px; border-radius: 50%; background: #9ca3af; animation: aib-dot 1s infinite; }
+.aib-typing i:nth-child(2) { animation-delay: 0.15s; }
+.aib-typing i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes aib-dot { 0%, 60%, 100% { transform: translateY(0); opacity: 0.5; } 30% { transform: translateY(-4px); opacity: 1; } }
+
+.aib-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.aib-chip {
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid #b7e1d9;
+  background: #fff;
+  color: var(--aib-brand-dark);
+  font-size: 13px;
+  cursor: pointer;
+}
+.aib-chip small { color: var(--aib-muted); }
+.aib-chip:hover, .aib-chip:focus-visible { background: var(--aib-brand-soft); border-color: var(--aib-brand); }
+.aib-chip.is-suggested { background: #fff8e1; border-color: #f2c94c; color: #7a5a00; font-weight: 600; }
+
+.aib-cards { display: grid; gap: 8px; }
+.aib-card, .aib-doctor {
+  display: flex;
+  text-align: left;
+  border: 1px solid var(--aib-line);
+  background: #fff;
+  border-radius: 12px;
+  padding: 10px 12px;
+  cursor: pointer;
+  color: var(--aib-ink);
+  font: inherit;
+}
+.aib-card { flex-direction: column; gap: 2px; }
+.aib-card span { font-size: 12.5px; color: var(--aib-muted); }
+.aib-card:hover, .aib-doctor:hover, .aib-card:focus-visible, .aib-doctor:focus-visible { border-color: var(--aib-brand); box-shadow: 0 0 0 3px rgba(16, 133, 120, 0.12); }
+
+.aib-doctors, .aib-cards { min-width: 0; }
+.aib-doctors { display: grid; gap: 8px; }
+.aib-doctor { align-items: center; gap: 10px; width: 100%; min-width: 0; }
+.aib-doctor-avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--aib-brand-soft); display: grid; place-items: center; flex: none; }
+.aib-doctor-info { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.aib-doctor-info small { font-size: 12px; color: var(--aib-muted); }
+.aib-muted { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aib-doctor-side { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 12px; flex: none; }
+.aib-rating { color: #b7791f; font-weight: 600; }
+.aib-free { color: var(--aib-brand); }
+
+.aib-confirm { background: #fff; border: 1px solid #b7e1d9; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.aib-summary { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin: 0; font-size: 13px; }
+.aib-summary dt { color: var(--aib-muted); }
+.aib-summary dd { margin: 0; font-weight: 600; }
+.aib-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.aib-confirm, .aib-result { min-width: 0; }
+.aib-fields label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--aib-muted); }
+.aib-fields .aib-wide { grid-column: 1 / -1; }
+.aib-fields input {
+  padding: 8px 10px; border: 1px solid var(--aib-line); border-radius: 8px; font-size: 14px; color: var(--aib-ink); background: #fff; min-width: 0;
+}
+.aib-fields input:focus { outline: 2px solid rgba(16, 133, 120, 0.35); border-color: var(--aib-brand); }
+.aib-error { margin: 0; color: #b42318; font-size: 13px; }
+.aib-confirm-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.aib-btn, .aib-btn-ghost { padding: 9px 14px; border-radius: 10px; font-weight: 600; cursor: pointer; font-size: 14px; }
+.aib-btn { border: 0; background: var(--aib-brand); color: #fff; }
+.aib-btn:hover { background: var(--aib-brand-dark); }
+.aib-btn-ghost { border: 1px solid var(--aib-line); background: #fff; color: var(--aib-ink); }
+.aib-btn:disabled, .aib-btn-ghost:disabled { opacity: 0.6; cursor: wait; }
+
+.aib-result { background: #fff; border: 1px solid #b7e1d9; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.aib-result p { margin: 0; font-size: 13px; line-height: 1.45; }
+.aib-result-head { text-align: center; background: var(--aib-brand-soft); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 2px; }
+.aib-result-head span { font-size: 11px; letter-spacing: 0.08em; color: var(--aib-muted); }
+.aib-result-head strong { font-size: 22px; color: var(--aib-brand-dark); letter-spacing: 0.04em; }
+.aib-result-head small { font-size: 12px; color: var(--aib-muted); }
+.aib-result-qr { display: flex; justify-content: center; }
+.aib-result .btqr, .aib-result img { max-width: 100%; }
+
+.aib-input { display: flex; gap: 8px; padding: 10px 12px 6px; background: #fff; border-top: 1px solid var(--aib-line); }
+.aib-input input {
+  flex: 1; min-width: 0; padding: 10px 12px; border-radius: 999px; border: 1px solid var(--aib-line); font-size: 15px; background: var(--aib-bg); color: var(--aib-ink);
+}
+.aib-input input:focus { outline: 2px solid rgba(16, 133, 120, 0.3); border-color: var(--aib-brand); }
+.aib-send { width: 42px; height: 42px; border-radius: 50%; border: 0; background: var(--aib-brand); color: #fff; font-size: 17px; cursor: pointer; flex: none; }
+.aib-send:disabled { opacity: 0.45; cursor: default; }
+.aib-foot { margin: 0; padding: 0 12px 8px; background: #fff; font-size: 11px; color: var(--aib-muted); text-align: center; }
+
+@media (max-width: 600px) {
+  .aib-panel {
+    inset: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    border-radius: 0;
+  }
+  .aib-fields { grid-template-columns: 1fr; }
+  .aib-input input { font-size: 16px; } /* no zoom-in on iPhone */
+}
+
+/* fee box (confirm card + result card) */
+.aib-fee {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fff8e8;
+  border: 1px solid #f6d58b;
+}
+.aib-fee span { font-size: 13px; color: #7a5a00; }
+.aib-fee strong { font-size: 20px; color: #b45309; letter-spacing: 0.01em; }
+.aib-fee small { flex-basis: 100%; font-size: 12px; color: #7a5a00; }
+
+.aib-redirect { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--aib-brand-dark); }
+.aib-spin {
+  width: 16px; height: 16px; flex: none; border-radius: 50%;
+  border: 2px solid rgba(16, 133, 120, 0.25); border-top-color: var(--aib-brand);
+  animation: aib-rotate 0.8s linear infinite;
+}
+@keyframes aib-rotate { to { transform: rotate(360deg); } }
+
+/* wooden sign next to the coconut tree (inside the 230x200 stage) */
+.wood-sign {
+  position: absolute;
+  left: 22px; /* right next to the coconut tree */
+  bottom: 0;
+  width: 84px;
+  height: 88px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+.wood-sign svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.wood-sign .ws-t1 { font: 800 8.2px/1 'Segoe UI', Roboto, Arial, sans-serif; fill: #4a2a12; letter-spacing: 0.2px; }
+.wood-sign .ws-t2 { font: 700 7.4px/1 'Segoe UI', Roboto, Arial, sans-serif; fill: #0b6b60; }
+.wood-sign-board { transform-box: view-box; transform-origin: 48px 40px; animation: ws-wobble 3.2s ease-in-out infinite; }
+.wood-sign:hover .wood-sign-board, .wood-sign:focus-visible .wood-sign-board { animation-duration: 0.5s; }
+.wood-sign:focus-visible { outline: 3px solid #108578; outline-offset: 2px; border-radius: 6px; }
+@keyframes ws-wobble { 0%, 100% { transform: rotate(-1.2deg); } 50% { transform: rotate(1.2deg); } }
+
+.coco-fruit::after { content: ""; position: absolute; left: 4px; top: -1px; width: 5px; height: 3px; border-radius: 3px 3px 1px 1px; background: #7a5a2b; }
+
+/* who is booked (logged-in patient) / saved BHYT card */
+.aib-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--aib-brand-soft);
+  border: 1px solid #b7e1d9;
+}
+.aib-person > span { font-size: 20px; }
+.aib-person > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.aib-person b { font-size: 14px; overflow-wrap: anywhere; }
+.aib-person small { font-size: 12px; color: var(--aib-muted); }
+.aib-link { border: 0; background: none; color: var(--aib-brand-dark); font-size: 12.5px; font-weight: 600; text-decoration: underline; cursor: pointer; padding: 4px; flex: none; }
+.aib-note { margin: 0; font-size: 12.5px; color: var(--aib-muted); }
+
+/* compact result card */
+.aib-result-head strong { font-size: 19px; }
+.aib-result-fee { margin: 0; font-size: 13px; }
+.aib-result-fee b { color: #b45309; }
+.aib-qr { display: flex; gap: 10px; align-items: center; padding: 8px; border: 1px dashed #b7e1d9; border-radius: 10px; }
+.aib-qr canvas { width: 110px !important; height: 110px !important; flex: none; image-rendering: pixelated; }
+.aib-qr > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.aib-qr b { font-size: 13px; }
+.aib-qr small { font-size: 12px; color: var(--aib-muted); line-height: 1.35; }
+.aib-qr .aib-link { align-self: flex-start; padding: 0; }
+.aib-more { border-top: 1px solid var(--aib-line); padding-top: 6px; font-size: 13px; }
+.aib-more summary { cursor: pointer; color: var(--aib-brand-dark); font-weight: 600; padding: 4px 0; }
+.aib-more[open] summary { margin-bottom: 6px; }
+.aib-result .sgw { margin: 0; }
+.aib-auto { font-weight: 500; color: var(--aib-brand-dark); }
+.aib-fee.is-free { background: #ecfdf5; border-color: #a7f3d0; } .aib-fee.is-free span, .aib-fee.is-free small { color: #065f46; } .aib-fee.is-free strong { color: #047857; }
+
+/* BHYT bill: fee, insurance share by age, amount to pay */
+.aib-bill { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: baseline; }
+.aib-bill > b { text-align: right; color: #7a5a00; font-size: 14px; }
+.aib-bill small { color: #7a5a00; font-size: 11.5px; }
+.aib-bill .aib-bill-total { padding-top: 4px; border-top: 1px dashed #f6d58b; font-weight: 700; }
+.aib-bill > strong { padding-top: 4px; border-top: 1px dashed #f6d58b; text-align: right; }
+.aib-bill .aib-bill-note { grid-column: 1 / -1; }
+.aib-login p { margin: 0 0 8px; font-size: 13px; color: #374151; line-height: 1.45; }
+
+/* the little island the monkey, the coconut tree and the sign stand on */
+.monkey-island {
+  position: absolute;
+  left: -14px;
+  right: -14px;
+  bottom: -14px;
+  height: 46px;
+  pointer-events: none;
+}
+.monkey-island svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.island-wave { animation: island-wave 3s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+.island-wave.w2 { animation-duration: 4s; animation-direction: alternate-reverse; }
+@keyframes island-wave { from { transform: translateX(-3px) scaleX(0.98); } to { transform: translateX(3px) scaleX(1.02); } }
+
+/* size shown while resizing the mascot with Ctrl +/− */
+.monkey-size-hint {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  transform: translate(-50%, -50%);
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.75);
+  color: #fff;
+  font: 700 12px/1.4 system-ui, sans-serif;
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* account details pre-filled on the confirm card (patient booking for themselves) */
+.aib-person-full > div small { line-height: 1.5; }
+.aib-person-full > div small em { color: #b45309; font-style: normal; }
+.aib-person-full .aib-link { align-self: flex-start; }
+.aib-undo { display: block; margin: 2px 0 6px; font-size: 12.5px; }

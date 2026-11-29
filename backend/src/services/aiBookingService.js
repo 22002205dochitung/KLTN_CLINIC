@@ -1,0 +1,867 @@
+/**
+ * Trợ lý AI đặt lịch khám (chatbot).
+ *
+ * The conversation fills a booking "draft" step by step:
+ *   1. khám gì (department)  2. BHYT hay dịch vụ  3. ngày + giờ  4. bác sĩ trống giờ đó  5. thanh toán
+ * The next step and its choices are computed here from the database (never invented by the model),
+ * so the chat works the same with or without an AI key:
+ *   - ANTHROPIC_API_KEY set  -> Claude understands free text and fills the draft through tools
+ *   - not set / AI error     -> a simple Vietnamese keyword parser fills the draft
+ * The assistant never creates the booking itself: the patient presses "Xác nhận đặt lịch" on the
+ * summary card, which calls the normal POST /api/appointments/public/create.
+ */
+const db = require('../config/database');
+const appointmentService = require('./appointmentService');
+const recommendationService = require('./recommendationService');
+const paymentService = require('./paymentService');
+const {
+  TIME_SLOTS, isClinicClosed, isSlotOver, localYmd, weekdayOf, WEEKDAY_NAMES, PAYMENT_HOLD_MINUTES, OPEN_24H
+} = require('../config/booking');
+
+/** lower-case, no accents; keeps the separators of dates and times (25/11, 8:30) */
+const fold = (text) => String(text || '')
+  .toLowerCase()
+  .normalize('NFD')
+  .replace(/[̀-ͯ]/g, '')
+  .replace(/đ/g, 'd')
+  .replace(/[^a-z0-9\s/:.-]/g, ' ')
+  .replace(/\s+/g, ' ')
+  .trim();
+
+const MODEL = process.env.AI_BOOKING_MODEL || 'claude-opus-5-5';
+const MAX_DAYS_AHEAD = 60;
+const HISTORY_TURNS = 12;
+
+const FIELDS = ['symptoms', 'departmentId', 'examType', 'date', 'timeSlot', 'doctorId', 'paymentMethod'];
+const emptyDraft = () => FIELDS.reduce((d, k) => ({ ...d, [k]: null }), {});
+
+const pad = (n) => String(n).padStart(2, '0');
+const addDays = (ymd, n) => {
+  const d = new Date(`${ymd}T00:00:00`);
+  d.setDate(d.getDate() + n);
+  return localYmd(d);
+};
+const dmy = (ymd) => String(ymd).split('-').reverse().join('/');
+const dayLabel = (ymd, today = localYmd()) => {
+  const prefix = ymd === today ? 'Hôm nay' : ymd === addDays(today, 1) ? 'Ngày mai' : WEEKDAY_NAMES[weekdayOf(ymd)];
+  const name = prefix.charAt(0).toUpperCase() + prefix.slice(1);
+  return `${name} ${dmy(ymd).slice(0, 5)}`;
+};
+const money = (n) => `${Number(n || 0).toLocaleString('vi-VN')}đ`;
+
+// ---------------------------------------------------------------- data helpers
+
+async function loadDepartments() {
+  const [rows] = await db.pool.execute(
+    `SELECT dep.id, dep.name, dep.code, COUNT(d.id) AS doctors
+     FROM departments dep
+     JOIN doctors d ON d.department_id = dep.id
+     JOIN users u ON u.id = d.user_id AND u.role = 'doctor'
+     GROUP BY dep.id, dep.name, dep.code
+     ORDER BY dep.name`
+  );
+  let fees = [];
+  try { fees = await paymentService.getAllConsultationFees(); } catch (e) { fees = []; }
+  const feeOf = (id) => {
+    const f = (fees || []).find((x) => Number(x.department_id ?? x.id) === Number(id));
+    return f ? Number(f.fee_amount) : null;
+  };
+  return rows.map((r) => ({ id: r.id, name: r.name, code: r.code, doctors: Number(r.doctors), fee: feeOf(r.id) }));
+}
+
+async function loadDoctors(departmentId) {
+  const [rows] = await db.pool.execute(
+    `SELECT d.id, u.fullname, d.degree, d.room, d.experience_years, d.expertise,
+            (SELECT ROUND(AVG(r.rating), 1) FROM appointment_reviews r WHERE r.doctor_id = d.id) AS rating
+     FROM doctors d JOIN users u ON u.id = d.user_id AND u.role = 'doctor'
+     WHERE d.department_id = ?
+     ORDER BY u.fullname`,
+    [departmentId]
+  ).catch(async (e) => {
+    // reviews table missing / different: same list without rating
+    if (e.code !== 'ER_NO_SUCH_TABLE' && e.code !== 'ER_BAD_FIELD_ERROR') throw e;
+    return db.pool.execute(
+      `SELECT d.id, u.fullname, d.degree, d.room, d.experience_years, d.expertise, NULL AS rating
+       FROM doctors d JOIN users u ON u.id = d.user_id AND u.role = 'doctor'
+       WHERE d.department_id = ? ORDER BY u.fullname`,
+      [departmentId]
+    );
+  });
+  return rows;
+}
+
+/** Open (not closed, not past) dates starting today */
+function openDates(count = 7, today = localYmd()) {
+  const out = [];
+  for (let i = 0; out.length < count && i <= MAX_DAYS_AHEAD; i += 1) {
+    const ymd = addDays(today, i);
+    if (!isClinicClosed(ymd)) out.push(ymd);
+  }
+  return out;
+}
+
+/** Free slots of every doctor of a department on a date: { slot -> [doctorIds] } */
+async function departmentFreeSlots(departmentId, date) {
+  const doctors = await loadDoctors(departmentId);
+  const bySlot = new Map();
+  for (const doc of doctors) {
+    const slots = await appointmentService.getAvailableSlots(doc.id, date);
+    slots.filter((s) => s.available).forEach((s) => {
+      if (!bySlot.has(s.time_slot)) bySlot.set(s.time_slot, []);
+      bySlot.get(s.time_slot).push({ ...doc, remaining: s.remaining });
+    });
+  }
+  return { doctors, bySlot };
+}
+
+// ---------------------------------------------------------------- draft rules
+/*
+ * Two booking flows (the clinic's flow chart):
+ *   KHÁM BHYT    : loại hình -> chuyên khoa -> ngày & giờ -> hệ thống phân bác sĩ -> xác minh thẻ BHYT -> xác nhận
+ *   KHÁM DỊCH VỤ : loại hình -> chuyên khoa -> bác sĩ -> ngày & giờ (của bác sĩ đó) -> xác nhận & giữ chỗ -> chuyển khoản
+ * Payment is online only (bank transfer: SePay / VietQR), never cash: khám dịch vụ the full fee, khám BHYT the fee
+ * minus the share the insurance pays for the patient's age (insurance_age_discounts) - 0đ means nothing to pay.
+ */
+const paymentFor = (examType) => (examType ? 'bank_transfer' : null);
+
+/** Apply changes; later steps that depend on a changed earlier step are cleared */
+function applyChanges(draft, changes) {
+  const next = { ...draft };
+  const set = (k, v) => {
+    if (v === undefined || v === null || v === '') return;
+    if (String(next[k]) === String(v)) return;
+    next[k] = v;
+    if (k === 'examType') { next.doctorId = null; next.timeSlot = null; } // the two flows choose the doctor differently
+    if (k === 'departmentId') { next.doctorId = null; next.timeSlot = null; }
+    if (k === 'doctorId') { next.timeSlot = null; } // dịch vụ: the time comes from this doctor's free slots
+    if (k === 'date') { next.timeSlot = null; if (next.examType === 'insurance') next.doctorId = null; }
+    if (k === 'timeSlot' && next.examType === 'insurance') next.doctorId = null; // BHYT: re-assigned for the new time
+  };
+  if (changes.reset) Object.assign(next, emptyDraft());
+  ['symptoms', 'examType', 'departmentId', 'doctorId', 'date', 'timeSlot'].forEach((k) => set(k, changes[k]));
+  next.paymentMethod = paymentFor(next.examType);
+  return next;
+}
+
+/** Make the draft consistent with the database. Returns the cleaned draft and notes for the user. */
+async function validateDraft(input) {
+  const draft = { ...emptyDraft(), ...(input || {}) };
+  const notes = [];
+  const today = localYmd();
+
+  draft.symptoms = draft.symptoms ? String(draft.symptoms).slice(0, 500) : null;
+  draft.departmentId = Number(draft.departmentId) || null;
+  draft.doctorId = Number(draft.doctorId) || null;
+  if (!['service', 'insurance'].includes(draft.examType)) draft.examType = null;
+  draft.paymentMethod = paymentFor(draft.examType);
+
+  if (draft.departmentId) {
+    const departments = await loadDepartments();
+    if (!departments.some((d) => d.id === draft.departmentId)) {
+      notes.push('Chuyên khoa này hiện chưa nhận lịch, bạn chọn khoa khác nhé.');
+      draft.departmentId = null;
+      draft.doctorId = null;
+    }
+  }
+
+  if (draft.date) {
+    const ymd = String(draft.date);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd) || Number.isNaN(new Date(`${ymd}T00:00:00`).getTime())) {
+      draft.date = null;
+    } else if (ymd < today) {
+      notes.push(`Ngày ${dmy(ymd)} đã qua.`);
+      draft.date = null;
+    } else if (ymd > addDays(today, MAX_DAYS_AHEAD)) {
+      notes.push(`Chỉ nhận đặt trước tối đa ${MAX_DAYS_AHEAD} ngày.`);
+      draft.date = null;
+    } else if (isClinicClosed(ymd)) {
+      notes.push(`Phòng khám nghỉ ${WEEKDAY_NAMES[weekdayOf(ymd)]} (${dmy(ymd)}).`);
+      draft.date = null;
+    }
+    if (!draft.date) draft.timeSlot = null;
+  }
+
+  if (draft.timeSlot) {
+    if (!TIME_SLOTS.includes(draft.timeSlot)) {
+      draft.timeSlot = null;
+    } else if (draft.date && isSlotOver(draft.date, draft.timeSlot)) {
+      notes.push(`Khung giờ ${draft.timeSlot} hôm nay đã qua.`);
+      draft.timeSlot = null;
+    }
+  }
+
+  if (draft.doctorId) {
+    const [[doc]] = await db.pool.execute(
+      `SELECT d.id, d.department_id, u.fullname FROM doctors d JOIN users u ON u.id = d.user_id AND u.role = 'doctor' WHERE d.id = ?`,
+      [draft.doctorId]
+    );
+    if (!doc) {
+      draft.doctorId = null;
+    } else {
+      if (!draft.departmentId) draft.departmentId = doc.department_id;
+      if (doc.department_id !== draft.departmentId) {
+        draft.doctorId = null;
+      } else if (draft.date) {
+        const block = await appointmentService.getDayBlock(draft.doctorId, draft.date);
+        const slots = block ? [] : await appointmentService.getAvailableSlots(draft.doctorId, draft.date);
+        const s = draft.timeSlot ? slots.find((x) => x.time_slot === draft.timeSlot) : null;
+        if (draft.examType === 'service') {
+          // dịch vụ: the doctor was chosen first, so it is the day / time that has to change
+          if (block) {
+            notes.push(`${doc.fullname} không khám ${dayLabel(draft.date).toLowerCase()}, bạn chọn ngày khác nhé.`);
+            draft.date = null;
+            draft.timeSlot = null;
+          } else if (draft.timeSlot && (!s || !s.available)) {
+            notes.push(`${doc.fullname} đã kín lúc ${draft.timeSlot}, bạn chọn giờ khác nhé.`);
+            draft.timeSlot = null;
+          }
+        } else if (block || (draft.timeSlot && (!s || !s.available))) {
+          draft.doctorId = null; // BHYT: the system assigns another doctor
+        }
+      }
+    }
+  }
+  return { draft, notes };
+}
+
+/** BHYT: the doctor of the department with the most room at that time (then the best rated) */
+async function pickDoctorForSlot(departmentId, date, timeSlot) {
+  const { bySlot } = await departmentFreeSlots(departmentId, date);
+  const free = bySlot.get(timeSlot) || [];
+  free.sort((a, b) => (b.remaining - a.remaining) || ((Number(b.rating) || 0) - (Number(a.rating) || 0)) || (a.id - b.id));
+  return free[0] || null;
+}
+
+const doctorOption = (d) => ({
+  value: d.id,
+  label: d.fullname,
+  degree: d.degree,
+  room: d.room,
+  experience: d.experience_years,
+  expertise: d.expertise,
+  rating: d.rating != null ? Number(d.rating) : null,
+  remaining: d.remaining != null ? d.remaining : null
+});
+
+const dateOptions = (dates, today) => dates.map((ymd) => ({ value: ymd, label: dayLabel(ymd, today) }));
+
+/** Open days on which this doctor works (no leave, has a shift) */
+async function doctorDates(doctorId, count = 7, today = localYmd()) {
+  const out = [];
+  for (const ymd of openDates(count + 7, today)) {
+    if (out.length >= count) break;
+    if (!(await appointmentService.getDayBlock(doctorId, ymd))) out.push(ymd);
+  }
+  return out;
+}
+
+/** What to ask next, with the choices to show as buttons */
+async function nextStep(draft) {
+  const today = localYmd();
+  const departments = await loadDepartments();
+  const dept = departments.find((d) => d.id === draft.departmentId) || null;
+  const insurance = draft.examType === 'insurance';
+
+  // 1. loại hình khám
+  if (!draft.examType) {
+    return {
+      step: 'exam_type',
+      question: dept
+        ? `Khám ${dept.name}: bạn muốn khám theo BHYT hay khám dịch vụ?`
+        : 'Chào bạn! Bạn muốn khám theo BHYT hay khám dịch vụ?',
+      options: [
+        { value: 'insurance', icon: 'card', label: 'Khám BHYT', desc: 'Chọn khoa, ngày giờ – hệ thống phân bác sĩ – xác minh thẻ BHYT – bảo hiểm chi trả % theo tuổi, phần còn lại chuyển khoản' },
+        {
+          value: 'service',
+          icon: 'stethoscope',
+          label: 'Khám dịch vụ',
+          desc: `Tự chọn bác sĩ, ngày giờ – thanh toán chuyển khoản${dept && dept.fee != null ? ` ${money(dept.fee)}` : ''} (SePay / VietQR)`
+        }
+      ]
+    };
+  }
+
+  // 2. chuyên khoa
+  if (!dept) {
+    let suggested = [];
+    if (draft.symptoms) {
+      try {
+        const rec = await recommendationService.recommendSpecialties({ symptoms: draft.symptoms });
+        suggested = (rec.specialties || []).slice(0, 3).map((s) => s.department_id);
+      } catch (e) { suggested = []; }
+    }
+    const options = departments
+      .map((d) => ({ value: d.id, label: d.name, code: d.code, doctors: d.doctors, fee: d.fee, suggested: suggested.includes(d.id) }))
+      .sort((a, b) => Number(b.suggested) - Number(a.suggested));
+    return {
+      step: 'department',
+      question: suggested.length
+        ? 'Với triệu chứng bạn kể, mình gợi ý các chuyên khoa được đánh dấu sao. Bạn muốn khám khoa nào?'
+        : 'Bạn muốn khám chuyên khoa nào? Kể triệu chứng hoặc chọn bên dưới.',
+      options
+    };
+  }
+
+  // ---- KHÁM DỊCH VỤ: bác sĩ -> ngày -> giờ của bác sĩ đó
+  if (!insurance) {
+    if (!draft.doctorId) {
+      const doctors = await loadDoctors(dept.id);
+      return {
+        step: 'doctor',
+        question: `Bạn chọn bác sĩ ${dept.name.replace(/^Khoa\s+/, '')} nhé${dept.fee != null ? ` (phí khám ${money(dept.fee)})` : ''}:`,
+        options: doctors.map(doctorOption)
+      };
+    }
+    const doctor = (await loadDoctors(dept.id)).find((d) => d.id === draft.doctorId);
+    if (!draft.date) {
+      const dates = await doctorDates(draft.doctorId, 7, today);
+      return {
+        step: 'date',
+        question: `${doctor ? doctor.fullname : 'Bác sĩ'} khám các ngày sau, bạn chọn ngày nào?`,
+        options: dateOptions(dates, today)
+      };
+    }
+    if (!draft.timeSlot) {
+      const slots = (await appointmentService.getAvailableSlots(draft.doctorId, draft.date)).filter((s) => s.available);
+      if (!slots.length) {
+        const dates = (await doctorDates(draft.doctorId, 8, today)).filter((d) => d !== draft.date).slice(0, 7);
+        return {
+          step: 'date',
+          notice: `${doctor ? doctor.fullname : 'Bác sĩ'} đã kín lịch ${dayLabel(draft.date, today).toLowerCase()}.`,
+          question: 'Bạn chọn ngày khác nhé.',
+          clear: ['date'],
+          options: dateOptions(dates, today)
+        };
+      }
+      return {
+        step: 'time',
+        question: `${dayLabel(draft.date, today)} ${doctor ? doctor.fullname : 'bác sĩ'} còn các giờ sau:`,
+        options: slots.map((s) => ({ value: s.time_slot, label: s.time_slot, remaining: s.remaining }))
+      };
+    }
+    return {
+      step: 'confirm',
+      question: 'Bạn kiểm tra lại thông tin rồi bấm "Xác nhận & thanh toán" – lịch được giữ chỗ và chuyển sang trang chuyển khoản.',
+      summary: summaryOf(dept, doctor, draft, today)
+    };
+  }
+
+  // ---- KHÁM BHYT: ngày -> giờ (của cả khoa) -> hệ thống phân bác sĩ -> xác minh thẻ
+  if (!draft.date) {
+    return { step: 'date', question: 'Bạn muốn khám ngày nào?', options: dateOptions(openDates(7, today), today) };
+  }
+  const { bySlot } = await departmentFreeSlots(dept.id, draft.date);
+  if (!draft.timeSlot) {
+    const options = TIME_SLOTS.filter((s) => bySlot.has(s)).map((s) => ({ value: s, label: s, doctors: bySlot.get(s).length }));
+    if (!options.length) {
+      return {
+        step: 'date',
+        notice: `Ngày ${dmy(draft.date)} khoa ${dept.name} không còn giờ trống.`,
+        question: 'Bạn chọn ngày khác nhé.',
+        clear: ['date'],
+        options: dateOptions(openDates(8, today).filter((d) => d !== draft.date).slice(0, 7), today)
+      };
+    }
+    return { step: 'time', question: `${dayLabel(draft.date, today)} còn các giờ trống sau, bạn muốn khám lúc mấy giờ?`, options };
+  }
+  let doctor = null;
+  let assigned = null;
+  if (draft.doctorId) {
+    doctor = (bySlot.get(draft.timeSlot) || []).find((d) => d.id === draft.doctorId) || null;
+  }
+  if (!doctor) {
+    const free = [...(bySlot.get(draft.timeSlot) || [])]
+      .sort((a, b) => (b.remaining - a.remaining) || ((Number(b.rating) || 0) - (Number(a.rating) || 0)) || (a.id - b.id));
+    doctor = free[0] || null;
+    if (!doctor) {
+      return {
+        step: 'time',
+        notice: `Khung giờ ${draft.timeSlot} vừa hết chỗ.`,
+        question: 'Bạn chọn giờ khác nhé.',
+        clear: ['timeSlot'],
+        options: TIME_SLOTS.filter((s) => bySlot.has(s)).map((s) => ({ value: s, label: s, doctors: bySlot.get(s).length }))
+      };
+    }
+    assigned = doctor.id;
+  }
+  return {
+    step: 'confirm',
+    assign: assigned,
+    question: `Hệ thống đã phân ${doctor.fullname}${doctor.room ? ` (phòng ${doctor.room})` : ''} cho bạn. Bạn nhập / kiểm tra thẻ BHYT – thẻ tóm tắt hiện phần bảo hiểm chi trả theo tuổi và số tiền còn phải chuyển khoản.`,
+    summary: { ...summaryOf(dept, doctor, { ...draft, doctorId: doctor.id }, today), autoAssigned: true }
+  };
+}
+
+function summaryOf(dept, doctor, draft, today) {
+  return {
+    department: dept.name,
+    departmentId: dept.id,
+    doctor: doctor ? doctor.fullname : '',
+    room: doctor ? doctor.room : null,
+    doctorId: draft.doctorId,
+    date: draft.date,
+    dateLabel: dayLabel(draft.date, today),
+    timeSlot: draft.timeSlot,
+    examType: draft.examType,
+    paymentMethod: paymentFor(draft.examType),
+    fee: dept.fee,
+    symptoms: draft.symptoms
+  };
+}
+
+// ---------------------------------------------------------------- basic (no AI key) parser
+
+const DIGIT_WORDS = { hai: 2, ba: 3, tu: 4, nam: 5, sau: 6, bay: 7 };
+
+function parseDate(text, today = localYmd()) {
+  const t = fold(text);
+  if (/\b(hom nay|bua nay)\b/.test(t) && !/\b(\d+|may|vai|nhieu|cac|bao|tu|mot|hai|ba) hom nay\b/.test(t)) return today;
+  if (/\b(ngay mot|mot|ngay kia)\b/.test(t)) return addDays(today, 2);
+  if (/\b(ngay mai|mai)\b/.test(t)) return addDays(today, 1);
+  const m = t.match(/\b(\d{1,2})\s*[/\-.]\s*(\d{1,2})(?:\s*[/\-.]\s*(\d{2,4}))?\b/);
+  if (m) {
+    const [y0] = today.split('-').map(Number);
+    let y = m[3] ? Number(m[3]) : y0;
+    if (y < 100) y += 2000;
+    let ymd = `${y}-${pad(m[2])}-${pad(m[1])}`;
+    if (!m[3] && ymd < today) ymd = `${y + 1}-${pad(m[2])}-${pad(m[1])}`;
+    return Number.isNaN(new Date(`${ymd}T00:00:00`).getTime()) ? null : ymd;
+  }
+  const w = t.match(/\b(?:thu\s*(\d|hai|ba|tu|nam|sau|bay)|(chu nhat|cn))\b/);
+  if (w) {
+    const target = w[2] ? 0 : (Number(w[1]) || DIGIT_WORDS[w[1]]) - 1; // thứ 2 = Monday = 1
+    const nextWeek = /\btuan (sau|toi)\b/.test(t);
+    const mondayOf = (ymd) => addDays(ymd, -((weekdayOf(ymd) + 6) % 7));
+    for (let i = nextWeek ? 1 : 0; i < 8; i += 1) {
+      const ymd = addDays(today, i);
+      if (weekdayOf(ymd) !== target) continue;
+      // "thứ 2 tuần sau": the Monday of next calendar week, not of this one
+      return nextWeek && mondayOf(ymd) === mondayOf(today) ? addDays(ymd, 7) : ymd;
+    }
+  }
+  return null;
+}
+
+function parseTime(text) {
+  const t = fold(text);
+  const m = t.match(/\b(\d{1,2})\s*(?:h|gio|g|:)\s*(\d{1,2})?\b/) || t.match(/\bluc\s+(\d{1,2})\b/);
+  if (!m) return null;
+  let h = Number(m[1]);
+  const min = Number(m[2] || 0);
+  if (h > 23 || min > 59) return null;
+  // afternoon / evening: "chiều", "tối" (with accents: unaccented "toi" is also "tôi" = I), "pm"
+  const raw = String(text).toLowerCase().normalize('NFC');
+  if (h < 12 && (/chiều|tối/.test(raw) || /\b(chieu|buoi toi|toi nay|pm)\b/.test(t))) h += 12;
+  const minutes = h * 60 + min;
+  const toMin = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+  return TIME_SLOTS.find((s) => toMin(s.slice(0, 5)) <= minutes && minutes < toMin(s.slice(6, 11)))
+    || TIME_SLOTS.find((s) => toMin(s.slice(0, 5)) >= minutes)
+    || null;
+}
+
+/*
+ * Everyday words -> department code (departments.code). Matched on the accented text, so
+ * "tai" (ear) is not "tại" (at) and "da" (skin) is not "đã"; text typed without any accents is
+ * matched on its unaccented form instead.
+ */
+const DEPT_KEYWORDS = [
+  ['TMH', ['tai', 'mũi', 'họng', 'amidan', 'amiđan', 'xoang', 'ù tai', 'nghẹt mũi', 'sổ mũi', 'khàn tiếng', 'viêm họng', 'chảy máu cam']],
+  ['MAT', ['mắt', 'cận thị', 'viễn thị', 'loạn thị', 'đau mắt', 'mờ mắt', 'nhìn mờ', 'kính']],
+  ['NHI', ['nhi', 'bé', 'em bé', 'trẻ', 'trẻ em', 'con tôi', 'con mình', 'con em', 'cháu', 'sơ sinh']],
+  ['TM', ['tim', 'tim mạch', 'huyết áp', 'đau ngực', 'hồi hộp', 'đánh trống ngực', 'mỡ máu']],
+  ['DL', ['da liễu', 'da', 'mụn', 'ngứa', 'nổi mẩn', 'mẩn đỏ', 'dị ứng da', 'nấm', 'chàm', 'rụng tóc']],
+  ['SPK', ['sản', 'phụ khoa', 'thai', 'mang thai', 'có bầu', 'bầu', 'kinh nguyệt', 'khám thai']],
+  ['NGTQ', ['ngoại', 'gãy', 'bong gân', 'vết thương', 'khâu', 'mổ', 'trĩ', 'xương', 'khớp']],
+  ['NTQ', ['nội', 'tổng quát', 'sốt', 'ho', 'cảm', 'cúm', 'đau bụng', 'đau đầu', 'tiêu chảy', 'mệt', 'dạ dày', 'tiểu đường', 'khám sức khỏe', 'khám sức khoẻ']]
+];
+function departmentFromKeywords(text) {
+  const raw = ` ${String(text).toLowerCase().normalize('NFC').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+  const accented = /[^\x00-\x7f]/.test(raw);
+  const plainRaw = ` ${fold(text).replace(/[^a-z0-9]+/g, ' ').trim()} `;
+  const has = (w) => (accented ? raw.includes(` ${w} `) : plainRaw.includes(` ${fold(w)} `));
+  // a child goes to Nhi whatever the symptom ("bé nhà mình ho, sổ mũi")
+  if (DEPT_KEYWORDS.find(([c]) => c === 'NHI')[1].some(has)) return 'NHI';
+  let best = null;
+  DEPT_KEYWORDS.forEach(([code, words]) => {
+    words.forEach((w) => {
+      // longer phrases win ("viêm họng" over "ho")
+      if (has(w) && (!best || w.length > best.len)) best = { code, len: w.length };
+    });
+  });
+  return best ? best.code : null;
+}
+
+/** Warning signs: the assistant must send the person to emergency care, not to a booking */
+const EMERGENCY = ['khó thở', 'đau ngực dữ dội', 'đau thắt ngực', 'co giật', 'bất tỉnh', 'ngất', 'liệt', 'yếu nửa người',
+  'méo miệng', 'nói ngọng đột ngột', 'chảy máu nhiều', 'nôn ra máu', 'ho ra máu', 'sốt cao co giật', 'ngộ độc', 'tai nạn'];
+const emergencyIn = (text) => {
+  const raw = ` ${String(text).toLowerCase().normalize('NFC').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+  const plainRaw = ` ${fold(text).replace(/[^a-z0-9]+/g, ' ').trim()} `;
+  const accented = /[^\x00-\x7f]/.test(raw);
+  return EMERGENCY.some((w) => (accented ? raw.includes(` ${w} `) : plainRaw.includes(` ${fold(w)} `)));
+};
+const EMERGENCY_TEXT = 'CẢNH BÁO: Nếu đang khó thở, đau ngực dữ dội, co giật, ngất hoặc yếu liệt, hãy GỌI 115 hoặc đến khoa cấp cứu gần nhất NGAY, đừng chờ đặt lịch.';
+
+/** "Mình ghi nhận: Khoa Mắt, BHYT, ngày mai 28/11, 09:00." for what this message added */
+async function describeChanges(before, after) {
+  const parts = [];
+  if (after.departmentId && after.departmentId !== before.departmentId) {
+    const dep = (await loadDepartments()).find((d) => d.id === after.departmentId);
+    if (dep) parts.push(dep.name);
+  }
+  if (after.examType && after.examType !== before.examType) parts.push(after.examType === 'insurance' ? 'khám BHYT' : 'khám dịch vụ');
+  if (after.date && after.date !== before.date) parts.push(dayLabel(after.date).toLowerCase());
+  if (after.timeSlot && after.timeSlot !== before.timeSlot) parts.push(`lúc ${after.timeSlot.slice(0, 5)}`);
+  return parts.length ? `Mình ghi nhận: ${parts.join(', ')}.` : '';
+}
+
+async function basicUnderstand(text, draft, step) {
+  const t = fold(text);
+  const changes = {};
+  if (/\b(lam lai|dat lai|bat dau lai|huy het|reset)\b/.test(t)) return { reset: true };
+
+  if (/\b(bhyt|bao hiem)\b/.test(t)) changes.examType = 'insurance';
+  else if (/\bdich vu\b/.test(t)) changes.examType = 'service';
+
+
+  const date = parseDate(text);
+  if (date) changes.date = date;
+  const slot = parseTime(text);
+  if (slot) changes.timeSlot = slot;
+
+  const departments = await loadDepartments();
+  const words = (s) => ` ${fold(s).replace(/[^a-z0-9]+/g, ' ').trim()} `;
+  const tw = words(text);
+  const byName = departments.find((d) => {
+    const name = words(d.name).replace(/^ khoa /, ' ').replace(/ kham benh /, ' ');
+    return tw.includes(name) || (d.code && tw.includes(` ${fold(d.code)} `));
+  });
+  if (byName) changes.departmentId = byName.id;
+  else if (!draft.departmentId || step === 'department') {
+    const code = departmentFromKeywords(text);
+    const dep = code && departments.find((d) => d.code === code);
+    if (dep) changes.departmentId = dep.id;
+  }
+
+  // a doctor named in the message (at the doctor step or whenever a department is known)
+  const deptId = changes.departmentId || draft.departmentId;
+  if (deptId) {
+    const doctors = await loadDoctors(deptId);
+    const named = doctors.find((d) => {
+      const words = fold(d.fullname).replace(/^(bs|ths|ts|pgs)\.?\s*/g, '').split(/\s+/).filter(Boolean);
+      const lastTwo = words.slice(-2).join(' ');
+      return lastTwo && t.includes(lastTwo);
+    });
+    if (named) changes.doctorId = named.id;
+  }
+
+  // before a department is chosen (exam type or department step), free text is (also) the
+  // symptoms: "đau bụng, mai 3h chiều" - used to suggest a department
+  const structured = Object.keys(changes).length > 0;
+  const onlyExamType = Object.keys(changes).length === 1 && changes.examType;
+  if (!byName && !draft.departmentId && !onlyExamType && ['exam_type', 'department'].includes(step)
+    && t.replace(/[^a-z]/g, '').length >= 3) {
+    if (!draft.symptoms) changes.symptoms = String(text).slice(0, 500);
+    else if (!structured) changes.symptoms = `${draft.symptoms}; ${text}`.slice(0, 500);
+  }
+  return changes;
+}
+
+// ---------------------------------------------------------------- Claude
+
+const SYSTEM_PROMPT = `Bạn là "Trợ lý Khỉ", trợ lý đặt lịch khám thân thiện của Phòng khám THCT. Luôn trả lời bằng tiếng Việt, ngắn gọn (1–3 câu), xưng "mình", gọi người dùng là "bạn".
+
+Nhiệm vụ: giúp người dùng đặt lịch khám theo đúng luồng của phòng khám. Bước đầu tiên luôn là hỏi khám BHYT hay khám dịch vụ.
+- KHÁM BHYT: chọn chuyên khoa → chọn ngày và giờ → hệ thống TỰ PHÂN bác sĩ còn trống (người dùng không chọn bác sĩ) → xác minh thẻ BHYT (số thẻ, hạn thẻ) → xác nhận lịch → chuyển khoản phần còn lại. Bảo hiểm chi trả một phần trăm phí khám theo TUỔI bệnh nhân (dưới 6 tuổi 100%, 6 đến dưới 18 tuổi 80%, 18 đến dưới 60 tuổi 80%, 60–69 tuổi 95%, từ đủ 70 tuổi trở lên 100%). Hệ thống tự tính, bạn không tự hứa số tiền.
+- KHÁM DỊCH VỤ: chọn chuyên khoa → chọn bác sĩ → chọn ngày và giờ của bác sĩ đó → xác nhận và giữ chỗ → thanh toán CHUYỂN KHOẢN (cổng SePay / VietQR).
+- Đặt lịch online chỉ thanh toán online (chuyển khoản), KHÔNG có tiền mặt / trả tại quầy. Nếu số tiền còn lại là 0đ thì không phải thanh toán.
+
+Cách làm việc:
+- Mỗi khi người dùng cho biết thông tin nào (có thể nhiều thông tin trong một câu), gọi update_booking để ghi vào phiếu đặt lịch. Ngày dạng YYYY-MM-DD, tự quy đổi "mai", "thứ 6", "25/11"… theo ngày hôm nay trong ngữ cảnh. Giờ phải là một khung giờ trong danh sách get_free_times trả về.
+- Khi người dùng kể triệu chứng, ghi vào symptoms và có thể gọi suggest_departments để biết khoa phù hợp. Nếu đã rõ khoa, ghi department_id luôn.
+- Dùng get_free_times (BHYT: giờ trống của cả khoa) / get_free_doctors khi cần. Với khám dịch vụ, chỉ ghi doctor_id khi người dùng đã chọn bác sĩ; với BHYT không ghi doctor_id, hệ thống tự phân. Chỉ nói về bác sĩ, giờ, phí có trong kết quả công cụ; không bịa.
+- Bên dưới câu trả lời của bạn, màn hình tự hiện các nút chọn cho bước tiếp theo (tính từ phiếu), nên đừng liệt kê lại cả danh sách; chỉ cần hỏi bước tiếp theo, có thể nêu 1–2 lựa chọn nổi bật.
+- Bạn không tự đặt lịch. Khi phiếu đủ thông tin, mời người dùng kiểm tra thẻ tóm tắt rồi bấm nút xác nhận ("Xác nhận lịch" với BHYT, "Xác nhận & thanh toán" với dịch vụ). Người đã đăng nhập không phải nhập lại họ tên, số điện thoại.
+- Khám BHYT: nhớ mang thẻ BHYT hoặc CCCD gắn chip khi đến khám; tuổi tính theo ngày sinh khai khi đăng ký tài khoản. Có số tiền phải trả thì bấm xác nhận là lịch được giữ chỗ ${PAYMENT_HOLD_MINUTES} phút và chuyển sang trang chuyển khoản SePay (thẻ ATM/Visa/VietQR); quá hạn chưa chuyển khoản thì lịch tự huỷ.
+- Không chẩn đoán bệnh, không kê thuốc. Nếu có dấu hiệu cấp cứu (đau ngực dữ dội, khó thở, yếu liệt nửa người, chảy máu nhiều, co giật, bất tỉnh…) hãy khuyên gọi 115 hoặc đến khoa cấp cứu gần nhất ngay.
+- Câu hỏi ngoài việc đặt lịch khám: trả lời rất ngắn và quay lại việc đặt lịch.`;
+
+const TOOLS = [
+  {
+    name: 'update_booking',
+    description: 'Ghi thông tin người dùng vừa cung cấp vào phiếu đặt lịch. Chỉ truyền các trường thay đổi. Đổi khoa/ngày/giờ sẽ tự xoá các bước sau phụ thuộc vào nó. reset=true để làm lại từ đầu.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        symptoms: { type: 'string', description: 'Triệu chứng / lý do khám, tóm tắt bằng lời của người dùng' },
+        department_id: { type: 'integer', description: 'ID chuyên khoa (từ list_departments hoặc suggest_departments)' },
+        exam_type: { type: 'string', enum: ['service', 'insurance'], description: 'service = khám dịch vụ, insurance = khám BHYT' },
+        date: { type: 'string', description: 'Ngày khám YYYY-MM-DD' },
+        time_slot: { type: 'string', description: 'Khung giờ dạng HH:MM-HH:MM' },
+        doctor_id: { type: 'integer', description: 'Chỉ với khám dịch vụ: ID bác sĩ người dùng chọn. Khám BHYT để trống (hệ thống tự phân).' },
+        reset: { type: 'boolean', description: 'Xoá phiếu, đặt lại từ đầu' }
+      },
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'list_departments',
+    description: 'Danh sách chuyên khoa đang nhận lịch: id, tên, mã khoa, số bác sĩ, phí khám dịch vụ.',
+    input_schema: { type: 'object', properties: {}, additionalProperties: false }
+  },
+  {
+    name: 'suggest_departments',
+    description: 'Gợi ý chuyên khoa phù hợp với triệu chứng (theo từ khoá của phòng khám).',
+    input_schema: {
+      type: 'object',
+      properties: { symptoms: { type: 'string' } },
+      required: ['symptoms'],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'get_free_times',
+    description: 'Các khung giờ còn ít nhất một bác sĩ trống của một chuyên khoa trong một ngày.',
+    input_schema: {
+      type: 'object',
+      properties: { department_id: { type: 'integer' }, date: { type: 'string', description: 'YYYY-MM-DD' } },
+      required: ['department_id', 'date'],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'get_free_doctors',
+    description: 'Các bác sĩ của chuyên khoa còn trống ở khung giờ đã chọn.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        department_id: { type: 'integer' },
+        date: { type: 'string', description: 'YYYY-MM-DD' },
+        time_slot: { type: 'string', description: 'HH:MM-HH:MM' }
+      },
+      required: ['department_id', 'date', 'time_slot'],
+      additionalProperties: false
+    }
+  }
+];
+
+let client = null;
+const aiEnabled = () => Boolean(process.env.ANTHROPIC_API_KEY);
+const getClient = () => {
+  if (!client) {
+    const Anthropic = require('@anthropic-ai/sdk').default;
+    client = new Anthropic({ timeout: 45000, maxRetries: 1 });
+  }
+  return client;
+};
+
+async function runTool(name, input, state) {
+  const args = input && typeof input === 'object' ? input : {};
+  switch (name) {
+    case 'update_booking': {
+      state.draft = applyChanges(state.draft, {
+        reset: args.reset === true,
+        symptoms: args.symptoms,
+        departmentId: args.department_id,
+        examType: args.exam_type,
+        date: args.date,
+        timeSlot: args.time_slot,
+        doctorId: args.exam_type === 'insurance' || state.draft.examType === 'insurance' ? undefined : args.doctor_id
+      });
+      const { draft, notes } = await validateDraft(state.draft);
+      state.draft = draft;
+      state.notes.push(...notes);
+      return { draft, problems: notes };
+    }
+    case 'list_departments':
+      return { departments: await loadDepartments() };
+    case 'suggest_departments': {
+      const rec = await recommendationService.recommendSpecialties({ symptoms: String(args.symptoms || '').slice(0, 500) });
+      return {
+        suggestions: (rec.specialties || []).slice(0, 3).map((s) => ({
+          department_id: s.department_id, department_name: s.department_name, reasons: (s.reasons || []).map((r) => r.text)
+        }))
+      };
+    }
+    case 'get_free_times': {
+      const date = String(args.date || '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isClinicClosed(date) || date < localYmd()) return { date, times: [], note: 'Ngày không hợp lệ hoặc phòng khám nghỉ' };
+      const { bySlot } = await departmentFreeSlots(Number(args.department_id), date);
+      return { date, times: TIME_SLOTS.filter((s) => bySlot.has(s)).map((s) => ({ time_slot: s, free_doctors: bySlot.get(s).length })) };
+    }
+    case 'get_free_doctors': {
+      const date = String(args.date || '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { doctors: [] };
+      const { bySlot } = await departmentFreeSlots(Number(args.department_id), date);
+      return {
+        doctors: (bySlot.get(String(args.time_slot)) || []).map((d) => ({
+          doctor_id: d.id, name: d.fullname, degree: d.degree, room: d.room, experience_years: d.experience_years, rating: d.rating
+        }))
+      };
+    }
+    default:
+      return { error: `Unknown tool ${name}` };
+  }
+}
+
+/** Plain text history from the browser -> alternating user/assistant messages starting with user */
+function toMessages(history) {
+  const out = [];
+  (Array.isArray(history) ? history : []).slice(-HISTORY_TURNS).forEach((m) => {
+    const role = m && m.role === 'assistant' ? 'assistant' : 'user';
+    const text = String((m && (m.text || m.content)) || '').trim().slice(0, 1500);
+    if (!text) return;
+    const last = out[out.length - 1];
+    if (last && last.role === role) last.content += `\n${text}`;
+    else out.push({ role, content: text });
+  });
+  while (out.length && out[0].role !== 'user') out.shift();
+  return out;
+}
+
+async function claudeTurn(history, draft, step) {
+  const state = { draft: { ...draft }, notes: [] };
+  const messages = toMessages(history);
+  if (!messages.length || messages[messages.length - 1].role !== 'user') return null;
+
+  const today = localYmd();
+  const context = `[Ngữ cảnh hệ thống – không phải lời người dùng]
+Hôm nay: ${WEEKDAY_NAMES[weekdayOf(today)]}, ${dmy(today)} (${today}). Giờ hiện tại: ${new Date().toTimeString().slice(0, 5)}.${OPEN_24H ? ' Phòng khám đang mở 24/24 (chế độ thử nghiệm).' : ''}
+Phiếu đặt lịch hiện tại: ${JSON.stringify(draft)}
+Bước đang chờ: ${step ? step.step : 'department'}`;
+  const last = messages[messages.length - 1];
+  last.content = [{ type: 'text', text: last.content }, { type: 'text', text: context }];
+
+  const api = getClient();
+  let reply = '';
+  for (let i = 0; i < 6; i += 1) {
+    const response = await api.beta.messages.create({
+      model: MODEL,
+      max_tokens: 16000,
+      system: SYSTEM_PROMPT,
+      tools: TOOLS,
+      messages,
+      output_config: { effort: 'low' },
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default'
+    });
+    if (response.stop_reason === 'refusal') {
+      reply = 'Xin lỗi, mình chỉ hỗ trợ đặt lịch khám. Bạn muốn khám chuyên khoa nào?';
+      break;
+    }
+    const texts = response.content.filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim();
+    if (texts) reply = texts;
+    if (response.stop_reason === 'pause_turn') {
+      messages.push({ role: 'assistant', content: response.content });
+      continue;
+    }
+    const toolUses = response.content.filter((b) => b.type === 'tool_use');
+    if (response.stop_reason !== 'tool_use' || !toolUses.length) break;
+
+    messages.push({ role: 'assistant', content: response.content });
+    const results = [];
+    for (const tu of toolUses) {
+      try {
+        const result = await runTool(tu.name, tu.input, state);
+        results.push({ type: 'tool_result', tool_use_id: tu.id, content: JSON.stringify(result) });
+      } catch (err) {
+        results.push({ type: 'tool_result', tool_use_id: tu.id, content: `Lỗi: ${err.message}`, is_error: true });
+      }
+    }
+    messages.push({ role: 'user', content: results });
+  }
+  return { reply, draft: state.draft, notes: state.notes };
+}
+
+// ---------------------------------------------------------------- one chat turn
+
+/**
+ * @param {object} p
+ * @param {Array<{role:string,text:string}>} p.messages  chat history, last item = what the user just said
+ * @param {object} p.draft   booking draft kept by the browser
+ * @param {{field:string,value:any}} [p.action]  a button pressed (no AI needed)
+ */
+async function chat({ messages = [], draft: rawDraft = {}, action = null } = {}) {
+  let { draft, notes } = await validateDraft(rawDraft);
+  let reply = '';
+  let mode = 'basic';
+
+  if (action && FIELDS.includes(action.field)) {
+    draft = applyChanges(draft, { [action.field]: action.value });
+    ({ draft, notes } = await validateDraft(draft));
+  } else if (action && action.field === 'reset') {
+    draft = emptyDraft();
+  } else if (action && action.field === 'clear' && FIELDS.includes(action.value)) {
+    // "Đổi thông tin": forget one step (and the steps that depended on it)
+    const insurance = draft.examType === 'insurance';
+    const dependents = {
+      examType: ['doctorId', 'timeSlot', 'paymentMethod'],
+      departmentId: ['doctorId', 'timeSlot'],
+      doctorId: ['timeSlot'],
+      date: insurance ? ['timeSlot', 'doctorId'] : ['timeSlot'],
+      timeSlot: insurance ? ['doctorId'] : []
+    };
+    [action.value, ...(dependents[action.value] || [])].forEach((k) => { draft[k] = null; });
+  } else {
+    const lastUser = [...(Array.isArray(messages) ? messages : [])].reverse().find((m) => m && m.role !== 'assistant');
+    const text = lastUser ? String(lastUser.text || lastUser.content || '') : '';
+    let understood = false;
+    if (text && aiEnabled()) {
+      try {
+        const before = await nextStep(draft);
+        const result = await claudeTurn(messages, draft, before);
+        if (result) {
+          ({ draft } = await validateDraft(result.draft));
+          notes = result.notes;
+          reply = result.reply;
+          mode = 'ai';
+          understood = true;
+        }
+      } catch (err) {
+        console.error('[AI booking] Claude unavailable, using basic mode:', err.status || '', err.message);
+      }
+    }
+    if (!understood && text) {
+      const before = await nextStep(draft);
+      const changes = await basicUnderstand(text, draft, before.step);
+      const previous = draft;
+      draft = applyChanges(draft, changes);
+      ({ draft, notes } = await validateDraft(draft));
+      const heard = await describeChanges(previous, draft);
+      if (heard) notes.unshift(heard);
+      if (emergencyIn(text)) notes.unshift(EMERGENCY_TEXT);
+      if (!Object.keys(changes).length) {
+        notes.push('Mình chưa hiểu ý bạn lắm, bạn chọn giúp mình bên dưới hoặc nói rõ hơn nhé (VD: "khám tai mũi họng, BHYT, 9 giờ sáng mai").');
+      }
+    }
+  }
+
+  let step = await nextStep(draft);
+  if (step.clear) {
+    step.clear.forEach((k) => { draft[k] = null; });
+    if (step.clear.includes('date')) draft.timeSlot = null;
+    if (draft.examType === 'insurance') draft.doctorId = null;
+  }
+  if (step.assign) draft.doctorId = step.assign; // BHYT: the doctor the system assigned
+  if (!reply) reply = [...notes, step.notice, step.question].filter(Boolean).join(' ');
+  else if (step.notice) reply = `${reply}\n${step.notice}`;
+
+  return { reply, draft, step, mode };
+}
+
+module.exports = {
+  chat,
+  pickDoctorForSlot,
+  departmentFreeSlots,
+  nextStep,
+  validateDraft,
+  applyChanges,
+  parseDate,
+  parseTime,
+  basicUnderstand,
+  toMessages,
+  emptyDraft,
+  aiEnabled,
+  TOOLS,
+  SYSTEM_PROMPT
+};

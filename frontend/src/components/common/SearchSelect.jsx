@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import './SearchSelect.css';
 
+import Icon from './Icon';
 // "Tai mũi họng" matches "tai mui hong", "TMH" does not need accents
 const fold = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 
@@ -73,7 +74,7 @@ const SearchSelect = ({ id, value, options, onChange, placeholder = 'Chọn…',
 
   return (
     <div className={`sx ${open ? 'is-open' : ''} ${disabled ? 'is-disabled' : ''}`} ref={wrapRef}>
-      <span className="sx-icon" aria-hidden="true">🔍</span>
+      <span className="sx-icon" aria-hidden="true"><Icon name="search" size="1em" className="ic-inline" /></span>
       <input
         ref={inputRef}
         id={id}

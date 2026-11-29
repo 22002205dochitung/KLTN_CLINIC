@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import PatientLookupCheckin from './PatientLookupCheckin';
+import CheckinActionPanel from './CheckinActionPanel';
 import { useAuth } from '../../contexts/AuthContext';
 import axios from 'axios';
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode';
@@ -6,6 +8,7 @@ import './QRScanner.css';
 import { API_BASE } from '../../config/api';
 import { playCheckinFeedback, prepareCheckinSound, stopCheckinSound } from './checkinFeedback';
 
+import Icon from '../common/Icon';
 /*
  * html5-qrcode calls video.play() without handling its promise. When the camera is turned off
  * before the video starts playing (code read instantly, "Dừng" pressed, page left, React dev
@@ -54,6 +57,9 @@ const QRScanner = () => {
   const [loading, setLoading] = useState(false);
   const [manualCode, setManualCode] = useState('');
   const [feedback, setFeedback] = useState(null); // { kind, reason, queue, appointment }
+  // Check-in needs a desk decision first: BHYT chưa xác minh / đến trễ quá ngưỡng ({ code, message, details, token })
+  const [issue, setIssue] = useState(null);
+  const [notice, setNotice] = useState('');
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [sound, setSound] = useState(readSoundPref);
   const [history, setHistory] = useState([]);     // check-ins of this session (newest first)
@@ -90,6 +96,8 @@ const QRScanner = () => {
     if (!qrCode) return;
     setLoading(true);
     setError('');
+    setNotice('');
+    setIssue(null);
     let next;
     try {
       const response = await axios.post(
@@ -100,6 +108,14 @@ const QRScanner = () => {
       next = { kind: 'ok', queue: response.data.queue || null, appointment: response.data.appointment || null };
     } catch (err) {
       const e = err.response?.data?.error;
+      if (e?.code === 'INSURANCE_NOT_VERIFIED' || e?.code === 'LATE_EXPIRED') {
+        // not a bad code: the receptionist verifies the card / handles the late patient, then check-in continues
+        setLoading(false);
+        setManualCode('');
+        setScanning(false);
+        setIssue({ code: e.code, message: e.message, details: e.details || {}, token: qrCode });
+        return false;
+      }
       if (e?.code === 'ALREADY_CHECKED_IN') {
         next = { kind: 'already', reason: e.message, queue: e.queue || null, appointment: e.details || null };
       } else {
@@ -125,6 +141,7 @@ const QRScanner = () => {
     if (soundRef.current) {
       playCheckinFeedback(next.kind, { number: next.queue?.ticket_number, room: next.queue?.room });
     }
+    return next.kind !== 'fail';
   }, []);
 
   // Close the result and go back to the camera for the next patient
@@ -223,7 +240,7 @@ const QRScanner = () => {
         const text = String(err?.message || err || '');
         let message = 'Không thể bật camera. Bạn có thể nhập mã thủ công bên dưới.';
         if (name === 'NotAllowedError' || /permission|denied|notallowed/i.test(text)) {
-          message = 'Trình duyệt đang chặn camera. Bấm biểu tượng 🔒 trên thanh địa chỉ → cho phép Camera, rồi bật lại.';
+          message = 'Trình duyệt đang chặn camera. Bấm biểu tượng trên thanh địa chỉ → cho phép Camera, rồi bật lại.';
         } else if (name === 'NotFoundError' || /not ?found|no camera|requested device/i.test(text)) {
           message = 'Không tìm thấy camera trên máy này. Hãy nhập mã thủ công bên dưới.';
         } else if (name === 'NotReadableError' || /in use|could not start|notreadable/i.test(text)) {
@@ -259,7 +276,7 @@ const QRScanner = () => {
     return (
       <div className="qr-scanner-container">
         <div className="access-denied">
-          <h2>⛔ Không có quyền truy cập</h2>
+          <h2><Icon name="ban" size="1em" className="ic-inline" /> Không có quyền truy cập</h2>
           <p>
             {!user && 'Vui lòng đăng nhập để sử dụng chức năng này.'}
             {user && user.role === 'patient' && 'Bệnh nhân vui lòng vào menu "Mã QR của tôi" để hiển thị mã QR cho lễ tân quét.'}
@@ -278,7 +295,15 @@ const QRScanner = () => {
     <div className="qr-scanner-container">
       <div className="scanner-card">
         <div className="scanner-header">
-          <h1>📱 Quét Mã QR Check-in</h1>
+          <h1><Icon name="phone" size="1em" className="ic-inline" /> Quét Mã QR Check-in</h1>
+          <button
+            type="button"
+            className="ck-sound ck-find"
+            onClick={() => { const i = document.getElementById('pl-search'); if (i) { i.scrollIntoView({ behavior: 'smooth', block: 'center' }); i.focus({ preventScroll: true }); } }}
+            title="Bệnh nhân không mang điện thoại: tìm theo họ tên, SĐT, CCCD"
+          >
+            <Icon name="search" size="1em" className="ic-inline" /> Tìm bệnh nhân
+          </button>
           <button
             type="button"
             className={`ck-sound ${sound ? 'is-on' : ''}`}
@@ -286,7 +311,7 @@ const QRScanner = () => {
             aria-pressed={sound}
             title="Bật/tắt chuông và giọng đọc kết quả"
           >
-            {sound ? '🔊 Âm thanh: Bật' : '🔇 Âm thanh: Tắt'}
+            {sound ? <><Icon name="volume" size="1em" className="ic-inline" /> Âm thanh: Bật</> : <><Icon name="volumeOff" size="1em" className="ic-inline" /> Âm thanh: Tắt</>}
           </button>
           <p>Đưa mã QR của bệnh nhân vào camera – hệ thống check-in ngay và báo kết quả bằng màn hình và loa.</p>
         </div>
@@ -300,21 +325,21 @@ const QRScanner = () => {
             </div>
           ) : !scanning ? (
             <div className="scanner-placeholder">
-              <div className="scanner-icon">📷</div>
+              <div className="scanner-icon"><Icon name="camera" size="1em" className="ic-inline" /></div>
               <p>Camera đang tắt – bấm để bật lại</p>
               <button className="btn btn-primary" onClick={() => { setError(''); setScanning(true); }}>
-                🎥 Bật Camera Quét QR
+                <Icon name="video" size="1em" className="ic-inline" /> Bật Camera Quét QR
               </button>
             </div>
           ) : (
             <div className="scanner-active">
               <div id="qr-reader" className={`qr-reader-container ${mirror ? 'is-mirrored' : ''}`}></div>
               <div className="scanner-instructions">
-                <p>📱 Đưa mã QR vào khung quét</p>
+                <p><Icon name="phone" size="1em" className="ic-inline" /> Đưa mã QR vào khung quét</p>
                 <p className="scanner-tip">Giữ camera ổn định và đảm bảo đủ ánh sáng</p>
               </div>
               <button className="btn btn-secondary" onClick={() => setScanning(false)}>
-                ⏸️ Dừng quét
+                <Icon name="pause" size="1em" className="ic-inline" /> Dừng quét
               </button>
             </div>
           )}
@@ -341,9 +366,19 @@ const QRScanner = () => {
           </form>
         </div>
 
+        {/* No phone / no QR: find the booking by CCCD, phone, name, booking code */}
+        <PatientLookupCheckin onCheckIn={handleCheckIn} busy={loading} />
+
+        {notice && (
+          <div className="alert alert-info ck-notice">
+            <span><Icon name="info" size="1em" className="ic-inline" /></span>
+            <span>{notice}</span>
+          </div>
+        )}
+
         {error && (
           <div className="alert alert-error">
-            <span>⚠️</span>
+            <span><Icon name="alert" size="1em" className="ic-inline" /></span>
             <span>{error}</span>
           </div>
         )}
@@ -365,11 +400,19 @@ const QRScanner = () => {
         </div>
       </div>
 
+      {issue && (
+        <CheckinActionPanel
+          issue={issue}
+          onCheckIn={async (token) => { setIssue(null); await handleCheckIn(token); }}
+          onClose={(message) => { setIssue(null); setNotice(message || ''); setScanning(true); }}
+        />
+      )}
+
       {/* Full-screen result: big enough for the patient standing at the desk to read */}
       {fb && (
         <div className={`ck-result is-${fb.kind}`} role="alertdialog" aria-live="assertive" aria-labelledby="ck-result-title">
           <div className="ck-result-box">
-            <div className="ck-result-icon" aria-hidden="true">{fb.kind === 'fail' ? '✕' : fb.kind === 'already' ? 'ℹ' : '✓'}</div>
+            <div className="ck-result-icon" aria-hidden="true">{fb.kind === 'fail' ? '✕' : fb.kind === 'already' ? <Icon name="info" size="1em" className="ic-inline" /> : '✓'}</div>
             <h2 id="ck-result-title">
               {fb.kind === 'ok' && 'Check-in thành công!'}
               {fb.kind === 'already' && 'Bạn đã check-in rồi'}

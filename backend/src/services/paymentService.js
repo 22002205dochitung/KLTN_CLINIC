@@ -464,7 +464,7 @@ class PaymentService {
                 await connection.execute(
                     `INSERT INTO stock_movements (medicine_id, quantity_change, stock_after, reason, medical_record_id, note, created_by)
                      VALUES (?, ?, ?, 'dispense', ?, ?, ?)`,
-                    [id, -need.get(id), after, medical_record_id, `Xuất bán – hồ sơ #${medical_record_id}`, created_by]
+                    [id, -need.get(id), after, medical_record_id, `Xuất bán – hồ sơ ${medical_record_id}`, created_by]
                 );
             }
 
@@ -575,7 +575,7 @@ class PaymentService {
                     await connection.execute(
                         `INSERT INTO stock_movements (medicine_id, quantity_change, stock_after, reason, medical_record_id, note, created_by)
                          VALUES (?, ?, ?, 'return', ?, ?, ?)`,
-                        [g.medicine_id, Number(g.qty), after, tx.reference_id, `Hoàn tiền – nhập lại kho (hồ sơ #${tx.reference_id})`, userId]
+                        [g.medicine_id, Number(g.qty), after, tx.reference_id, `Hoàn tiền – nhập lại kho (hồ sơ ${tx.reference_id})`, userId]
                     );
                 }
                 await connection.execute(

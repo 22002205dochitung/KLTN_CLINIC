@@ -3,6 +3,7 @@ import axios from 'axios';
 import { API_BASE } from '../../config/api';
 import '../dashboards/Dashboard.css';
 
+import Icon from '../common/Icon';
 /** YYYY-MM-DD in local time */
 export const localYMD = (d = new Date()) => {
   const pad = (n) => String(n).padStart(2, '0');
@@ -88,7 +89,7 @@ const DoctorSchedule = ({ onBack }) => {
     <div className="dashboard-container">
       <div className="dashboard-header">
         <div className="dashboard-welcome">
-          <h1>🗓️ Lịch làm việc</h1>
+          <h1><Icon name="calendar" size="1em" className="ic-inline" /> Lịch làm việc</h1>
           <p className="dashboard-subtitle">Các lịch hẹn bệnh nhân đã đặt với bác sĩ</p>
         </div>
         {onBack && (
@@ -132,7 +133,7 @@ const DoctorSchedule = ({ onBack }) => {
       )}
       {!loading && !error && dates.length === 0 && (
         <div className="dashboard-section" style={{ textAlign: 'center', color: '#6b7280' }}>
-          📭 Không có lịch hẹn nào trong khoảng thời gian này
+          <Icon name="inbox" size="1em" className="ic-inline" /> Không có lịch hẹn nào trong khoảng thời gian này
         </div>
       )}
       {!loading && !error && dates.map((date) => (

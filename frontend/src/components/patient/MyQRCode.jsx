@@ -6,6 +6,7 @@ import { bookingCodeOf } from '../appointments/bookingCode';
 import './MyQRCode.css';
 import { API_BASE } from '../../config/api';
 
+import Icon from '../common/Icon';
 const MyQRCode = () => {
   const { user } = useAuth();
   const [appointments, setAppointments] = useState([]);
@@ -99,7 +100,7 @@ const MyQRCode = () => {
     return (
       <div className="my-qr-container">
         <div className="access-denied">
-          <h2>⛔ Không có quyền truy cập</h2>
+          <h2><Icon name="ban" size="1em" className="ic-inline" /> Không có quyền truy cập</h2>
           <p>Chức năng này chỉ dành cho bệnh nhân.</p>
         </div>
       </div>
@@ -121,20 +122,20 @@ const MyQRCode = () => {
     <div className="my-qr-container">
       <div className="my-qr-card">
         <div className="qr-header">
-          <h1>📱 Mã QR Của Tôi</h1>
+          <h1><Icon name="phone" size="1em" className="ic-inline" /> Mã QR Của Tôi</h1>
           <p>Xuất trình mã QR này cho lễ tân khi đến khám</p>
         </div>
 
         {error && (
           <div className="alert alert-error">
-            <span>⚠️</span>
+            <span><Icon name="alert" size="1em" className="ic-inline" /></span>
             <span>{error}</span>
           </div>
         )}
 
         {appointments.length === 0 ? (
           <div className="no-appointments">
-            <div className="empty-icon">📅</div>
+            <div className="empty-icon"><Icon name="calendar" size="1em" className="ic-inline" /></div>
             <h3>Chưa có lịch hẹn</h3>
             <p>Bạn chưa có lịch hẹn nào đang chờ check-in.</p>
             <p>Vui lòng đặt lịch khám trước khi đến phòng khám.</p>
@@ -157,19 +158,19 @@ const MyQRCode = () => {
                       </div>
                       <div className="apt-info">
                         <div className="info-row">
-                          <span className="icon">👨‍⚕️</span>
+                          <span className="icon"><Icon name="doctor" size="1em" className="ic-inline" /></span>
                           <span>{apt.doctor_name}</span>
                         </div>
                         <div className="info-row">
-                          <span className="icon">🏥</span>
+                          <span className="icon"><Icon name="hospital" size="1em" className="ic-inline" /></span>
                           <span>{apt.department_name}</span>
                         </div>
                         <div className="info-row">
-                          <span className="icon">📅</span>
+                          <span className="icon"><Icon name="calendar" size="1em" className="ic-inline" /></span>
                           <span>{formatDate(apt.appointment_date)}</span>
                         </div>
                         <div className="info-row">
-                          <span className="icon">⏰</span>
+                          <span className="icon"><Icon name="clock" size="1em" className="ic-inline" /></span>
                           <span>{apt.time_slot}</span>
                         </div>
                       </div>
@@ -239,7 +240,7 @@ const MyQRCode = () => {
                 </div>
 
                 <div className="qr-instructions-box">
-                  <h4>📋 Hướng dẫn sử dụng:</h4>
+                  <h4><Icon name="clipboard" size="1em" className="ic-inline" /> Hướng dẫn sử dụng:</h4>
                   <ol>
                     <li>Đến phòng khám trước giờ hẹn <strong>15 phút</strong></li>
                     <li>Xuất trình màn hình này cho <strong>lễ tân</strong></li>
@@ -247,7 +248,7 @@ const MyQRCode = () => {
                     <li>Chờ gọi tên để vào khám</li>
                   </ol>
                   <div className="tip-box">
-                    <strong>💡 Mẹo:</strong> Tăng độ sáng màn hình để dễ quét hơn
+                    <strong><Icon name="bulb" size="1em" className="ic-inline" /> Mẹo:</strong> Tăng độ sáng màn hình để dễ quét hơn
                   </div>
                 </div>
               </div>

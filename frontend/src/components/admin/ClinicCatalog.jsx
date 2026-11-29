@@ -3,6 +3,7 @@ import axios from 'axios';
 import { API_BASE } from '../../config/api';
 import '../payment/CashierDesk.css';
 
+import Icon from '../common/Icon';
 const authHeader = () => ({ Authorization: `Bearer ${localStorage.getItem('auth_token')}` });
 const errorText = (err, fallback) =>
   err?.response?.data?.error?.message || err?.response?.data?.message || fallback;
@@ -20,7 +21,7 @@ const ClinicCatalog = ({ initialTab = 'departments', onBack, onNavigate }) => {
     <div className="cashier-container">
       <div className="cashier-header">
         <div>
-          <h1>🏥 Chuyên khoa & Bác sĩ</h1>
+          <h1><Icon name="hospital" size="1em" className="ic-inline" /> Chuyên khoa & Bác sĩ</h1>
           <p className="cashier-subtitle">Quản lý danh mục khoa phòng và phân công bác sĩ</p>
         </div>
         {onBack && <button className="cashier-btn cashier-btn-secondary" onClick={onBack}>← Về Dashboard</button>}
@@ -105,7 +106,7 @@ const DepartmentsTab = () => {
   return (
     <>
       {message && <div className="cashier-alert cashier-alert-success">✓ {message}</div>}
-      {error && <div className="cashier-alert cashier-alert-error">⚠️ {error}</div>}
+      {error && <div className="cashier-alert cashier-alert-error"><Icon name="alert" size="1em" className="ic-inline" /> {error}</div>}
 
       <form className="cashier-filters" onSubmit={save}>
         <input
@@ -254,10 +255,10 @@ const DoctorsTab = ({ onNavigate }) => {
         đổi vai trò tài khoản thành "Bác sĩ", rồi gán chuyên khoa tại đây. Bác sĩ chưa có chuyên khoa sẽ không xuất hiện khi đặt lịch.
       </p>
       {unassigned > 0 && (
-        <div className="cashier-alert cashier-alert-error">⚠️ {unassigned} bác sĩ chưa được gán chuyên khoa</div>
+        <div className="cashier-alert cashier-alert-error"><Icon name="alert" size="1em" className="ic-inline" /> {unassigned} bác sĩ chưa được gán chuyên khoa</div>
       )}
       {message && <div className="cashier-alert cashier-alert-success">✓ {message}</div>}
-      {error && <div className="cashier-alert cashier-alert-error">⚠️ {error}</div>}
+      {error && <div className="cashier-alert cashier-alert-error"><Icon name="alert" size="1em" className="ic-inline" /> {error}</div>}
 
       {loading ? (
         <div className="cashier-empty">Đang tải…</div>

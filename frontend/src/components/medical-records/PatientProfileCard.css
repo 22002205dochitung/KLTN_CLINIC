@@ -1,0 +1,51 @@
+/* Hồ sơ y tế điện tử – thẻ hồ sơ bệnh nhân cho lễ tân / quản trị viên */
+.ppc { background: #fff; border: 1px solid #e3ece9; border-radius: 16px; padding: 18px 22px 20px; box-shadow: 0 4px 18px rgba(15, 42, 38, 0.05); }
+.ppc-title { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; padding-bottom: 14px; border-bottom: 1px solid #e8eef0; font-size: 19px; color: #0f2a26; }
+.ppc-title .ic { color: #108578; }
+.ppc-head { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
+.ppc-avatar { flex: none; width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(145deg, #2a9d8f, #108578); color: #fff; }
+.ppc-name { font-size: 20px; font-weight: 700; color: #0f172a; }
+.ppc-sub { color: #64748b; font-size: 14px; margin-top: 2px; }
+
+.ppc-tabs { display: flex; gap: 4px; border-bottom: 1px solid #e8eef0; margin-bottom: 4px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.ppc-tabs::-webkit-scrollbar { display: none; }
+.ppc-tabs button { padding: 10px 16px; border: none; background: none; color: #64748b; font-size: 15px; font-weight: 600; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+.ppc-tabs button:hover { color: #0f2a26; }
+.ppc-tabs button.is-on { color: #0f2a26; border-bottom-color: #108578; }
+
+.ppc-info { margin: 0; }
+.ppc-info div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 15px 2px; border-bottom: 1px solid #eef2f4; }
+.ppc-info div:last-child { border-bottom: none; }
+.ppc-info dt { color: #64748b; font-size: 14.5px; flex: none; }
+.ppc-info dd { margin: 0; color: #0f172a; font-size: 15.5px; text-align: right; }
+.ppc-info dd small { display: block; color: #64748b; font-size: 12.5px; margin-top: 2px; }
+.ppc-reveal { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: none; background: none; color: inherit; font: inherit; cursor: pointer; }
+.ppc-reveal .ic { color: #94a3b8; }
+
+.ppc-empty { padding: 22px 0; color: #64748b; text-align: center; }
+.ppc-table-wrap { overflow-x: auto; margin-top: 10px; border: 1px solid #e5edf0; border-radius: 12px; }
+.ppc-table { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 14.5px; }
+.ppc-table th { background: #f6f9fa; color: #475569; font-weight: 600; text-align: left; padding: 11px 14px; border-bottom: 1px solid #e5edf0; white-space: nowrap; }
+.ppc-table td { padding: 14px; border-bottom: 1px solid #eef2f4; color: #334155; vertical-align: middle; }
+.ppc-table tbody tr:last-child td { border-bottom: none; }
+.ppc-table-wrap tbody tr { cursor: pointer; }
+.ppc-table-wrap tbody tr:hover { background: #f0faf8; }
+.ppc-table .num { text-align: right; white-space: nowrap; }
+.ppc-table .nowrap { white-space: nowrap; }
+.ppc-table td small { display: block; color: #94a3b8; font-size: 12.5px; }
+.ppc-diag { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ppc-code { padding: 0; border: none; background: none; color: #dc2626; font-weight: 600; font-size: 14.5px; cursor: pointer; white-space: nowrap; }
+.ppc-code:hover { text-decoration: underline; }
+
+.ppc-rx { margin-top: 14px; border: 1px solid #e5edf0; border-radius: 12px; overflow: hidden; }
+.ppc-rx-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; padding: 11px 14px; background: #f6f9fa; border-bottom: 1px solid #e5edf0; font-size: 14px; color: #334155; }
+.ppc-rx-head em { flex-basis: 100%; color: #64748b; font-style: normal; font-size: 13px; }
+.ppc-rx-table { min-width: 560px; }
+.ppc-rx-table th { background: #fff; }
+.ppc-rx { overflow-x: auto; }
+
+@media (max-width: 560px) {
+  .ppc { padding: 14px; }
+  .ppc-info div { flex-direction: column; gap: 2px; }
+  .ppc-info dd { text-align: left; }
+}

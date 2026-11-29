@@ -20,3 +20,10 @@ more_doctors.sql
 more_doctors_50.sql
 prescription_templates.sql
 booking_code.sql
+citizen_id.sql
+insurance_age_discount.sql
+thesis_reception_ai.sql
+insurance_age_discount_2026.sql
+prescription_template_category.sql
+appointment_reminders.sql
+patient_insurance_card.sql

@@ -4,6 +4,7 @@ import './SmartBookingSuggestion.css';
 
 import { API_BASE } from '../../config/api';
 
+import Icon from '../common/Icon';
 const DEPARTMENT_KEYWORDS = {
   'Tim mạch': ['đau ngực', 'tim đập nhanh', 'huyết áp', 'khó thở', 'choáng váng', 'ngất xỉu', 'mệt mỏi'],
   'Tiêu hóa': ['đau bụng', 'tiêu chảy', 'táo bón', 'nôn mửa', 'ợ hơi', 'đầy hơi', 'buồn nôn', 'dạ dày'],
@@ -186,7 +187,7 @@ const SmartBookingSuggestion = ({ onBookAppointment, onClose }) => {
   return (
     <div className="smart-booking-container">
       <div className="smart-booking-header">
-        <h2>🤖 Gợi ý khám thông minh</h2>
+        <h2><Icon name="robot" size="1em" className="ic-inline" /> Gợi ý khám thông minh</h2>
         <p>AI phân tích triệu chứng và gợi ý khoa, bác sĩ, thời gian phù hợp nhất</p>
         {onClose && (
           <button className="close-btn" onClick={onClose}>✕</button>
@@ -226,7 +227,7 @@ const SmartBookingSuggestion = ({ onBookAppointment, onClose }) => {
             onClick={handleAnalyze}
             disabled={loading}
           >
-            {loading ? '🔄 Đang phân tích...' : '🔍 Phân tích triệu chứng'}
+            {loading ? <><Icon name="refresh" size="1em" className="ic-inline" /> Đang phân tích...</> : <><Icon name="search" size="1em" className="ic-inline" /> Phân tích triệu chứng</>}
           </button>
         </div>
       )}
@@ -237,7 +238,7 @@ const SmartBookingSuggestion = ({ onBookAppointment, onClose }) => {
 
           {suggestions.urgency === 'Cao - Nên khám ngay' && (
             <div className="urgency-alert">
-              ⚠️ <strong>Khẩn cấp:</strong> Triệu chứng của bạn cần được khám sớm!
+              <Icon name="alert" size="1em" className="ic-inline" /> <strong>Khẩn cấp:</strong> Triệu chứng của bạn cần được khám sớm!
             </div>
           )}
 
@@ -264,7 +265,7 @@ const SmartBookingSuggestion = ({ onBookAppointment, onClose }) => {
                     ))}
                   </div>
                 )}
-                {idx === 0 && <span className="recommended-badge">⭐ Khuyến nghị</span>}
+                {idx === 0 && <span className="recommended-badge"><Icon name="star" size="1em" className="ic-inline" /> Khuyến nghị</span>}
               </div>
             ))}
           </div>
@@ -273,22 +274,22 @@ const SmartBookingSuggestion = ({ onBookAppointment, onClose }) => {
             <h4>Bác sĩ đề xuất:</h4>
             {suggestions.doctors.map((doctor, idx) => (
               <div key={`${doctor.doctor_id || idx}`} className="doctor-card">
-                <div className="doctor-avatar">👨‍⚕️</div>
+                <div className="doctor-avatar"><Icon name="doctor" size="1em" className="ic-inline" /></div>
                 <div className="doctor-info">
                   <strong>{doctor.degree || 'BS'} {doctor.full_name}</strong>
                   <p>Khoa: {doctor.department_name || 'Chuyên khoa phù hợp'}</p>
-                  <p>⭐ {doctor.rating || '4.8'}/5.0</p>
+                  <p><Icon name="star" size="1em" className="ic-inline" /> {doctor.rating || '4.8'}/5.0</p>
                 </div>
               </div>
             ))}
           </div>
 
           <div className="time-suggestion">
-            <h4>⏰ Thời gian khám tối ưu:</h4>
+            <h4><Icon name="clock" size="1em" className="ic-inline" /> Thời gian khám tối ưu:</h4>
             <div className="time-card">
               <p><strong>Ngày:</strong> {new Date(suggestions.optimalTime.date).toLocaleDateString('vi-VN')}</p>
               <p><strong>Giờ:</strong> {suggestions.optimalTime.time}</p>
-              <p className="time-reason">💡 {suggestions.optimalTime.reason}</p>
+              <p className="time-reason"><Icon name="bulb" size="1em" className="ic-inline" /> {suggestions.optimalTime.reason}</p>
             </div>
           </div>
 
@@ -297,7 +298,7 @@ const SmartBookingSuggestion = ({ onBookAppointment, onClose }) => {
               ← Sửa triệu chứng
             </button>
             <button type="button" className="btn-book" onClick={handleBooking}>
-              📅 Đặt lịch ngay
+              <Icon name="calendar" size="1em" className="ic-inline" /> Đặt lịch ngay
             </button>
           </div>
         </div>

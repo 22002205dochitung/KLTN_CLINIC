@@ -149,9 +149,13 @@ export const getPatientMedicalHistory = async () => {
       { headers: getAuthHeader() }
     );
     
-    // Extract data from response
+    // Extract data from response. The API answers { success, data: { records: [...], count } };
+    // returning that object (not the array) used to leave the patient's "Hồ sơ y tế" page empty.
     if (response.data && response.data.success) {
-      return response.data.data || response.data.medicalRecords || [];
+      const data = response.data.data;
+      if (Array.isArray(data)) return data;
+      if (data && Array.isArray(data.records)) return data.records;
+      return response.data.medicalRecords || [];
     }
     
     // If response.data is already an array

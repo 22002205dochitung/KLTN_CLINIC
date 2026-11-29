@@ -4,6 +4,7 @@ import { API_BASE } from '../../config/api';
 import './BankTransferQR.css';
 import { SepayPayButton } from './SepayGateway';
 
+import Icon from '../common/Icon';
 const formatCurrency = (v) => `${Number(v || 0).toLocaleString('vi-VN')} đ`;
 
 // Banking apps supported by VietQR deeplinks (https://api.vietqr.io/v2/android-app-deeplinks)
@@ -101,7 +102,7 @@ const BankTransferQR = ({ appointmentId }) => {
     }
   };
 
-  if (error) return <div className="btqr-notice is-error">⚠️ {error}</div>;
+  if (error) return <div className="btqr-notice is-error"><Icon name="alert" size="1em" className="ic-inline" /> {error}</div>;
   if (!info) return <div className="btqr-notice">Đang tạo mã thanh toán…</div>;
 
   if (info.payment_status === 'paid') {
@@ -110,7 +111,7 @@ const BankTransferQR = ({ appointmentId }) => {
         <span className="btqr-paid-icon">✓</span>
         <div>
           <strong>Đã thanh toán {formatCurrency(info.amount)}</strong>
-          <div>Phòng khám đã xác nhận nhận tiền cho lịch hẹn #{info.appointment_id}.</div>
+          <div>Phòng khám đã xác nhận nhận tiền cho lịch hẹn {info.appointment_id}.</div>
         </div>
       </div>
     );
@@ -144,7 +145,7 @@ const BankTransferQR = ({ appointmentId }) => {
 
       {/* Phones: open the banking app directly (QR can't be scanned on the same screen) */}
       <div className="btqr-apps">
-        <div className="btqr-apps-title">📱 Đang dùng điện thoại? Bấm để mở app ngân hàng, thông tin đã điền sẵn:</div>
+        <div className="btqr-apps-title"><Icon name="phone" size="1em" className="ic-inline" /> Đang dùng điện thoại? Bấm để mở app ngân hàng, thông tin đã điền sẵn:</div>
         <div className="btqr-apps-grid">
           {BANK_APPS.map((app) => (
             <a key={app.id} className="btqr-app" href={bankAppLink(app.id, info)} rel="noopener noreferrer">
@@ -167,7 +168,7 @@ const BankTransferQR = ({ appointmentId }) => {
           />
           <figcaption>Quét bằng app ngân hàng hoặc ví hỗ trợ VietQR</figcaption>
           <a className="btqr-download" href={info.qr_url} target="_blank" rel="noopener noreferrer">
-            Mở ảnh mã QR ↗
+            Mở ảnh mã QR <Icon name="external" size="1em" className="ic-inline" />
           </a>
         </figure>
 
@@ -220,7 +221,7 @@ const BankTransferQR = ({ appointmentId }) => {
         ) : (
           <>
             <button type="button" className="btqr-confirm" onClick={reportTransfer} disabled={reporting}>
-              {reporting ? 'Đang gửi…' : '✅ Tôi đã chuyển khoản'}
+              {reporting ? 'Đang gửi…' : <><Icon name="checkCircle" size="1em" className="ic-inline" /> Tôi đã chuyển khoản</>}
             </button>
             <p className="btqr-confirm-hint">
               {info.auto_confirm

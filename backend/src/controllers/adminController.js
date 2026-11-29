@@ -1180,7 +1180,7 @@ class AdminController {
                 userAgent: req.get('user-agent')
             }).catch(() => undefined);
 
-            return res.json({ success: true, message: `Đã cập nhật lịch hẹn #${id}` });
+            return res.json({ success: true, message: `Đã cập nhật lịch hẹn ${id}` });
         } catch (error) {
             await conn.rollback().catch(() => undefined);
             console.error('Admin update appointment error:', error);
@@ -1242,7 +1242,7 @@ class AdminController {
                 userAgent: req.get('user-agent')
             }).catch(() => undefined);
 
-            return res.json({ success: true, message: `Đã xoá lịch hẹn #${id} của ${a.patient_name}` });
+            return res.json({ success: true, message: `Đã xoá lịch hẹn ${id} của ${a.patient_name}` });
         } catch (error) {
             await conn.rollback().catch(() => undefined);
             console.error('Admin delete appointment error:', error);

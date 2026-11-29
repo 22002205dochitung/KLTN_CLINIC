@@ -4,6 +4,7 @@ import { API_BASE } from '../../config/api';
 import '../dashboards/Dashboard.css';
 import './DoctorRatings.css';
 
+import Icon from '../common/Icon';
 const Stars = ({ value }) => {
   const full = Math.round(value || 0);
   return (
@@ -42,7 +43,7 @@ const DoctorRatings = ({ role, onBack }) => {
     <div className="dashboard-container">
       <div className="dashboard-header">
         <div className="dashboard-welcome">
-          <h1>⭐ {role === 'doctor' ? 'Đánh giá của bệnh nhân' : 'Đánh giá bác sĩ'}</h1>
+          <h1><Icon name="star" size="1em" className="ic-inline" /> {role === 'doctor' ? 'Đánh giá của bệnh nhân' : 'Đánh giá bác sĩ'}</h1>
           <p className="dashboard-subtitle">Bệnh nhân đánh giá sau khi khám xong (trong vòng 30 ngày)</p>
         </div>
         {onBack && <button className="btn btn-secondary" onClick={onBack}>← Về Dashboard</button>}
@@ -55,14 +56,14 @@ const DoctorRatings = ({ role, onBack }) => {
         <>
           <div className="dashboard-stats">
             <div className="stat-card">
-              <div className="stat-icon" style={{ backgroundColor: '#f59e0b20', color: '#f59e0b' }}>⭐</div>
+              <div className="stat-icon" style={{ backgroundColor: '#f59e0b20', color: '#f59e0b' }}><Icon name="star" size="1em" className="ic-inline" /></div>
               <div className="stat-content">
                 <div className="stat-value">{overall ? overall.toFixed(1) : '—'}</div>
                 <div className="stat-label">{role === 'doctor' ? 'Điểm trung bình của bạn' : 'Điểm trung bình toàn phòng khám'}</div>
               </div>
             </div>
             <div className="stat-card">
-              <div className="stat-icon" style={{ backgroundColor: '#667eea20', color: '#26a69a' }}>📝</div>
+              <div className="stat-icon" style={{ backgroundColor: '#667eea20', color: '#26a69a' }}><Icon name="note" size="1em" className="ic-inline" /></div>
               <div className="stat-content">
                 <div className="stat-value">{totalReviews}</div>
                 <div className="stat-label">Lượt đánh giá</div>
@@ -75,7 +76,7 @@ const DoctorRatings = ({ role, onBack }) => {
             <div className="dr-list">
               {doctors.map((d, idx) => (
                 <div key={d.doctor_id} className="dr-item">
-                  {role !== 'doctor' && <div className="dr-rank">{d.review_count ? `#${idx + 1}` : '—'}</div>}
+                  {role !== 'doctor' && <div className="dr-rank">{d.review_count ? `${idx + 1}` : '—'}</div>}
                   <div className="dr-who">
                     <div className="dr-name">{d.doctor_name}</div>
                     <div className="dr-dept">{d.department_name}</div>

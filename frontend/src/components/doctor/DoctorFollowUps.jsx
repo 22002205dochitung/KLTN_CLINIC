@@ -4,6 +4,7 @@ import { API_BASE } from '../../config/api';
 import '../dashboards/Dashboard.css';
 import './DoctorFollowUps.css';
 
+import Icon from '../common/Icon';
 const STATES = {
   pending: { label: 'Chưa đặt lịch', className: 'is-pending' },
   overdue: { label: 'Quá hạn, chưa đặt', className: 'is-overdue' },
@@ -57,7 +58,7 @@ const DoctorFollowUps = ({ onBack }) => {
     <div className="dashboard-container">
       <div className="dashboard-header">
         <div className="dashboard-welcome">
-          <h1>🔁 Bệnh nhân hẹn tái khám</h1>
+          <h1><Icon name="refresh" size="1em" className="ic-inline" /> Bệnh nhân hẹn tái khám</h1>
           <p className="dashboard-subtitle">Theo ngày hẹn bác sĩ ghi trong hồ sơ khám</p>
         </div>
         {onBack && <button className="btn btn-secondary" onClick={onBack}>← Về Dashboard</button>}
@@ -65,10 +66,10 @@ const DoctorFollowUps = ({ onBack }) => {
 
       <div className="dashboard-stats">
         {[
-          { key: 'pending', icon: '🕒', label: 'Chưa đặt lịch', color: '#f59e0b' },
-          { key: 'overdue', icon: '⚠️', label: 'Quá hạn', color: '#ef4444' },
-          { key: 'booked', icon: '📅', label: 'Đã đặt lịch', color: '#3b82f6' },
-          { key: 'done', icon: '✅', label: 'Đã tái khám', color: '#10b981' }
+          { key: 'pending', icon: <Icon name="clock" size="1em" className="ic-inline" />, label: 'Chưa đặt lịch', color: '#f59e0b' },
+          { key: 'overdue', icon: <Icon name="alert" size="1em" className="ic-inline" />, label: 'Quá hạn', color: '#ef4444' },
+          { key: 'booked', icon: <Icon name="calendar" size="1em" className="ic-inline" />, label: 'Đã đặt lịch', color: '#3b82f6' },
+          { key: 'done', icon: <Icon name="checkCircle" size="1em" className="ic-inline" />, label: 'Đã tái khám', color: '#10b981' }
         ].map((s) => (
           <div
             key={s.key}
@@ -118,7 +119,7 @@ const DoctorFollowUps = ({ onBack }) => {
         {loading && <div className="loading-stats">Đang tải…</div>}
         {!loading && error && <p style={{ color: '#b91c1c' }}>{error}</p>}
         {!loading && !error && items.length === 0 && (
-          <p style={{ color: '#6b7280' }}>📭 Không có bệnh nhân nào trong mục này.</p>
+          <p style={{ color: '#6b7280' }}><Icon name="inbox" size="1em" className="ic-inline" /> Không có bệnh nhân nào trong mục này.</p>
         )}
         {!loading && !error && items.length > 0 && (
           <div className="fu-list">
@@ -145,7 +146,7 @@ const DoctorFollowUps = ({ onBack }) => {
                   <div className="fu-actions">
                     <span className={`fu-chip ${st.className}`}>{st.label}</span>
                     {i.patient_phone && (i.state === 'pending' || i.state === 'overdue') && (
-                      <a className="fu-call" href={`tel:${i.patient_phone}`}>📞 {i.patient_phone}</a>
+                      <a className="fu-call" href={`tel:${i.patient_phone}`}><Icon name="phone" size="1em" className="ic-inline" /> {i.patient_phone}</a>
                     )}
                   </div>
                 </div>

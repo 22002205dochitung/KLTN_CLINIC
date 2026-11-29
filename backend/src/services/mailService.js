@@ -17,7 +17,10 @@ const getTransporter = () => {
       host: process.env.SMTP_HOST,
       port,
       secure: port === 465,
-      auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined
+      // Gmail shows the app password as "abcd efgh ijkl mnop": the spaces are not part of it
+      auth: process.env.SMTP_USER
+        ? { user: process.env.SMTP_USER.trim(), pass: String(process.env.SMTP_PASS || '').replace(/\s+/g, '') }
+        : undefined
     });
   }
   return transporter;

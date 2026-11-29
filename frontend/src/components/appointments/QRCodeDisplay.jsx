@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import './QRCodeDisplay.css';
 import { bookingCodeOf } from './bookingCode';
 
+import Icon from '../common/Icon';
 /**
  * QRCodeDisplay Component - Display appointment QR code
  */
@@ -48,7 +49,7 @@ const QRCodeDisplay = ({ appointment, onDownload }) => {
     <div className="qr-display-container">
       <div className="qr-card">
         <div className="qr-header">
-          <h3>🎫 Mã QR của bạn</h3>
+          <h3><Icon name="qr" size="1em" className="ic-inline" /> Mã QR của bạn</h3>
           <p>Vui lòng lưu lại để check-in khi đến phòng khám</p>
         </div>
 
@@ -90,11 +91,11 @@ const QRCodeDisplay = ({ appointment, onDownload }) => {
         </div>
 
         <button className="btn-download" onClick={handleDownload}>
-          ⬇️ Tải QR Code
+          <Icon name="download" size="1em" className="ic-inline" /> Tải QR Code
         </button>
 
         <div className="qr-note">
-          <span className="note-icon">💡</span>
+          <span className="note-icon"><Icon name="bulb" size="1em" className="ic-inline" /></span>
           <p>
             <strong>Lưu ý:</strong> Vui lòng mang theo mã QR này khi đến phòng khám. 
             Lễ tân sẽ quét mã để check-in nhanh chóng.

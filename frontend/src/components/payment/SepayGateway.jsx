@@ -3,8 +3,9 @@ import axios from 'axios';
 import { API_BASE } from '../../config/api';
 import './SepayGateway.css';
 
+import Icon from '../common/Icon';
 let statusPromise = null;
-const gatewayStatus = () => {
+export const gatewayStatus = () => {
   if (!statusPromise) {
     statusPromise = axios.get(`${API_BASE}/payments/sepay/status`)
       .then((r) => r.data?.data || { enabled: false })
@@ -14,7 +15,7 @@ const gatewayStatus = () => {
 };
 
 /** Post the signed fields to SePay's checkout page (a normal form POST, like the SDK sample) */
-const submitToSepay = ({ action, fields }) => {
+export const submitToSepay = ({ action, fields }) => {
   const form = document.createElement('form');
   form.method = 'POST';
   form.action = action;
@@ -62,7 +63,7 @@ export const SepayPayButton = ({ appointmentId }) => {
   return (
     <div className="sgw">
       <button type="button" className="sgw-btn" onClick={pay} disabled={busy}>
-        {busy ? 'Đang mở cổng thanh toán…' : '💳 Thanh toán online qua SePay'}
+        {busy ? 'Đang mở cổng thanh toán…' : <><Icon name="card" size="1em" className="ic-inline" /> Thanh toán online qua SePay</>}
       </button>
       <div className="sgw-sub">
         Thẻ ATM / Visa / Master, VietQR hoặc NAPAS · xác nhận tự động, không cần chờ thu ngân
@@ -74,11 +75,11 @@ export const SepayPayButton = ({ appointmentId }) => {
 };
 
 const RESULT_TEXT = {
-  paid: ['✅', 'Thanh toán thành công', 'Phí khám đã được ghi nhận. Bạn không cần thanh toán lại tại quầy.'],
-  already_paid: ['✅', 'Lịch hẹn đã được thanh toán', 'Phí khám đã được ghi nhận trước đó.'],
-  pending: ['⏳', 'Đang chờ SePay xác nhận', 'Giao dịch chưa hoàn tất. Nếu bạn đã trả tiền, hệ thống sẽ tự cập nhật trong ít phút.'],
-  cancel: ['↩️', 'Bạn đã huỷ thanh toán', 'Lịch hẹn vẫn được giữ. Bạn có thể thanh toán lại trong "Lịch hẹn của tôi" hoặc trả tại quầy.'],
-  error: ['⚠️', 'Thanh toán không thành công', 'Giao dịch bị lỗi hoặc bị từ chối. Bạn có thể thử lại hoặc thanh toán tại quầy.']
+  paid: [<Icon name="checkCircle" size="1em" className="ic-inline" />, 'Thanh toán thành công', 'Phí khám đã được ghi nhận. Bạn không cần thanh toán lại tại quầy.'],
+  already_paid: [<Icon name="checkCircle" size="1em" className="ic-inline" />, 'Lịch hẹn đã được thanh toán', 'Phí khám đã được ghi nhận trước đó.'],
+  pending: [<Icon name="hourglass" size="1em" className="ic-inline" />, 'Đang chờ SePay xác nhận', 'Giao dịch chưa hoàn tất. Nếu bạn đã trả tiền, hệ thống sẽ tự cập nhật trong ít phút.'],
+  cancel: [<Icon name="back" size="1em" className="ic-inline" />, 'Bạn đã huỷ thanh toán', 'Lịch hẹn vẫn được giữ. Bạn có thể thanh toán lại trong "Lịch hẹn của tôi" hoặc trả tại quầy.'],
+  error: [<Icon name="alert" size="1em" className="ic-inline" />, 'Thanh toán không thành công', 'Giao dịch bị lỗi hoặc bị từ chối. Bạn có thể thử lại hoặc thanh toán tại quầy.']
 };
 
 /**
@@ -119,7 +120,7 @@ export const SepayReturn = () => {
   }, []);
 
   if (!state) return null;
-  const [icon, title, text] = RESULT_TEXT[state] || ['⏳', 'Đang kiểm tra thanh toán…', 'Vui lòng chờ trong giây lát.'];
+  const [icon, title, text] = RESULT_TEXT[state] || [<Icon name="hourglass" size="1em" className="ic-inline" />, 'Đang kiểm tra thanh toán…', 'Vui lòng chờ trong giây lát.'];
 
   return (
     <div className="sgw-overlay" role="dialog" aria-modal="true" aria-label={title}>

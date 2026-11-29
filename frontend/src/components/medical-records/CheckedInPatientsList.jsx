@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { getCheckedInPatients } from '../../services/medicalRecordsService';
 import './MedicalRecords.css';
 
+import Icon from '../common/Icon';
 /**
  * CheckedInPatientsList Component
  * 
@@ -60,7 +61,7 @@ const CheckedInPatientsList = ({ onSelectPatient }) => {
   if (error) {
     return (
       <div className="medical-records-error">
-        <div className="error-icon">⚠️</div>
+        <div className="error-icon"><Icon name="alert" size="1em" className="ic-inline" /></div>
         <p className="error-text">{error}</p>
         <button className="btn btn-secondary" onClick={handleRefresh}>
           Thử lại
@@ -72,13 +73,13 @@ const CheckedInPatientsList = ({ onSelectPatient }) => {
   if (patients.length === 0) {
     return (
       <div className="medical-records-empty">
-        <div className="empty-icon">👥</div>
+        <div className="empty-icon"><Icon name="users" size="1em" className="ic-inline" /></div>
         <h3 className="empty-title">Không có bệnh nhân chờ khám</h3>
         <p className="empty-text">
           Hiện tại không có bệnh nhân nào đã check-in và chờ khám.
         </p>
         <button className="btn btn-secondary" onClick={handleRefresh}>
-          <span>🔄</span>
+          <span><Icon name="refresh" size="1em" className="ic-inline" /></span>
           <span>Làm mới</span>
         </button>
       </div>
@@ -93,7 +94,7 @@ const CheckedInPatientsList = ({ onSelectPatient }) => {
           <span className="patients-count">{patients.length} bệnh nhân</span>
         </div>
         <button className="btn btn-secondary btn-icon-only" onClick={handleRefresh} title="Làm mới">
-          🔄
+          <Icon name="refresh" size="1em" className="ic-inline" />
         </button>
       </div>
 
@@ -101,14 +102,14 @@ const CheckedInPatientsList = ({ onSelectPatient }) => {
         {patients.map((patient) => (
           <div key={patient.appointment_id} className="patient-card">
             <div className="patient-time-slot">
-              <div className="time-slot-icon">🕐</div>
+              <div className="time-slot-icon"><Icon name="clock" size="1em" className="ic-inline" /></div>
               <div className="time-slot-text">{patient.time_slot}</div>
             </div>
 
             <div className="patient-info">
               <div className="patient-header">
                 <div className="patient-name">
-                  <span className="name-icon">👤</span>
+                  <span className="name-icon"><Icon name="user" size="1em" className="ic-inline" /></span>
                   <span className="name-text">{patient.patient_fullname}</span>
                 </div>
                 <div className="patient-status checked-in">
@@ -118,11 +119,11 @@ const CheckedInPatientsList = ({ onSelectPatient }) => {
 
               <div className="patient-details">
                 <div className="detail-item">
-                  <span className="detail-icon">📞</span>
+                  <span className="detail-icon"><Icon name="phone" size="1em" className="ic-inline" /></span>
                   <span className="detail-text">{patient.phone || 'Chưa cập nhật'}</span>
                 </div>
                 <div className="detail-item">
-                  <span className="detail-icon">🏥</span>
+                  <span className="detail-icon"><Icon name="hospital" size="1em" className="ic-inline" /></span>
                   <span className="detail-text">{patient.department_name}</span>
                 </div>
               </div>

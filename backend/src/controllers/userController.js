@@ -33,7 +33,9 @@ class UserController {
 
             // Get complete user profile information from database
             const userProfile = await queryFirst(
-                `SELECT id AS user_id, fullname AS full_name, email, phone, date_of_birth, role, 
+                `SELECT id AS user_id, fullname AS full_name, email, phone,
+                        DATE_FORMAT(date_of_birth, '%Y-%m-%d') AS date_of_birth, role,
+                        insurance_number, DATE_FORMAT(insurance_expiry, '%Y-%m-%d') AS insurance_expiry,
                         created_at, last_login, email_verified, updated_at 
                  FROM users WHERE id = ?`,
                 [user.userId]
@@ -58,6 +60,9 @@ class UserController {
                     email: userProfile.email,
                     phone: userProfile.phone,
                     dateOfBirth: userProfile.date_of_birth,
+                    // thẻ BHYT lưu trong hồ sơ (bảng BenhNhan: soTheBHYT, hanTheBHYT)
+                    insuranceNumber: userProfile.insurance_number || null,
+                    insuranceExpiry: userProfile.insurance_expiry || null,
                     role: userProfile.role,
                     emailVerified: userProfile.email_verified,
                     createdAt: userProfile.created_at,
@@ -98,7 +103,7 @@ class UserController {
     async updateProfile(req, res) {
         try {
             const user = req.user; // Set by authMiddleware
-            const { fullName, email, phone, dateOfBirth } = req.body;
+            const { fullName, email, phone, dateOfBirth, insuranceNumber, insuranceExpiry } = req.body;
 
             // Validate that user is not trying to change their role
             if (req.body.hasOwnProperty('role')) {
@@ -184,6 +189,24 @@ class UserController {
                         updateData.date_of_birth = dateOfBirth;
                     }
                 }
+            }
+
+            // Thẻ BHYT (số thẻ 15 ký tự + hạn thẻ); gửi rỗng = xoá thẻ khỏi hồ sơ
+            if (insuranceNumber !== undefined) {
+                const card = String(insuranceNumber || '').replace(/\s+/g, '').toUpperCase();
+                if (!card) {
+                    updateData.insurance_number = null;
+                    updateData.insurance_expiry = null;
+                } else if (!/^[A-Z]{2}[1-5]\d{12}$/.test(card)) {
+                    validationErrors.insuranceNumber = 'Số thẻ BHYT gồm 15 ký tự (VD: DN4797915396725)';
+                } else {
+                    updateData.insurance_number = card;
+                }
+            }
+            if (insuranceExpiry !== undefined && updateData.insurance_number !== null) {
+                if (!insuranceExpiry) updateData.insurance_expiry = null;
+                else if (!/^\d{4}-\d{2}-\d{2}$/.test(String(insuranceExpiry))) validationErrors.insuranceExpiry = 'Hạn thẻ BHYT không hợp lệ';
+                else updateData.insurance_expiry = insuranceExpiry;
             }
 
             // Return validation errors if any
@@ -654,16 +677,24 @@ class UserController {
             }
 
             const like = `%${query}%`;
+            // A doctor only finds patients who have (had) an appointment with them
+            let doctorFilter = '';
+            const params = [like, like, like];
+            if (req.user && req.user.role === 'doctor') {
+                const [doc] = await executeQuery('SELECT id FROM doctors WHERE user_id = ?', [req.user.id]);
+                doctorFilter = ' AND EXISTS (SELECT 1 FROM appointments x WHERE x.patient_id = u.id AND x.doctor_id = ?)';
+                params.push(doc ? doc.id : 0);
+            }
             const rows = await executeQuery(
                 `SELECT u.id, u.fullname, u.email, u.phone, u.date_of_birth, u.created_at,
                         (SELECT COUNT(*) FROM appointments a WHERE a.patient_id = u.id) AS appointment_count,
                         (SELECT MAX(a.appointment_date) FROM appointments a WHERE a.patient_id = u.id) AS last_appointment_date
                  FROM users u
                  WHERE u.role = 'patient'
-                   AND (u.fullname LIKE ? OR u.phone LIKE ? OR u.email LIKE ?)
+                   AND (u.fullname LIKE ? OR u.phone LIKE ? OR u.email LIKE ?)${doctorFilter}
                  ORDER BY u.fullname
                  LIMIT 50`,
-                [like, like, like]
+                params
             );
 
             res.json({

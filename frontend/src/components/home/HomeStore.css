@@ -7,13 +7,15 @@
 /* ---------- hero ---------- */
 .hs-hero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-columns: minmax(0, 1fr); /* full-width banner: booking moved to the Trợ lý Khỉ assistant */
   gap: 14px;
 }
 
 .hs-banner {
   position: relative;
-  min-height: 330px;
+  width: 100%;
+  aspect-ratio: 2 / 1; /* the banner images are ~2:1 */
+  min-height: 200px;
   border-radius: var(--radius, 12px);
   overflow: hidden;
   background: #e2e8f0;
@@ -460,3 +462,12 @@
     grid-template-columns: repeat(4, 1fr);
   }
 }
+
+/* shortcuts row under the banner (was inside the old quick-booking card) */
+.hs-shortcuts {
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  margin: 12px 0 0;
+  gap: 10px;
+}
+.hs-shortcuts button { flex-direction: row; justify-content: center; gap: 8px; padding: 12px 8px; font-size: 18px; }
+.hs-shortcuts span { font-size: 14px; }

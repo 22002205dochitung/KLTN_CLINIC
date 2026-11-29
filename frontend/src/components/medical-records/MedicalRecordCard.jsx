@@ -2,6 +2,7 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import './MedicalRecords.css';
 
+import Icon from '../common/Icon';
 /**
  * MedicalRecordCard Component
  * 
@@ -50,7 +51,7 @@ const MedicalRecordCard = ({ record, onClick }) => {
       {/* Card Header */}
       <div className="record-card-header">
         <div className="record-date-info">
-          <span className="record-icon">📅</span>
+          <span className="record-icon"><Icon name="calendar" size="1em" className="ic-inline" /></span>
           <div>
             <strong className="record-date">{formatDate(record.appointment_date)}</strong>
             <p className="record-time">Khám lúc: {record.time_slot || 'N/A'}</p>
@@ -64,7 +65,7 @@ const MedicalRecordCard = ({ record, onClick }) => {
               color: getStatusColor(record.reexamination_date)
             }}
           >
-            🔄 Tái khám
+            <Icon name="refresh" size="1em" className="ic-inline" /> Tái khám
           </span>
         )}
       </div>
@@ -72,14 +73,14 @@ const MedicalRecordCard = ({ record, onClick }) => {
       {/* Card Body */}
       <div className="record-card-body">
         <div className="record-info-row">
-          <span className="record-label">👨‍⚕️ Bác sĩ:</span>
+          <span className="record-label"><Icon name="doctor" size="1em" className="ic-inline" /> Bác sĩ:</span>
           <span className="record-value">
             BS. {record.doctor_name || record.doctorName || 'N/A'}
           </span>
         </div>
 
         <div className="record-info-row">
-          <span className="record-label">🏥 Khoa:</span>
+          <span className="record-label"><Icon name="hospital" size="1em" className="ic-inline" /> Khoa:</span>
           <span className="record-value">
             {record.department_name || record.departmentName || 'N/A'}
           </span>
@@ -87,21 +88,21 @@ const MedicalRecordCard = ({ record, onClick }) => {
 
         {record.symptoms && (
           <div className="record-info-row">
-            <span className="record-label">🤒 Triệu chứng:</span>
+            <span className="record-label"><Icon name="heartPulse" size="1em" className="ic-inline" /> Triệu chứng:</span>
             <span className="record-value truncate">{record.symptoms}</span>
           </div>
         )}
 
         {record.diagnosis && (
           <div className="record-info-row">
-            <span className="record-label">🩺 Chẩn đoán:</span>
+            <span className="record-label"><Icon name="stethoscope" size="1em" className="ic-inline" /> Chẩn đoán:</span>
             <span className="record-value truncate">{record.diagnosis}</span>
           </div>
         )}
 
         {record.reexamination_date && (
           <div className="record-info-row">
-            <span className="record-label">📆 Tái khám:</span>
+            <span className="record-label"><Icon name="calendar" size="1em" className="ic-inline" /> Tái khám:</span>
             <span className="record-value">
               {formatDate(record.reexamination_date)}
             </span>

@@ -1,4 +1,5 @@
 const { pool } = require('../config/database');
+// icon = a name of frontend/src/components/common/Icon.jsx (the bell draws it as a line icon)
 
 /**
  * GET /api/notifications
@@ -33,7 +34,7 @@ const patientNotifications = async (userId) => {
     items.push({
       id: `visit-${a.id}-${a.d}-${a.status}`,
       level: 'info',
-      icon: today ? '🏥' : '📅',
+      icon: today ? 'hospital' : 'calendar',
       title: today ? 'Hôm nay bạn có lịch khám' : 'Ngày mai bạn có lịch khám',
       message: `${a.time_slot} · ${a.doctor_name}. ${a.status === 'checked_in' ? 'Bạn đã check-in, theo dõi số thứ tự trên Dashboard.' : 'Đến sớm 10–15 phút và quét mã QR tại quầy.'}`,
       page: today ? 'dashboard' : 'appointment-history',
@@ -51,7 +52,7 @@ const patientNotifications = async (userId) => {
       items.push({
         id: `queue-called-${a.id}-${t.call_count}`,
         level: 'warning',
-        icon: '🔔',
+        icon: 'bell',
         title: `Đến lượt bạn – số ${num}`,
         message: `Mời vào phòng khám ${t.room} (${a.doctor_name}).`,
         page: 'dashboard',
@@ -61,7 +62,7 @@ const patientNotifications = async (userId) => {
       items.push({
         id: `queue-near-${a.id}`,
         level: 'warning',
-        icon: '⏰',
+        icon: 'clock',
         title: `Sắp đến lượt bạn – số ${num}`,
         message: t.patients_ahead === 0
           ? `Bạn là người tiếp theo, vui lòng ngồi trước phòng khám ${t.room}.`
@@ -85,7 +86,7 @@ const patientNotifications = async (userId) => {
   onLeave.forEach((a) => items.push({
     id: `leave-${a.id}-${a.d}`,
     level: 'warning',
-    icon: '⚠️',
+    icon: 'alert',
     title: 'Bác sĩ nghỉ đúng ngày bạn hẹn',
     message: `${a.doctor_name} nghỉ ngày ${dmy(a.d)} (${a.time_slot}). Vui lòng đổi sang ngày khác.`,
     page: 'appointment-history',
@@ -94,7 +95,8 @@ const patientNotifications = async (userId) => {
 
   // Follow-up due within 3 days (or up to 7 days overdue) and not booked after that visit
   const [follow] = await pool.execute(
-    `SELECT mr.id, DATE_FORMAT(mr.reexamination_date, '%Y-%m-%d') AS d, du.fullname AS doctor_name
+    `SELECT mr.id, DATE_FORMAT(mr.reexamination_date, '%Y-%m-%d') AS d, du.fullname AS doctor_name,
+            doc.id AS doctor_id, doc.department_id, mr.diagnosis, (mr.reexamination_date >= CURDATE()) AS upcoming
      FROM medical_records mr
      JOIN appointments a ON a.id = mr.appointment_id
      JOIN doctors doc ON doc.id = a.doctor_id
@@ -112,10 +114,20 @@ const patientNotifications = async (userId) => {
   follow.forEach((f) => items.push({
     id: `followup-${f.id}`,
     level: 'warning',
-    icon: '🔁',
+    icon: 'refresh',
     title: 'Đến hẹn tái khám',
     message: `${f.doctor_name} hẹn bạn tái khám ngày ${dmy(f.d)}. Bấm để đặt lịch.`,
-    page: 'dashboard',
+    // Đặc tả 3.2.2.13: mở "Đặt lịch khám" với chuyên khoa, bác sĩ của lượt khám trước đã chọn sẵn
+    page: 'booking',
+    data: {
+      prefill: {
+        departmentId: f.department_id,
+        doctorId: f.doctor_id,
+        appointmentDate: Number(f.upcoming) ? f.d : '',
+        symptoms: `Tái khám theo hẹn (${f.diagnosis || 'lần khám trước'})`,
+        reason: `Đặt lịch tái khám với ${f.doctor_name}`
+      }
+    },
     at: f.d
   }));
 
@@ -133,7 +145,7 @@ const patientNotifications = async (userId) => {
   toReview.forEach((a) => items.push({
     id: `review-${a.id}`,
     level: 'info',
-    icon: '⭐',
+    icon: 'star',
     title: 'Đánh giá buổi khám',
     message: `Buổi khám ngày ${dmy(a.d)} với ${a.doctor_name} thế nào? Bấm để đánh giá.`,
     page: 'appointment-history',
@@ -151,7 +163,7 @@ const patientNotifications = async (userId) => {
   paid.forEach((p) => items.push({
     id: `paid-${p.id}`,
     level: 'success',
-    icon: '✅',
+    icon: 'checkCircle',
     title: 'Thanh toán thành công',
     message: `${p.transaction_type === 'medication' ? 'Tiền thuốc' : 'Phí khám'} ${money(p.amount)} đã được xác nhận.`,
     page: 'payment-history',
@@ -169,9 +181,9 @@ const patientNotifications = async (userId) => {
   expired.forEach((a) => items.push({
     id: `hold-expired-${a.id}`,
     level: 'warning',
-    icon: '⌛',
+    icon: 'hourglass',
     title: 'Lịch hẹn đã tự huỷ do quá hạn thanh toán',
-    message: `Lịch #${a.id} (${dmy(a.d)} · ${a.time_slot}) chưa được thanh toán trong thời gian giữ chỗ. Bạn có thể đặt lại.`,
+    message: `Lịch ${a.id} (${dmy(a.d)} · ${a.time_slot}) chưa được thanh toán trong thời gian giữ chỗ. Bạn có thể đặt lại.`,
     page: 'booking',
     at: a.at
   }));
@@ -189,27 +201,27 @@ const patientNotifications = async (userId) => {
     ? {
       id: `transfer-wait-${a.id}`,
       level: 'info',
-      icon: '⏳',
+      icon: 'hourglass',
       title: 'Đang chờ xác nhận chuyển khoản',
-      message: `Lịch #${a.id}: phòng khám sẽ xác nhận khi nhận được tiền.`,
+      message: `Lịch ${a.id}: phòng khám sẽ xác nhận khi nhận được tiền.`,
       page: 'appointment-history',
       at: a.d
     }
     : Number(a.holding) ? {
       id: `transfer-hold-${a.id}`,
       level: 'warning',
-      icon: '⏱️',
+      icon: 'clock',
       title: `Thanh toán trước ${a.hold_until} để giữ lịch`,
-      message: `Lịch #${a.id} ngày ${dmy(a.d)}: chuyển khoản ${money(a.consultation_fee)}. Quá giờ chưa thanh toán, lịch sẽ tự huỷ.`,
+      message: `Lịch ${a.id} ngày ${dmy(a.d)}: chuyển khoản ${money(a.consultation_fee)}. Quá giờ chưa thanh toán, lịch sẽ tự huỷ.`,
       page: 'appointment-history',
       at: a.d
     }
     : {
       id: `transfer-due-${a.id}`,
       level: 'info',
-      icon: '🏦',
+      icon: 'bank',
       title: 'Chưa chuyển khoản phí khám',
-      message: `Lịch #${a.id} ngày ${dmy(a.d)}: ${money(a.consultation_fee)}. Mở "Lịch hẹn của tôi" → Chuyển khoản.`,
+      message: `Lịch ${a.id} ngày ${dmy(a.d)}: ${money(a.consultation_fee)}. Mở "Lịch hẹn của tôi" → Chuyển khoản.`,
       page: 'appointment-history',
       at: a.d
     }));
@@ -228,9 +240,9 @@ const frontDeskNotifications = async () => {
   reported.forEach((a) => items.push({
     id: `transfer-check-${a.id}`,
     level: 'warning',
-    icon: '🔔',
+    icon: 'bell',
     title: 'Bệnh nhân báo đã chuyển khoản',
-    message: `${a.patient_name} · lịch #${a.id} · ${money(a.consultation_fee)} (nội dung THCT${a.id}). Kiểm tra tài khoản rồi xác nhận.`,
+    message: `${a.patient_name} · lịch ${a.id} · ${money(a.consultation_fee)} (nội dung THCT${a.id}). Kiểm tra tài khoản rồi xác nhận.`,
     page: 'cashier',
     at: a.t
   }));
@@ -245,7 +257,7 @@ const frontDeskNotifications = async () => {
     items.push({
       id: `leave-calls-${onLeave[0].n}-${onLeave[0].first_day}`,
       level: 'warning',
-      icon: '📞',
+      icon: 'phone',
       title: 'Có lịch hẹn rơi vào ngày bác sĩ nghỉ',
       message: `${onLeave[0].n} lịch hẹn (sớm nhất ${dmy(onLeave[0].first_day)}) cần gọi bệnh nhân đổi lịch.`,
       page: 'doctor-leaves',
@@ -271,7 +283,7 @@ const doctorNotifications = async (userId) => {
     items.push({
       id: `queue-${todayKey}-${waiting.n}`,
       level: 'warning',
-      icon: '⏳',
+      icon: 'hourglass',
       title: `${waiting.n} bệnh nhân đang chờ khám`,
       message: 'Mở hàng đợi để gọi bệnh nhân theo thứ tự check-in.',
       page: 'doctor-queue',
@@ -288,7 +300,7 @@ const doctorNotifications = async (userId) => {
     items.push({
       id: `tomorrow-${todayKey}-${tomorrow.n}`,
       level: 'info',
-      icon: '📅',
+      icon: 'calendar',
       title: `Ngày mai có ${tomorrow.n} lịch hẹn`,
       message: 'Xem chi tiết trong Lịch làm việc.',
       page: 'doctor-schedule',
@@ -313,7 +325,7 @@ const doctorNotifications = async (userId) => {
     items.push({
       id: `followup-overdue-${todayKey}-${overdue.n}`,
       level: 'warning',
-      icon: '🔁',
+      icon: 'refresh',
       title: `${overdue.n} bệnh nhân quá hạn tái khám`,
       message: 'Chưa đặt lịch tái khám – có thể gọi nhắc bệnh nhân.',
       page: 'doctor-follow-ups',
@@ -337,7 +349,7 @@ const stockNotifications = async () => {
   return [{
     id: `low-stock-${low.map((m) => `${m.id}:${m.stock}`).join(',')}`,
     level: 'warning',
-    icon: '💊',
+    icon: 'pill',
     title: out.length ? `${out.length} thuốc đã hết, ${low.length - out.length} thuốc sắp hết` : `${low.length} thuốc sắp hết trong kho`,
     message: `${list}${low.length > 4 ? ` và ${low.length - 4} thuốc khác` : ''}. Nhập thêm kho.`,
     page: 'medicine-management',

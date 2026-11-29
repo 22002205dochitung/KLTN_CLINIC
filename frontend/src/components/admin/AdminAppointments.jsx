@@ -6,6 +6,7 @@ import AppointmentEditModal from './AppointmentEditModal';
 
 import { API_BASE } from '../../config/api';
 
+import Icon from '../common/Icon';
 /**
  * AdminAppointments Component - Full appointment management for admin
  * 
@@ -38,7 +39,7 @@ const AdminAppointments = ({ onNavigate, initialFilters }) => {
 
   const handleDelete = async (apt) => {
     const ok = window.confirm(
-      `Xoá vĩnh viễn lịch hẹn ${apt.booking_code || `#${apt.id}`} của ${apt.patient_name} (${apt.time_slot}, ${formatDate(apt.appointment_date)})?
+      `Xoá vĩnh viễn lịch hẹn ${apt.booking_code || `${apt.id}`} của ${apt.patient_name} (${apt.time_slot}, ${formatDate(apt.appointment_date)})?
 
 ` +
       'Chỉ xoá được lịch chưa check-in và chưa thanh toán. Thao tác này không thể hoàn tác.'
@@ -180,13 +181,13 @@ const AdminAppointments = ({ onNavigate, initialFilters }) => {
 
   const getEventIcon = (eventType) => {
     const icons = {
-      'appointment_created': '📅',
-      'public_appointment_created': '🌐',
-      'appointment_cancelled': '❌',
-      'appointment_rescheduled': '🔄',
-      'appointment_checkin': '✅'
+      'appointment_created': <Icon name="calendar" size="1em" className="ic-inline" />,
+      'public_appointment_created': <Icon name="globe" size="1em" className="ic-inline" />,
+      'appointment_cancelled': <Icon name="xCircle" size="1em" className="ic-inline" />,
+      'appointment_rescheduled': <Icon name="refresh" size="1em" className="ic-inline" />,
+      'appointment_checkin': <Icon name="checkCircle" size="1em" className="ic-inline" />
     };
-    return icons[eventType] || '📋';
+    return icons[eventType] || <Icon name="clipboard" size="1em" className="ic-inline" />;
   };
 
   const filteredAppointments = appointments.filter(apt => {
@@ -234,14 +235,14 @@ const AdminAppointments = ({ onNavigate, initialFilters }) => {
           className={`tab-button ${activeTab === 'appointments' ? 'active' : ''}`}
           onClick={() => setActiveTab('appointments')}
         >
-          📋 Tất cả ({appointments.length})
+          <Icon name="clipboard" size="1em" className="ic-inline" /> Tất cả ({appointments.length})
         </button>
         {isAdmin && (
           <button
             className={`tab-button ${activeTab === 'audit-logs' ? 'active' : ''}`}
             onClick={() => setActiveTab('audit-logs')}
           >
-            📝 Nhật ký hoạt động ({auditLogs.length})
+            <Icon name="note" size="1em" className="ic-inline" /> Nhật ký hoạt động ({auditLogs.length})
           </button>
         )}
       </div>
@@ -252,7 +253,7 @@ const AdminAppointments = ({ onNavigate, initialFilters }) => {
           <div className="search-box">
             <input
               type="text"
-              placeholder="🔍 Tìm kiếm theo tên, SĐT, bác sĩ..."
+              placeholder="Tìm kiếm theo tên, SĐT, bác sĩ..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
@@ -277,7 +278,7 @@ const AdminAppointments = ({ onNavigate, initialFilters }) => {
             />
 
             <button className="btn-refresh" onClick={loadAppointments}>
-              🔄 Làm mới
+              <Icon name="refresh" size="1em" className="ic-inline" /> Làm mới
             </button>
           </div>
         </div>
@@ -294,7 +295,7 @@ const AdminAppointments = ({ onNavigate, initialFilters }) => {
             />
 
             <button className="btn-refresh" onClick={loadAuditLogs}>
-              🔄 Làm mới
+              <Icon name="refresh" size="1em" className="ic-inline" /> Làm mới
             </button>
           </div>
         </div>
@@ -338,7 +339,7 @@ const AdminAppointments = ({ onNavigate, initialFilters }) => {
       {/* Error Message */}
       {error && (
         <div className="error-message">
-          <span className="error-icon">⚠️</span>
+          <span className="error-icon"><Icon name="alert" size="1em" className="ic-inline" /></span>
           {error}
         </div>
       )}
@@ -354,7 +355,7 @@ const AdminAppointments = ({ onNavigate, initialFilters }) => {
             </div>
           ) : filteredAppointments.length === 0 ? (
             <div className="no-data">
-              <div className="no-data-icon">📅</div>
+              <div className="no-data-icon"><Icon name="calendar" size="1em" className="ic-inline" /></div>
               <h3>Không có lịch hẹn nào</h3>
               <p>Chưa có lịch hẹn nào trong hệ thống</p>
             </div>
@@ -378,7 +379,7 @@ const AdminAppointments = ({ onNavigate, initialFilters }) => {
                 <tbody>
                   {filteredAppointments.map((apt) => (
                     <tr key={apt.id}>
-                      <td className="apt-id">{apt.booking_code || `#${apt.id}`}</td>
+                      <td className="apt-id">{apt.booking_code || `${apt.id}`}</td>
                       <td className="patient-name">
                         <strong>{apt.patient_name}</strong>
                       </td>
@@ -401,7 +402,7 @@ const AdminAppointments = ({ onNavigate, initialFilters }) => {
                             onClick={() => setEditing(apt)}
                             title={apt.status === 'completed' ? 'Xem (đã khám – không sửa được)' : 'Sửa lịch hẹn'}
                           >
-                            ✏️ {apt.status === 'completed' ? 'Xem' : 'Sửa'}
+                            <Icon name="edit" size="1em" className="ic-inline" /> {apt.status === 'completed' ? 'Xem' : 'Sửa'}
                           </button>
                           <button
                             type="button"
@@ -414,7 +415,7 @@ const AdminAppointments = ({ onNavigate, initialFilters }) => {
                                 ? 'Đã thanh toán – không xoá được, hãy huỷ lịch'
                                 : 'Xoá lịch hẹn'}
                           >
-                            🗑️ Xoá
+                            <Icon name="trash" size="1em" className="ic-inline" /> Xoá
                           </button>
                         </td>
                       )}
@@ -437,7 +438,7 @@ const AdminAppointments = ({ onNavigate, initialFilters }) => {
             </div>
           ) : auditLogs.length === 0 ? (
             <div className="no-data">
-              <div className="no-data-icon">📝</div>
+              <div className="no-data-icon"><Icon name="note" size="1em" className="ic-inline" /></div>
               <h3>Không có nhật ký nào</h3>
               <p>Chưa có hoạt động đặt lịch nào trong hệ thống</p>
             </div>
@@ -472,12 +473,12 @@ const AdminAppointments = ({ onNavigate, initialFilters }) => {
                           <span className="event-label">{getEventTypeLabel(log.event_type)}</span>
                         </td>
                         <td className="user-cell">
-                          User #{log.user_id}
+                          User {log.user_id}
                         </td>
                         <td className="details-cell">
                           <div className="details-content">
                             {details.appointmentId && (
-                              <div><strong>Lịch hẹn:</strong> #{details.appointmentId}</div>
+                              <div><strong>Lịch hẹn:</strong> {details.appointmentId}</div>
                             )}
                             {details.patientName && (
                               <div><strong>Bệnh nhân:</strong> {details.patientName}</div>

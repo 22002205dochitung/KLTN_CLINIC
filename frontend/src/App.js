@@ -7,6 +7,7 @@ import ProfileManager from './components/profile/ProfileManager';
 import DashboardRouter from './components/dashboards/DashboardRouter';
 import { MedicalHistory, MedicalRecordDetails } from './components/medical-records';
 import PatientRecordsLookup from './components/medical-records/PatientRecordsLookup';
+import DoctorPrescriptionTemplates from './components/medical-records/DoctorPrescriptionTemplates';
 import ClinicCatalog from './components/admin/ClinicCatalog';
 import RecommendationSettings from './components/admin/RecommendationSettings';
 import MedicineCatalog from './components/admin/MedicineCatalog';
@@ -27,11 +28,14 @@ import { API_ORIGIN } from './config/api';
 import NotificationBell from './components/common/NotificationBell';
 import DoctorRatings from './components/admin/DoctorRatings';
 import QueueBoard from './components/queue/QueueBoard';
+import AIBookingAssistant from './components/ai-booking/AIBookingAssistant';
 
+import Icon from './components/common/Icon';
 function App() {
   return (
     <AuthProvider>
       <AppContent />
+      <AIBookingAssistant />
     </AuthProvider>
   );
 }
@@ -58,6 +62,22 @@ function AppContent() {
   const [pageData, setPageData] = useState(null); // Additional data for specific pages
   const [bookingSuggestion, setBookingSuggestion] = useState(null);
   const { user, logout } = useAuth();
+
+  // Booking needs an account: the booking form / Trợ lý Khỉ ask to log in or register through this event
+  useEffect(() => {
+    const onLogin = (e) => {
+      setAuthModalMode(e.detail === 'register' ? 'register' : 'login');
+      setAuthModalOpen(true);
+    };
+    window.addEventListener('app:login', onLogin);
+    return () => window.removeEventListener('app:login', onLogin);
+  }, []);
+
+  // Tell page-independent widgets (AI booking assistant) which page is shown
+  useEffect(() => {
+    document.body.dataset.page = currentPage;
+    window.dispatchEvent(new CustomEvent('app:page', { detail: currentPage }));
+  }, [currentPage]);
 
   // Kiểm tra gọi API từ Backend (port 5000) ngay khi trang load
   useEffect(() => {
@@ -105,6 +125,11 @@ function AppContent() {
           label: 'Hồ sơ y tế',
           roles: ['patient', 'doctor', 'receptionist', 'admin']
         });
+
+        // Doctor: đơn thuốc mẫu theo loại bệnh
+        if (user.role === 'doctor') {
+          roleBasedItems.push({ id: 'doctor-rx-templates', label: 'Đơn thuốc mẫu', roles: ['doctor'] });
+        }
 
         // Appointment history - Patient only (was reachable only through a dashboard card)
         if (user.role === 'patient') {
@@ -186,9 +211,9 @@ function AppContent() {
       <header className="site-header">
       <div className="topbar">
         <div className="topbar-inner">
-          <span>🕒 Thứ 2 – Thứ 7 · 08:00 – 17:00</span>
-          <span>📞 Hotline <b>1900-1234</b></span>
-          <span className="topbar-extra">✨ Gợi ý lịch khám thông minh · Check-in bằng mã QR · Thanh toán VietQR</span>
+          <span><Icon name="clock" size="1em" className="ic-inline" /> Thứ 2 – Thứ 7 · 08:00 – 17:00</span>
+          <span><Icon name="phone" size="1em" className="ic-inline" /> Hotline <b>1900-1234</b></span>
+          <span className="topbar-extra"><Icon name="sparkles" size="1em" className="ic-inline" /> Gợi ý lịch khám thông minh · Check-in bằng mã QR · Thanh toán VietQR</span>
         </div>
       </div>
       <nav className={`navbar ${mobileNavOpen ? 'is-open' : ''}`}>
@@ -242,7 +267,7 @@ function AppContent() {
             }}
           >
             <input name="q" type="search" placeholder="Tìm bác sĩ, chuyên khoa, triệu chứng…" aria-label="Tìm bác sĩ, chuyên khoa hoặc triệu chứng" />
-            <button type="submit" aria-label="Tìm kiếm">🔍</button>
+            <button type="submit" aria-label="Tìm kiếm"><Icon name="search" size="1em" className="ic-inline" /></button>
           </form>
           <div className="nav-menu" id="main-nav-menu">
             {menuItems.map(item => (
@@ -258,22 +283,22 @@ function AppContent() {
           </div>
           <div className="nav-contact">
             {canBook && (
-              <button type="button" className="nav-cta" onClick={() => go('booking')}>📅 Đặt lịch khám</button>
+              <button type="button" className="nav-cta" onClick={() => go('booking')}><Icon name="calendar" size="1em" className="ic-inline" /> Đặt lịch khám</button>
             )}
             {user ? (
               <div className="user-menu">
                 <span className="user-name">
                   Xin chào, {user.fullName}
                   <span className="user-role-badge">
-                    {user.role === 'admin' && '👑 Admin'}
-                    {user.role === 'doctor' && '👨‍⚕️ Bác sĩ'}
-                    {user.role === 'patient' && '👤 Bệnh nhân'}
-                    {user.role === 'receptionist' && '👔 Lễ tân'}
+                    {user.role === 'admin' && <><Icon name="crown" size="1em" className="ic-inline" /> Admin</>}
+                    {user.role === 'doctor' && <><Icon name="doctor" size="1em" className="ic-inline" /> Bác sĩ</>}
+                    {user.role === 'patient' && <><Icon name="user" size="1em" className="ic-inline" /> Bệnh nhân</>}
+                    {user.role === 'receptionist' && <><Icon name="briefcase" size="1em" className="ic-inline" /> Lễ tân</>}
                   </span>
                 </span>
                 <NotificationBell
                   userId={user.id || user.email}
-                  onNavigate={(page) => { setCurrentPage(page); setPageData(null); setNavNonce((n) => n + 1); setMobileNavOpen(false); }}
+                  onNavigate={(page, data) => { setCurrentPage(page); setPageData(data || null); setNavNonce((n) => n + 1); setMobileNavOpen(false); }}
                 />
                 <div className="user-dropdown">
                   <button className="user-avatar">{user.fullName.charAt(0).toUpperCase()}</button>
@@ -325,9 +350,9 @@ function AppContent() {
           </div>
           <div className="footer-section">
             <h4>Liên hệ</h4>
-            <p>📞 Hotline: 1900-1234</p>
-            <p>📧 Email: contact@thctclinic.vn</p>
-            <p>📍 Địa chỉ: TP.HCM</p>
+            <p><Icon name="phone" size="1em" className="ic-inline" /> Hotline: 1900-1234</p>
+            <p><Icon name="mail" size="1em" className="ic-inline" /> Email: contact@thctclinic.vn</p>
+            <p><Icon name="pin" size="1em" className="ic-inline" /> Địa chỉ: TP.HCM</p>
           </div>
           <div className="footer-section">
             <h4>Sinh viên thực hiện</h4>
@@ -383,6 +408,11 @@ function AppContent() {
           />
         </div>
         <Footer />
+        <AuthModal
+          isOpen={authModalOpen}
+          onClose={() => setAuthModalOpen(false)}
+          initialMode={authModalMode}
+        />
       </div>
     );
   }
@@ -396,7 +426,7 @@ function AppContent() {
           <div className="page-content">
             <div className="container">
               <div className="access-denied">
-                <div className="access-denied-icon">🚫</div>
+                <div className="access-denied-icon"><Icon name="ban" size="1em" className="ic-inline" /></div>
                 <h2>Không có quyền truy cập</h2>
                 <p>Bạn không có quyền truy cập trang này.</p>
                 <p>Bác sĩ không cần đặt lịch khám. Bạn có thể xem hàng đợi bệnh nhân trong Dashboard.</p>
@@ -687,7 +717,7 @@ function AppContent() {
           <div className="page-content">
             <div className="container">
               <div className="access-denied">
-                <div className="access-denied-icon">🚫</div>
+                <div className="access-denied-icon"><Icon name="ban" size="1em" className="ic-inline" /></div>
                 <h2>Không có quyền truy cập</h2>
                 <p>Bạn không có quyền truy cập trang này.</p>
                 <p>Chỉ quản trị viên mới có thể quản lý người dùng.</p>
@@ -722,7 +752,7 @@ function AppContent() {
           <div className="page-content">
             <div className="container">
               <div className="access-denied">
-                <div className="access-denied-icon">🚫</div>
+                <div className="access-denied-icon"><Icon name="ban" size="1em" className="ic-inline" /></div>
                 <h2>Không có quyền truy cập</h2>
                 <p>Bạn không có quyền truy cập trang này.</p>
                 <p>Chỉ quản trị viên mới có thể quản lý lịch hẹn.</p>
@@ -813,7 +843,7 @@ function AppContent() {
           <div className="page-content">
             <div className="container">
               <div className="access-denied">
-                <div className="access-denied-icon">🚫</div>
+                <div className="access-denied-icon"><Icon name="ban" size="1em" className="ic-inline" /></div>
                 <h2>Không có quyền truy cập</h2>
                 <p>Bạn không có quyền truy cập trang này.</p>
                 <button className="btn btn-primary" onClick={() => setCurrentPage(user ? 'dashboard' : 'home')}>
@@ -860,6 +890,10 @@ function AppContent() {
       roles: ['doctor', 'admin', 'receptionist'],
       render: () => <DoctorLeaves role={user.role} onBack={() => setCurrentPage('dashboard')} />
     },
+    'doctor-rx-templates': {
+      roles: ['doctor'],
+      render: () => <DoctorPrescriptionTemplates onBack={() => setCurrentPage('dashboard')} />
+    },
     'doctor-follow-ups': {
       roles: ['doctor'],
       render: () => <DoctorFollowUps onBack={() => setCurrentPage('dashboard')} />
@@ -905,7 +939,7 @@ function AppContent() {
           {allowed ? route.render() : (
             <div className="container">
               <div className="access-denied">
-                <div className="access-denied-icon">🚫</div>
+                <div className="access-denied-icon"><Icon name="ban" size="1em" className="ic-inline" /></div>
                 <h2>Không có quyền truy cập</h2>
                 <p>Bạn không có quyền truy cập trang này.</p>
                 <button className="btn btn-primary" onClick={() => setCurrentPage(user ? 'dashboard' : 'home')}>

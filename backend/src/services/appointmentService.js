@@ -101,7 +101,7 @@ class AppointmentService {
   async createAppointment(data) {
     const { patientId, doctorId, appointmentDate, timeSlot, symptoms = null, consultationFee = 0, paymentMethod = null, paymentStatus = 'unpaid' } = data;
     // which smart suggestion led to this booking (for measuring the recommendation module)
-    const bookingSource = ['specialty', 'slot', 'followup'].includes(data.bookingSource) ? data.bookingSource : null;
+    const bookingSource = ['specialty', 'slot', 'followup', 'ai'].includes(data.bookingSource) ? data.bookingSource : null;
     // Khám dịch vụ / BHYT; online transfer -> the place is held for holdMinutes until paid
     const examType = data.examType === 'insurance' ? 'insurance' : 'service';
     const insuranceNumber = examType === 'insurance' ? data.insuranceNumber : null;
@@ -525,7 +525,7 @@ class AppointmentService {
 
       // Check if status is booked
       if (appointment.status !== 'booked') {
-        throw new Error(`CANNOT_CANCEL: Appointment with status '${appointment.status}' cannot be cancelled`);
+        throw new Error('CANNOT_CANCEL: Chỉ hủy được lịch hẹn chưa check-in');
       }
 
       // Check if appointment is in the future or today
@@ -535,7 +535,16 @@ class AppointmentService {
       appointmentDate.setHours(0, 0, 0, 0);
 
       if (appointmentDate < today) {
-        throw new Error('CANNOT_CANCEL: Cannot cancel past appointments');
+        throw new Error('CANNOT_CANCEL: Không thể hủy lịch hẹn đã qua ngày khám');
+      }
+
+      // Thời hạn hủy: phải hủy trước giờ khám ít nhất CANCEL_MIN_HOURS giờ
+      const { CANCEL_MIN_HOURS, slotStart } = require('../config/booking');
+      if (CANCEL_MIN_HOURS > 0 && appointment.time_slot) {
+        const start = slotStart(appointment.appointment_date, appointment.time_slot);
+        if (start.getTime() - Date.now() < CANCEL_MIN_HOURS * 3600000) {
+          throw new Error(`CANNOT_CANCEL: Chỉ được hủy lịch trước giờ khám ít nhất ${CANCEL_MIN_HOURS} giờ. Vui lòng liên hệ quầy lễ tân.`);
+        }
       }
 
       // Update status to cancelled

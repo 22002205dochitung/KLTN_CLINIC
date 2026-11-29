@@ -894,13 +894,9 @@ body {
     justify-self: center;
   }
 
-  /* home: taller banner on wide screens, wider quick-booking panel */
+  /* home: full-width banner (the quick-booking panel was replaced by the Trợ lý Khỉ assistant) */
   .hs-hero {
-    grid-template-columns: minmax(0, 1fr) clamp(300px, 22vw, 400px);
-  }
-
-  .hs-banner {
-    min-height: clamp(300px, 27vw, 560px);
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -945,19 +941,26 @@ body {
 }
 
 /* Banner: same shape as the images (≈2:1) so nothing is cropped at any width */
+/* Banner: whole image always visible at 100% zoom. Same shape as the images (≈2:1); its height is
+   capped to what fits on screen under the header, the width follows (centered) – nothing is cropped. */
 .app .hs-banner {
+  /* the header (top bar + logo + menu) is ~170px: the banner fills the rest of the screen */
+  --banner-max-h: min(calc(100vh - 190px), 860px);
   aspect-ratio: 1456 / 720;
+  width: min(100%, calc(max(var(--banner-max-h), 260px) * 2.0222));
+  justify-self: start; /* flush with the left edge; the right side is left to Trợ lý Khỉ */
   min-height: 0;
   height: auto;
   align-self: start;
+  background: #eaf3fb;
 }
 
 .app .hs-slide {
-  background-size: cover;
+  background-size: contain; /* never crop the artwork (one image is 2:1, the others 2.02:1) */
+  background-repeat: no-repeat;
   background-position: center;
 }
 
-/* quick-booking panel no longer has to match a fixed banner height */
 .app .hs-hero {
   align-items: start;
 }
@@ -977,3 +980,131 @@ body {
 .app .hs-dots button.is-on {
   width: 24px;
 }
+
+/* Wide screens: keep the bottom-right corner free for the Trợ lý Khỉ mascot (stage ≈ 334 px wide) */
+@media (min-width: 1100px) {
+  .app .hs-banner {
+    width: min(calc(100% - 350px), calc(max(var(--banner-max-h), 260px) * 2.0222));
+  }
+}
+
+/* ---------- Hero: banner (left) + quick promo card (right, above Trợ lý Khỉ) ---------- */
+.app .hs-hero { display: flex; flex-direction: column; gap: 16px; }
+.hs-promo {
+  padding: 14px 12px 12px;
+  border-radius: 16px;
+  background: linear-gradient(160deg, #108578 0%, #0b5f57 100%);
+  box-shadow: 0 10px 26px rgba(16, 133, 120, 0.3);
+}
+.hs-promo-head { display: flex; align-items: center; gap: 8px; margin: 0 2px 10px; }
+.hs-promo-badge {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #ff7a00;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+.hs-promo-head h3 { margin: 0; font-size: 16px; line-height: 1.25; font-weight: 800; color: #fff; }
+.hs-promo-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.hs-promo-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fff;
+  color: #0f2a26;
+  border-left: 4px solid transparent;
+  transition: border-color 0.3s ease, background 0.3s ease;
+}
+.hs-promo-list li.is-on { border-left-color: #ff7a00; background: #fff7ed; }
+.hs-promo-icon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #e3f5f1;
+  font-size: 16px;
+}
+.hs-promo-list li.is-on .hs-promo-icon { background: #ffe7cc; }
+.hs-promo-list li > span:last-child { min-width: 0; }
+.hs-promo-list b { display: block; font-size: 14px; line-height: 1.25; font-weight: 800; color: #0b5f57; }
+.hs-promo-list small { display: block; font-size: 12.5px; line-height: 1.3; color: #374151; }
+.hs-promo-cta {
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: #ff7a00;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 5px 12px rgba(255, 122, 0, 0.35);
+}
+.hs-promo-cta:hover { background: #ef6f00; }
+
+@media (min-width: 1100px) {
+  .app .hs-hero { flex-direction: row; align-items: flex-start; gap: 20px; }
+  .app .hs-hero .hs-banner { flex: none; }
+  .hs-promo { flex: 1; max-width: 330px; }
+}
+@media (min-width: 700px) and (max-width: 1099px) {
+  .hs-promo-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ---------- modern line icons (components/common/Icon.jsx) ---------- */
+.ic { display: block; flex: none; }
+.hs-shortcuts button {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px 10px;
+  background: #fff;
+  border: 1px solid #e3ece9;
+  border-radius: 14px;
+  color: #0f2a26;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+.hs-shortcuts button:hover { border-color: #9fd8cd; box-shadow: 0 6px 16px rgba(16, 133, 120, 0.12); transform: translateY(-1px); }
+.hs-shortcuts button i {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: linear-gradient(145deg, #e6f6f2, #d4efe9);
+  color: #0b6b60;
+}
+.hs-shortcuts span { font-size: 14.5px; font-weight: 700; color: #0f2a26; }
+
+.hs-dept-icon {
+  --dept: #108578;
+  display: grid !important;
+  place-items: center;
+  width: 54px !important;
+  height: 54px !important;
+  border-radius: 16px !important;
+  color: var(--dept);
+  background: color-mix(in srgb, var(--dept) 12%, #fff) !important;
+  border: 1px solid color-mix(in srgb, var(--dept) 22%, #fff);
+  transition: transform 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+.hs-dept:hover:not(:disabled) .hs-dept-icon { background: var(--dept) !important; color: #fff; transform: translateY(-2px); }
+
+.hs-promo-icon { color: #0b6b60; }
+.hs-promo-list li.is-on .hs-promo-icon { color: #c2410c; }
+.hs-promo-cta { display: flex; align-items: center; justify-content: center; gap: 8px; }
+
+/* line icons that replaced the emoji (size 1em = follows the surrounding text) */
+.ic-inline { display: inline-block; vertical-align: -0.14em; flex: none; }
+.stat-icon .ic-inline, .card-icon .ic-inline, .activity-icon .ic-inline, .method-icon .ic-inline,
+.payment-option-icon .ic-inline, .nb-icon .ic-inline { vertical-align: middle; }
+button .ic-inline + *, .ic-inline + span { margin-left: 0.1em; }

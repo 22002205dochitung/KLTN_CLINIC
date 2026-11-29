@@ -3,13 +3,14 @@ import axios from 'axios';
 import { API_BASE } from '../../config/api';
 import './SmartSuggestions.css';
 
+import Icon from '../common/Icon';
 const WEEKDAYS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 const shortDate = (ymd) => {
   if (!ymd) return '';
   const [y, m, d] = ymd.split('-').map(Number);
   return `${WEEKDAYS[new Date(y, m - 1, d).getDay()]} ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}`;
 };
-const ICONS = { followup: '🔁', frequency: '📊', recency: '🕘', symptom: '🩺', similar: '🧩', chronic: '❤️‍🩹', profile: '👤' };
+const ICONS = { followup: <Icon name="refresh" size="1em" className="ic-inline" />, frequency: <Icon name="chart" size="1em" className="ic-inline" />, recency: <Icon name="clock" size="1em" className="ic-inline" />, symptom: <Icon name="stethoscope" size="1em" className="ic-inline" />, similar: <Icon name="puzzle" size="1em" className="ic-inline" />, chronic: <Icon name="heart" size="1em" className="ic-inline" />, profile: <Icon name="user" size="1em" className="ic-inline" /> };
 const authHeaders = () => {
   const token = localStorage.getItem('auth_token');
   return token ? { Authorization: `Bearer ${token}` } : {};
@@ -42,7 +43,7 @@ const SmartSuggestions = ({ symptoms, patientPhone, onApply, appliedKey }) => {
 
   if (!data || !data.enabled || hidden) {
     return hidden ? (
-      <button type="button" className="ss-show" onClick={() => setHidden(false)}>✨ Xem gợi ý lịch khám</button>
+      <button type="button" className="ss-show" onClick={() => setHidden(false)}><Icon name="sparkles" size="1em" className="ic-inline" /> Xem gợi ý lịch khám</button>
     ) : null;
   }
 
@@ -51,7 +52,7 @@ const SmartSuggestions = ({ symptoms, patientPhone, onApply, appliedKey }) => {
   if (!list.length && !unavailable.length) {
     return (
       <div className="ss ss-empty" role="note">
-        ✨ {data.has_history
+        <Icon name="sparkles" size="1em" className="ic-inline" /> {data.has_history
           ? 'Chưa có gợi ý phù hợp – hãy mô tả triệu chứng để hệ thống gợi ý chuyên khoa.'
           : 'Mô tả triệu chứng ở trên, hệ thống sẽ gợi ý chuyên khoa và lịch khám phù hợp.'}
         {loading && <span className="ss-loading"> Đang phân tích…</span>}
@@ -63,7 +64,7 @@ const SmartSuggestions = ({ symptoms, patientPhone, onApply, appliedKey }) => {
     <section className="ss" aria-label="Gợi ý lịch khám">
       <div className="ss-head">
         <div>
-          <strong>✨ Gợi ý cho bạn</strong>
+          <strong><Icon name="sparkles" size="1em" className="ic-inline" /> Gợi ý cho bạn</strong>
           <span className="ss-sub">
             {data.has_history ? `Dựa trên ${data.analysed.visits} lần khám trong ${data.analysed.months} tháng` : 'Dựa trên triệu chứng bạn mô tả'}
             {data.analysed?.symptoms?.length ? ' và triệu chứng bạn nhập' : ''}
@@ -90,10 +91,10 @@ const SmartSuggestions = ({ symptoms, patientPhone, onApply, appliedKey }) => {
                 ))}
               </ul>
               {s.doctor && (
-                <div className="ss-doctor">👨‍⚕️ <b>{s.doctor.name}</b> <span>– {s.doctor.reason}</span></div>
+                <div className="ss-doctor"><Icon name="doctor" size="1em" className="ic-inline" /> <b>{s.doctor.name}</b> <span>– {s.doctor.reason}</span></div>
               )}
               {s.next_slot && (
-                <div className="ss-slot">📅 Lịch trống gần nhất: <b>{shortDate(s.next_slot.date)} · {s.next_slot.time_slot.slice(0, 5)}</b></div>
+                <div className="ss-slot"><Icon name="calendar" size="1em" className="ic-inline" /> Lịch trống gần nhất: <b>{shortDate(s.next_slot.date)} · {s.next_slot.time_slot.slice(0, 5)}</b></div>
               )}
               <div className="ss-actions">
                 {s.next_slot && s.doctor && (
@@ -132,7 +133,7 @@ const SmartSuggestions = ({ symptoms, patientPhone, onApply, appliedKey }) => {
 
       {unavailable.length > 0 && (
         <p className="ss-note">
-          ℹ️ Triệu chứng của bạn cũng phù hợp với {unavailable.map((u) => u.department_name).join(', ')} – hiện chưa có bác sĩ nhận lịch online, vui lòng liên hệ quầy lễ tân.
+          <Icon name="info" size="1em" className="ic-inline" /> Triệu chứng của bạn cũng phù hợp với {unavailable.map((u) => u.department_name).join(', ')} – hiện chưa có bác sĩ nhận lịch online, vui lòng liên hệ quầy lễ tân.
         </p>
       )}
       <p className="ss-disclaimer">Gợi ý chỉ mang tính tham khảo, không thay thế chẩn đoán của bác sĩ.</p>

@@ -162,6 +162,8 @@ const recommendationRoutes = require('./routes/recommendationRoutes');
 const doctorShiftsRoutes = require('./routes/doctorShiftsRoutes');
 const doctorDirectoryRoutes = require('./routes/doctorDirectoryRoutes');
 const prescriptionTemplatesRoutes = require('./routes/prescriptionTemplatesRoutes');
+const aiBookingRoutes = require('./routes/aiBookingRoutes');
+const insuranceDiscountRoutes = require('./routes/insuranceDiscountRoutes');
 
 // Apply routes with authentication middleware
 app.use('/api/appointments', appointmentRoutes); // Protected endpoints with auth middleware
@@ -180,6 +182,8 @@ app.use('/api/recommendations', recommendationRoutes);   // Smart appointment re
 app.use('/api/doctor-shifts', doctorShiftsRoutes);       // Doctor shifts (ca trực) -> bookable slots
 app.use('/api/doctors', doctorDirectoryRoutes);         // Public doctor / specialty search (use case 3.2.2.3)
 app.use('/api/prescription-templates', prescriptionTemplatesRoutes); // Doctor's saved prescriptions (đơn thuốc mẫu)
+app.use('/api/insurance-discounts', insuranceDiscountRoutes); // BHYT chi trả % theo tuổi
+app.use('/api/ai-booking', aiBookingRoutes);                  // Trợ lý AI đặt lịch (chatbot)
 
 // Legacy departments endpoint (consider moving to appointmentRoutes)
 app.get('/api/departments', async (req, res) => {
@@ -293,4 +297,6 @@ app.listen(PORT, () => {
     console.log(`🛡️  Security: Rate limiting and IP blocking enabled`);
     // cancel online-transfer bookings whose payment hold has expired (checked every minute)
     require('./jobs/paymentHoldJob').startPaymentHoldJob();
+    // e-mail reminders: day before, a few hours before, follow-up visit not booked yet (every 5 minutes)
+    require('./jobs/reminderJob').startReminderJob();
 });

@@ -4,8 +4,10 @@ const { pool } = require('../config/database');
  * Prescription templates – đơn thuốc mẫu (mounted at /api/prescription-templates, doctors only)
  *
  *   GET    /                 the doctor's templates (most used first)
- *   POST   /                 {name, diagnosis?, items[]}  create; same name -> 409 TEMPLATE_EXISTS
- *   PUT    /:id              {name?, diagnosis?, items?}   replace (own template only)
+ *   POST   /                 {name, category?, diagnosis?, items[]}  create; same name -> 409 TEMPLATE_EXISTS
+ *   PUT    /:id              {name?, category?, diagnosis?, items?}   replace (own template only)
+ *
+ * category = loại bệnh (Hô hấp, Tiêu hóa, …); empty -> "Khác".
  *   POST   /:id/use          count one use (sorts the list)
  *   DELETE /:id
  *
@@ -54,6 +56,7 @@ const toDto = (row) => {
   return {
     id: row.id,
     name: row.name,
+    category: row.category || 'Khác',
     diagnosis: row.diagnosis,
     items: Array.isArray(items) ? items : [],
     use_count: row.use_count,
@@ -90,7 +93,7 @@ module.exports = {
   list: withDoctor(async (req, res, doctorId) => {
     const [rows] = await pool.execute(
       `SELECT * FROM prescription_templates WHERE doctor_id = ?
-       ORDER BY use_count DESC, updated_at DESC, id DESC`,
+       ORDER BY category, use_count DESC, updated_at DESC, id DESC`,
       [doctorId]
     );
     res.json({ success: true, data: { templates: rows.map(toDto) } });
@@ -102,8 +105,8 @@ module.exports = {
     const items = cleanItems(req.body?.items);
     if (typeof items === 'string') return fail(res, 400, 'VALIDATION_ERROR', items);
     const [result] = await pool.execute(
-      'INSERT INTO prescription_templates (doctor_id, name, diagnosis, items) VALUES (?, ?, ?, ?)',
-      [doctorId, name, str(req.body?.diagnosis, 255) || null, JSON.stringify(items)]
+      'INSERT INTO prescription_templates (doctor_id, name, category, diagnosis, items) VALUES (?, ?, ?, ?, ?)',
+      [doctorId, name, str(req.body?.category, 60) || 'Khác', str(req.body?.diagnosis, 255) || null, JSON.stringify(items)]
     );
     const row = await ownTemplate(doctorId, result.insertId);
     res.status(201).json({ success: true, data: { template: toDto(row) } });
@@ -123,10 +126,11 @@ module.exports = {
       items = JSON.stringify(cleaned);
     }
     const diagnosis = req.body?.diagnosis !== undefined ? (str(req.body.diagnosis, 255) || null) : current.diagnosis;
+    const category = req.body?.category !== undefined ? (str(req.body.category, 60) || 'Khác') : current.category;
 
     await pool.execute(
-      'UPDATE prescription_templates SET name = ?, diagnosis = ?, items = ? WHERE id = ? AND doctor_id = ?',
-      [name, diagnosis, items, id, doctorId]
+      'UPDATE prescription_templates SET name = ?, category = ?, diagnosis = ?, items = ? WHERE id = ? AND doctor_id = ?',
+      [name, category, diagnosis, items, id, doctorId]
     );
     res.json({ success: true, data: { template: toDto(await ownTemplate(doctorId, id)) } });
   }),

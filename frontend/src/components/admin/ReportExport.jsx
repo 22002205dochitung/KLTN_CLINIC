@@ -50,6 +50,7 @@ ${parts.join('\n')}
 };
 import './ReportExport.css';
 
+import Icon from '../common/Icon';
 const pad = (n) => String(n).padStart(2, '0');
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
@@ -145,7 +146,7 @@ const ReportExport = () => {
   return (
     <section className="report-export" aria-label="Xuất báo cáo">
       <div className="report-export-head">
-        <h3>⬇ Xuất báo cáo Excel / PDF</h3>
+        <h3><Icon name="download" size="1em" className="ic-inline" /> Xuất báo cáo Excel / PDF</h3>
         <div className="report-quick">
           <button type="button" onClick={() => setRange(RANGES.week())}>7 ngày qua</button>
           <button type="button" onClick={() => setRange(RANGES.month())}>Tháng này</button>
@@ -162,16 +163,16 @@ const ReportExport = () => {
           <input type="date" value={to} min={from} onChange={(e) => setRange([from, e.target.value])} />
         </label>
         <button type="button" className="report-btn" onClick={() => download('appointments')} disabled={!!busy}>
-          {busy === 'appointments' ? 'Đang xuất…' : '📋 Báo cáo lịch hẹn'}
+          {busy === 'appointments' ? 'Đang xuất…' : <><Icon name="clipboard" size="1em" className="ic-inline" /> Báo cáo lịch hẹn</>}
         </button>
         <button type="button" className="report-btn is-revenue" onClick={() => download('revenue')} disabled={!!busy}>
-          {busy === 'revenue' ? 'Đang xuất…' : '💰 Báo cáo doanh thu'}
+          {busy === 'revenue' ? 'Đang xuất…' : <><Icon name="wallet" size="1em" className="ic-inline" /> Báo cáo doanh thu</>}
         </button>
         <button type="button" className="report-btn is-pdf" onClick={() => printPdf('appointments')} disabled={!!busy}>
-          {busy === 'appointments-pdf' ? 'Đang tạo…' : '🖨 Lịch hẹn (PDF)'}
+          {busy === 'appointments-pdf' ? 'Đang tạo…' : <><Icon name="printer" size="1em" className="ic-inline" /> Lịch hẹn (PDF)</>}
         </button>
         <button type="button" className="report-btn is-pdf" onClick={() => printPdf('revenue')} disabled={!!busy}>
-          {busy === 'revenue-pdf' ? 'Đang tạo…' : '🖨 Doanh thu (PDF)'}
+          {busy === 'revenue-pdf' ? 'Đang tạo…' : <><Icon name="printer" size="1em" className="ic-inline" /> Doanh thu (PDF)</>}
         </button>
       </div>
       <p className="report-hint">

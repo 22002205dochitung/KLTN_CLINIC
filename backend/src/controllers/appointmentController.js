@@ -264,7 +264,10 @@ class AppointmentController {
       // Preferred payment method only. The fee comes from the price list and the booking
       // is always 'unpaid' until money is actually collected (cashier / payment gateway).
       // Never trust consultationFee / paymentStatus sent by the client.
-      const normalizedPaymentMethod = normalizePaymentMethod(paymentMethod ?? payment_method);
+      // An online booking (this endpoint is patient-only) is always paid by bank transfer
+      // (SePay / VietQR); the client's choice is ignored (no cash for online bookings).
+      void (paymentMethod ?? payment_method);
+      const normalizedPaymentMethod = 'bank_transfer';
       const normalizedPaymentStatus = 'unpaid';
 
       // Get patient_id from authenticated user's JWT token (Requirement 7.1)
@@ -358,7 +361,8 @@ class AppointmentController {
         consultationFee: normalizedConsultationFee,
         paymentMethod: normalizedPaymentMethod,
         paymentStatus: normalizedPaymentStatus,
-        bookingSource: req.body.bookingSource
+        bookingSource: req.body.bookingSource,
+        holdMinutes: require('../config/booking').PAYMENT_HOLD_MINUTES // held until the transfer arrives
       });
 
       console.log(`✅ Appointment created: ID ${appointment.id}, Patient: ${patientId}, Doctor: ${normalizedDoctorId}, Payment: ${normalizedPaymentStatus}`);
@@ -896,6 +900,15 @@ class AppointmentController {
         });
       }
 
+      // Đặc tả 3.2.2.15 bước 5 + 3.2.2.23: khám BHYT phải được xác minh thẻ; đến trễ quá ngưỡng thì đổi giờ / hủy
+      const gate = await require('./receptionController').checkInGate(verification.appointment.id);
+      if (gate) {
+        return res.status(gate.status).json({
+          success: false,
+          error: { code: gate.code, message: gate.message, details: gate.details }
+        });
+      }
+
       // Update status to checked_in using transaction
       const updatedAppointment = await appointmentService.updateAppointmentStatus(
         verification.appointment.id,
@@ -1045,7 +1058,31 @@ class AppointmentController {
     // Guest account created by THIS request; removed again if the booking then fails
     let createdGuestId = null;
     try {
-      const { fullName, phone, doctorId, appointmentDate, timeSlot, symptoms, paymentMethod } = req.body;
+      const { fullName, phone, appointmentDate, timeSlot, symptoms } = req.body;
+      let { doctorId, paymentMethod } = req.body;
+      const isInsurance = req.body.examType === 'insurance';
+      const staffBooking = Boolean(req.user && ['receptionist', 'admin'].includes(req.user.role));
+      // A booking made online (patient / guest, web or chat) is paid online only: bank transfer via
+      // SePay / VietQR, no cash. Khám dịch vụ: the full fee. Khám BHYT: the fee minus the share the
+      // insurance pays for the patient's age (insurance_age_discounts).
+      // Staff booking a walk-in at the desk may still take the money at the counter.
+      if (!staffBooking) paymentMethod = 'bank_transfer';
+
+      // ---- An account is required to book (patient: own account; staff: books for a patient) ----
+      if (!req.user || !['patient', 'receptionist', 'admin'].includes(req.user.role)) {
+        const message = 'Vui lòng đăng nhập (hoặc đăng ký tài khoản) để đặt lịch khám';
+        return res.status(401).json({ success: false, message, error: { code: 'LOGIN_REQUIRED', message } });
+      }
+      // Date of birth is required data: staff booking for a patient must give it
+      const givenBirthDate = String(req.body.birthDate || '').slice(0, 10);
+      const birthDateOk = /^\d{4}-\d{2}-\d{2}$/.test(givenBirthDate)
+        && validator.isDate(givenBirthDate, { format: 'YYYY-MM-DD', strictMode: true })
+        && givenBirthDate <= require('../config/booking').localYmd()
+        && givenBirthDate >= `${new Date().getFullYear() - 120}-01-01`;
+      if (staffBooking && !birthDateOk) {
+        const message = 'Vui lòng nhập ngày sinh của bệnh nhân';
+        return res.status(400).json({ success: false, message, error: { code: 'NEED_BIRTH_DATE', message } });
+      }
 
       // ---- Validation ----
       if (!fullName || !String(fullName).trim()) {
@@ -1053,6 +1090,21 @@ class AppointmentController {
       }
       if (!phone || !/^0[0-9]{9}$/.test(String(phone).trim())) {
         return res.status(400).json({ success: false, message: 'Số điện thoại không hợp lệ (10 chữ số, bắt đầu bằng 0)' });
+      }
+      // Khám BHYT: the patient picks department + day + time, the system assigns the doctor
+      if (!doctorId && isInsurance && req.body.departmentId && appointmentDate && timeSlot
+        && validator.isDate(String(appointmentDate), { format: 'YYYY-MM-DD', strictMode: true })
+        && TIME_SLOT_REGEX.test(String(timeSlot))) {
+        const picked = await require('../services/aiBookingService')
+          .pickDoctorForSlot(Number(req.body.departmentId), String(appointmentDate), String(timeSlot));
+        if (!picked) {
+          return res.status(409).json({
+            success: false,
+            message: 'Khung giờ này của chuyên khoa đã hết chỗ, vui lòng chọn giờ khác',
+            error: { code: 'SLOT_NOT_AVAILABLE', message: 'Khung giờ này của chuyên khoa đã hết chỗ, vui lòng chọn giờ khác' }
+          });
+        }
+        doctorId = picked.id;
       }
       if (!doctorId || !appointmentDate || !timeSlot) {
         return res.status(400).json({ success: false, message: 'Vui lòng chọn đầy đủ thông tin khám' });
@@ -1067,7 +1119,7 @@ class AppointmentController {
         return res.status(400).json({ success: false, message: 'Khung giờ này đã qua, vui lòng chọn khung giờ khác' });
       }
       // BHYT is paid at the counter (co-payment), never by online transfer
-      const examInfo = readExamType(req.body, appointmentDate, req.body.examType === 'insurance' ? 'cash' : paymentMethod);
+      const examInfo = readExamType(req.body, appointmentDate, paymentMethod);
       if (examInfo.error) {
         return res.status(400).json({ success: false, message: examInfo.error, error: { code: 'INVALID_INSURANCE', message: examInfo.error } });
       }
@@ -1112,17 +1164,40 @@ class AppointmentController {
           }
           // Guest account: cannot log in until the person registers with this phone number
           const [insertResult] = await db.pool.execute(
-            `INSERT INTO users (fullname, phone, email, password, role, created_at, email_verified)
-             VALUES (?, ?, ?, 'N/A', 'patient', NOW(), 0)`,
-            [cleanName, cleanPhone, `guest_${cleanPhone}@temp.com`]
+            `INSERT INTO users (fullname, phone, email, password, date_of_birth, role, created_at, email_verified)
+             VALUES (?, ?, ?, 'N/A', ?, 'patient', NOW(), 0)`,
+            [cleanName, cleanPhone, `guest_${cleanPhone}@temp.com`, birthDateOk ? givenBirthDate : null]
           );
           userId = insertResult.insertId;
           createdGuestId = userId;
         }
       }
 
+      // ---- Date of birth (required for every booking) ----
+      // From the account (registration form). An older account without one gives it once in the booking
+      // form and it is saved to the account; staff always type the patient's.
+      const { accountBirthDate } = require('./insuranceDiscountController');
+      let birthDate = await accountBirthDate(userId);
+      if (!birthDate && birthDateOk) {
+        birthDate = givenBirthDate;
+        await db.pool.execute('UPDATE users SET date_of_birth = ? WHERE id = ? AND date_of_birth IS NULL', [birthDate, userId]);
+      }
+      if (!birthDate) throw new Error('NEED_BIRTH_DATE');
+
+      // ---- Amount on the booking's bill ----
+      // Khám dịch vụ: the department fee. Khám BHYT: fee - (fee x % the insurance pays for the patient's
+      // age = năm hiện tại − năm sinh).
+      const isBhyt = examInfo.examType === 'insurance';
+      const departmentFee = Number(await paymentService.getConsultationFeeByDoctor(doctorId));
+      let insuranceQuote = null;
+      if (isBhyt) {
+        insuranceQuote = await require('../services/insuranceDiscountService').quote(departmentFee, birthDate);
+      }
+      const consultationFee = isBhyt ? insuranceQuote.patientPays : departmentFee;
+      const nothingToPay = consultationFee <= 0;
+      const finalMethod = nothingToPay ? null : (normalizePaymentMethod(paymentMethod) || 'bank_transfer');
+
       // ---- Create (slot lock + unique QR inside one transaction) ----
-      const consultationFee = await paymentService.getConsultationFeeByDoctor(doctorId);
       const appointment = await appointmentService.createAppointment({
         patientId: userId,
         doctorId,
@@ -1130,14 +1205,29 @@ class AppointmentController {
         timeSlot,
         symptoms: symptoms ? String(symptoms).trim() : null,
         consultationFee,
-        paymentMethod: examInfo.examType === 'insurance' ? 'cash' : normalizePaymentMethod(paymentMethod),
-        paymentStatus: 'unpaid',
+        paymentMethod: finalMethod,
+        paymentStatus: nothingToPay ? 'paid' : 'unpaid',
         bookingSource: req.body.bookingSource,
         examType: examInfo.examType,
         insuranceNumber: examInfo.insuranceNumber,
         insuranceExpiry: examInfo.insuranceExpiry,
-        holdMinutes: examInfo.holdMinutes
+        // the place is held until the transfer arrives
+        holdMinutes: finalMethod === 'bank_transfer' && !nothingToPay ? require('../config/booking').PAYMENT_HOLD_MINUTES : 0
       });
+      if (insuranceQuote) {
+        await db.pool.execute(
+          'UPDATE appointments SET fee_before_insurance = ?, insurance_discount_percent = ? WHERE id = ?',
+          [insuranceQuote.fee, insuranceQuote.percent, appointment.id]
+        );
+      }
+      // The BHYT card used is kept in the patient's record (BenhNhan.soTheBHYT/hanTheBHYT)
+      // so the next booking fills it in by itself
+      if (examInfo.examType === 'insurance' && examInfo.insuranceNumber) {
+        await db.pool.execute(
+          'UPDATE users SET insurance_number = ?, insurance_expiry = ? WHERE id = ?',
+          [examInfo.insuranceNumber, examInfo.insuranceExpiry, userId]
+        ).catch((e) => console.warn('BHYT card not saved to profile:', e.message));
+      }
 
       await AuditLogService.logActivity({
         userId: req.user ? req.user.id : userId,
@@ -1163,7 +1253,15 @@ class AppointmentController {
           ...appointment,
           consultationFee: Number(appointment.consultation_fee ?? consultationFee),
           paymentMethod: appointment.payment_method,
-          paymentStatus: appointment.payment_status
+          paymentStatus: appointment.payment_status,
+          // bill: fee, share paid by the insurance (by age) and what the patient pays
+          bill: {
+            fee: insuranceQuote ? insuranceQuote.fee : departmentFee,
+            insurancePercent: insuranceQuote ? insuranceQuote.percent : 0,
+            insurancePays: insuranceQuote ? insuranceQuote.insurancePays : 0,
+            patientPays: consultationFee,
+            age: insuranceQuote ? insuranceQuote.age : null
+          }
         }
       });
     } catch (error) {
@@ -1179,6 +1277,11 @@ class AppointmentController {
         } catch (cleanupError) {
           console.error('Could not remove unused guest account:', cleanupError.message);
         }
+      }
+
+      if (error.message === 'NEED_BIRTH_DATE') {
+        const message = 'Vui lòng nhập ngày sinh của người khám (bắt buộc để đặt lịch)';
+        return res.status(400).json({ success: false, message, error: { code: 'NEED_BIRTH_DATE', message } });
       }
 
       if (DAY_BLOCK_MESSAGES[error.message]) {

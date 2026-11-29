@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import './ProtectedRoute.css';
 
+import Icon from '../common/Icon';
 /**
  * PublicRoute Component - Route wrapper for public pages (login/register)
  * 
@@ -67,7 +68,7 @@ const PublicRoute = ({
   if (isAuthenticated && restricted) {
     return (
       <div className="public-route-redirect">
-        <div className="redirect-icon">✅</div>
+        <div className="redirect-icon"><Icon name="checkCircle" size="1em" className="ic-inline" /></div>
         <h3 className="redirect-title">Bạn đã đăng nhập</h3>
         <p className="redirect-message">
           Đang chuyển hướng đến trang chủ...

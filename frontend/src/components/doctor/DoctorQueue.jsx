@@ -3,6 +3,7 @@ import axios from 'axios';
 import { API_BASE } from '../../config/api';
 import './DoctorQueue.css';
 
+import Icon from '../common/Icon';
 const pad = (n) => String(n).padStart(2, '0');
 const hhmm = (v) => {
   if (!v) return '';
@@ -14,10 +15,10 @@ const authHeaders = () => ({ headers: { Authorization: `Bearer ${localStorage.ge
 /**
  * DoctorQueue - the doctor's calling desk (hospital style).
  *
- *  📢 Gọi số tiếp theo  -> the lowest waiting number is shown full screen on the lobby TV and read out
- *  🔁 Gọi lại           -> announce the same number again
- *  🚫 Vắng mặt          -> the patient did not come; moved to "Lỡ lượt", can be called again later
- *  🩺 Bắt đầu khám      -> opens the examination flow for the called patient
+ *  Gọi số tiếp theo  -> the lowest waiting number is shown full screen on the lobby TV and read out
+ *  Gọi lại           -> announce the same number again
+ *  Vắng mặt          -> the patient did not come; moved to "Lỡ lượt", can be called again later
+ *  Bắt đầu khám      -> opens the examination flow for the called patient
  * Only one patient can be called into the room at a time; the next call is possible after
  * the examination is completed or the patient is marked absent.
  */
@@ -78,15 +79,15 @@ const DoctorQueue = ({ onStartExam, onOpenBoard }) => {
     <div className="dq">
       <header className="dq-head">
         <div>
-          <h1>📢 Gọi số khám bệnh</h1>
+          <h1><Icon name="megaphone" size="1em" className="ic-inline" /> Gọi số khám bệnh</h1>
           <p>
             <span className="dq-room">Phòng {doctor.room || '—'}</span>
             {doctor.name}{doctor.department ? ` · ${doctor.department}` : ''}
           </p>
         </div>
         <div className="dq-head-actions">
-          {onOpenBoard && <button type="button" className="dq-btn is-ghost" onClick={onOpenBoard}>🖥️ Màn hình sảnh</button>}
-          <button type="button" className="dq-btn is-ghost" onClick={load}>🔄 Làm mới</button>
+          {onOpenBoard && <button type="button" className="dq-btn is-ghost" onClick={onOpenBoard}><Icon name="monitor" size="1em" className="ic-inline" /> Màn hình sảnh</button>}
+          <button type="button" className="dq-btn is-ghost" onClick={load}><Icon name="refresh" size="1em" className="ic-inline" /> Làm mới</button>
         </div>
       </header>
 
@@ -116,10 +117,10 @@ const DoctorQueue = ({ onStartExam, onOpenBoard }) => {
             </div>
             <div className="dq-actions">
               <button type="button" className="dq-btn is-primary is-big" disabled={busy} onClick={() => onStartExam && onStartExam(current)}>
-                🩺 Bắt đầu khám
+                <Icon name="stethoscope" size="1em" className="ic-inline" /> Bắt đầu khám
               </button>
               <button type="button" className="dq-btn is-big" disabled={busy} onClick={() => act('recall')}>
-                🔁 Gọi lại
+                <Icon name="refresh" size="1em" className="ic-inline" /> Gọi lại
               </button>
               <button
                 type="button"
@@ -127,7 +128,7 @@ const DoctorQueue = ({ onStartExam, onOpenBoard }) => {
                 disabled={busy}
                 onClick={() => act('skip', `Số ${pad(current.number)} – ${current.patient_name} không có mặt?\nBệnh nhân sẽ chuyển sang danh sách "Lỡ lượt" và có thể gọi lại sau.`)}
               >
-                🚫 Vắng mặt
+                <Icon name="ban" size="1em" className="ic-inline" /> Vắng mặt
               </button>
             </div>
           </>
@@ -140,7 +141,7 @@ const DoctorQueue = ({ onStartExam, onOpenBoard }) => {
               disabled={busy || !next}
               onClick={() => act('call-next')}
             >
-              📢 Gọi số tiếp theo{next ? ` · ${pad(next.number)}` : ''}
+              <Icon name="megaphone" size="1em" className="ic-inline" /> Gọi số tiếp theo{next ? ` · ${pad(next.number)}` : ''}
             </button>
             <div className="dq-muted">
               {next

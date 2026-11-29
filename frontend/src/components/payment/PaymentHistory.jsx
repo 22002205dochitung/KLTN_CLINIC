@@ -5,6 +5,7 @@ import './PaymentHistory.css';
 
 import { API_BASE } from '../../config/api';
 
+import Icon from '../common/Icon';
 /**
  * PaymentHistory Component
  * Displays patient's payment history
@@ -42,20 +43,20 @@ const PaymentHistory = () => {
 
   const getTransactionTypeLabel = (type) => {
     const types = {
-      consultation: '💊 Phí khám',
-      medication: '💉 Tiền thuốc',
-      other: '📄 Khác'
+      consultation: 'Phí khám',
+      medication: 'Tiền thuốc',
+      other: 'Khác'
     };
     return types[type] || type;
   };
 
   const getPaymentMethodLabel = (method) => {
     const methods = {
-      cash: '💵 Tiền mặt',
-      bank_transfer: '🏦 Chuyển khoản',
-      card: '💳 Thẻ',
-      momo: '📱 MoMo',
-      vnpay: '🔷 VNPay'
+      cash: 'Tiền mặt',
+      bank_transfer: 'Chuyển khoản',
+      card: 'Thẻ',
+      momo: 'MoMo',
+      vnpay: 'VNPay'
     };
     return methods[method] || method;
   };
@@ -104,7 +105,7 @@ const PaymentHistory = () => {
     return (
       <div className="payment-history-container">
         <div className="error-state">
-          <span className="error-icon">⚠️</span>
+          <span className="error-icon"><Icon name="alert" size="1em" className="ic-inline" /></span>
           <p>{error}</p>
           <button className="btn-retry" onClick={loadPaymentHistory}>
             Thử lại
@@ -117,7 +118,7 @@ const PaymentHistory = () => {
   return (
     <div className="payment-history-container">
       <div className="history-header">
-        <h1>💳 Lịch sử thanh toán</h1>
+        <h1><Icon name="card" size="1em" className="ic-inline" /> Lịch sử thanh toán</h1>
         <div className="header-stats">
           <div className="stat-card">
             <span className="stat-label">Tổng giao dịch</span>
@@ -132,7 +133,7 @@ const PaymentHistory = () => {
 
       {payments.length === 0 ? (
         <div className="empty-state">
-          <span className="empty-icon">📭</span>
+          <span className="empty-icon"><Icon name="inbox" size="1em" className="ic-inline" /></span>
           <h3>Chưa có lịch sử thanh toán</h3>
           <p>Bạn chưa có giao dịch thanh toán nào trong hệ thống</p>
         </div>
@@ -190,7 +191,7 @@ const PaymentHistory = () => {
               </div>
 
               <div className="payment-footer">
-                <span className="transaction-id">Mã GD: #{payment.id}</span>
+                <span className="transaction-id">Mã GD: {payment.id}</span>
               </div>
             </div>
           ))}

@@ -55,13 +55,21 @@ const issue = async (user, purpose = 'register') => {
   );
 
   const mail = MAIL_TEXT[purpose] || MAIL_TEXT.register;
+  const { layout, esc } = require('./mailLayout');
   const sent = await mailService.sendMail({
     to: user.email,
     subject: mail.subject,
-    text: `Mã ${mail.what} của bạn là ${code}. Mã có hiệu lực ${OTP_TTL_MINUTES} phút. Không chia sẻ mã này cho bất kỳ ai.`,
-    html: `<p>Xin chào ${user.fullname || ''},</p><p>Mã ${mail.what} THCT Clinic của bạn là:</p>
-           <p style="font-size:28px;font-weight:700;letter-spacing:6px">${code}</p>
-           <p>Mã có hiệu lực ${OTP_TTL_MINUTES} phút. Không chia sẻ mã này cho bất kỳ ai.</p>`
+    text: `Xin chào ${user.fullname || ''},\n\nMã ${mail.what} THCT Clinic của bạn là: ${code}\n\nMã có hiệu lực ${OTP_TTL_MINUTES} phút. Không chia sẻ mã này cho bất kỳ ai, kể cả nhân viên phòng khám.\nNếu bạn không thực hiện yêu cầu này, hãy bỏ qua email.\n\nTHCT Clinic`,
+    html: layout({
+      label: purpose === 'reset' ? 'Đặt lại mật khẩu' : 'Xác nhận email đăng ký',
+      bodyHtml: `<p style="margin:0 0 6px">Xin chào <b>${esc(user.fullname || '')}</b>,</p>
+        <p style="margin:0 0 14px">Mã ${esc(mail.what)} THCT Clinic của bạn là:</p>
+        <div style="text-align:center;margin:0 0 14px">
+          <span style="display:inline-block;padding:12px 22px;background:#ecfaf7;border:1px dashed #108578;border-radius:12px;font-size:30px;font-weight:bold;letter-spacing:8px;color:#0b5f57">${code}</span>
+        </div>
+        <p style="margin:0 0 6px">Mã có hiệu lực <b>${OTP_TTL_MINUTES} phút</b>. Nhập mã này vào màn hình ${purpose === 'reset' ? 'đặt lại mật khẩu' : 'đăng ký'} để tiếp tục.</p>
+        <p style="margin:0;color:#b91c1c;font-size:13.5px">Không chia sẻ mã này cho bất kỳ ai, kể cả nhân viên phòng khám. Nếu bạn không thực hiện yêu cầu này, hãy bỏ qua email.</p>`
+    })
   });
   // Demo mode (no SMTP configured, never in production): hand the code back so the flow can be shown
   const demo = sent.mode === 'demo' && process.env.NODE_ENV !== 'production';

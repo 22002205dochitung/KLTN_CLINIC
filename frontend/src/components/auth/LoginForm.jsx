@@ -4,6 +4,7 @@ import authAPI from '../../services/authAPI';
 import OtpVerify from './OtpVerify';
 import './LoginForm.css';
 
+import Icon from '../common/Icon';
 const REMEMBER_KEY = 'rememberedEmail';
 const DEMO_PASSWORD = 'Password123!';
 // quick-fill buttons, only in development (never shipped to the host build)
@@ -120,10 +121,10 @@ const LoginForm = ({ onSuccess, onSwitchToRegister }) => {
         <p>Chào mừng bạn quay lại THCT Clinic</p>
       </div>
 
-      {notice && <div className="lg-alert is-ok" role="status">✅ {notice}</div>}
+      {notice && <div className="lg-alert is-ok" role="status"><Icon name="checkCircle" size="1em" className="ic-inline" /> {notice}</div>}
       {error && (
         <div className="lg-alert is-err" role="alert">
-          <span>⚠️ {error.text}</span>
+          <span><Icon name="alert" size="1em" className="ic-inline" /> {error.text}</span>
           {error.code === 'ACCOUNT_LOCKED' && (
             <button type="button" className="lg-link" onClick={() => setView('forgot')}>Đặt lại mật khẩu ngay →</button>
           )}
@@ -163,7 +164,7 @@ const LoginForm = ({ onSuccess, onSwitchToRegister }) => {
             disabled={loading}
           />
           <button type="button" className="lg-eye" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} tabIndex={-1}>
-            {showPassword ? '🙈' : '👁️'}
+            {showPassword ? <Icon name="eyeOff" size="1em" className="ic-inline" /> : <Icon name="eye" size="1em" className="ic-inline" />}
           </button>
         </div>
         {capsLock && <small className="lg-caps">⇪ Caps Lock đang bật</small>}
@@ -273,7 +274,7 @@ const ForgotPassword = ({ initialEmail, onBack, onDone }) => {
       </div>
 
       {msg && <div className={`lg-alert ${msg.type === 'ok' ? 'is-ok' : 'is-err'}`} role={msg.type === 'ok' ? 'status' : 'alert'}>{msg.text}</div>}
-      {devCode && step === 2 && <div className="lg-alert is-demo">🧪 Chế độ demo (chưa cấu hình email): mã là <b>{devCode}</b></div>}
+      {devCode && step === 2 && <div className="lg-alert is-demo"><Icon name="testTube" size="1em" className="ic-inline" /> Chế độ demo (chưa cấu hình email): mã là <b>{devCode}</b></div>}
 
       {step === 1 ? (
         <label className="lg-field">
@@ -300,7 +301,7 @@ const ForgotPassword = ({ initialEmail, onBack, onDone }) => {
             <span>Mật khẩu mới</span>
             <div className="lg-pw">
               <input type={show ? 'text' : 'password'} autoComplete="new-password" value={pw}  aria-label="Mật khẩu mới"onChange={(e) => setPw(e.target.value)} placeholder="Ít nhất 8 ký tự, có chữ hoa và số" disabled={busy} />
-              <button type="button" className="lg-eye" onClick={() => setShow((v) => !v)} aria-label={show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} tabIndex={-1}>{show ? '🙈' : '👁️'}</button>
+              <button type="button" className="lg-eye" onClick={() => setShow((v) => !v)} aria-label={show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} tabIndex={-1}>{show ? <Icon name="eyeOff" size="1em" className="ic-inline" /> : <Icon name="eye" size="1em" className="ic-inline" />}</button>
             </div>
           </label>
           <label className="lg-field">

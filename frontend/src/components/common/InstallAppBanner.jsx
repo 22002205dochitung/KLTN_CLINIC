@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import './InstallAppBanner.css';
 
+import Icon from './Icon';
 const DISMISS_KEY = 'pwa-install-dismissed-at';
 const DISMISS_DAYS = 7;
 
@@ -83,7 +84,7 @@ const InstallAppBanner = () => {
       <div className="install-banner-text">
         <strong>Cài THCT Clinic lên điện thoại</strong>
         {mode === 'ios' ? (
-          <span>Bấm <b>Chia sẻ</b> <span aria-hidden="true">⬆︎</span> rồi chọn <b>Thêm vào MH chính</b>.</span>
+          <span>Bấm <b>Chia sẻ</b> <span aria-hidden="true"><Icon name="upload" size="1em" className="ic-inline" />︎</span> rồi chọn <b>Thêm vào MH chính</b>.</span>
         ) : (
           <span>Mở nhanh như app, toàn màn hình, không cần vào trình duyệt.</span>
         )}

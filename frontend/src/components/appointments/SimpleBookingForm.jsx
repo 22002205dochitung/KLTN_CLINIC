@@ -13,6 +13,7 @@ import './SimpleBookingForm.css';
 
 import { API_BASE } from '../../config/api';
 
+import Icon from '../common/Icon';
 const formatCurrency = (amount) =>
   new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 })
     .format(Number(amount) || 0);
@@ -38,7 +39,11 @@ const formatDate = (value) => {
  *
  * - Bệnh nhân đã đăng nhập: tự điền thông tin của mình, lịch hẹn gắn vào tài khoản.
  * - Khách / lễ tân đặt hộ: nhập họ tên + SĐT của người khám.
- * - Chọn khung giờ thật (đã ẩn giờ kín / đã qua). Phí khám trả tại quầy hoặc chuyển khoản VietQR.
+ * - Luồng đặt lịch (theo sơ đồ của phòng khám), bước đầu là chọn loại hình khám:
+ *     KHÁM BHYT    : chuyên khoa -> ngày & giờ (cả khoa) -> hệ thống phân bác sĩ -> xác minh thẻ BHYT -> xác nhận lịch
+ *     KHÁM DỊCH VỤ : chuyên khoa -> bác sĩ -> ngày & giờ của bác sĩ -> xác nhận & giữ chỗ -> chuyển khoản (SePay / VietQR)
+ * - Khám dịch vụ đặt online chỉ thanh toán chuyển khoản (lễ tân đặt hộ tại quầy vẫn được chọn thu tại quầy).
+ * - Khám BHYT: bảo hiểm chi trả, bệnh nhân không phải thanh toán khi đặt lịch.
  */
 /**
  * prefill (optional): { departmentId, doctorId, appointmentDate, symptoms, reason }
@@ -46,7 +51,6 @@ const formatDate = (value) => {
  */
 // Thẻ BHYT 15 ký tự: 2 chữ + mức hưởng (1–5) + 2 số tỉnh + 10 số BHXH
 const INSURANCE_REGEX = /^[A-Z]{2}[1-5]\d{12}$/;
-const COVERAGE = { 1: 100, 2: 100, 3: 95, 4: 80, 5: 100 };
 
 const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) => {
   const { user } = useAuth();
@@ -65,8 +69,8 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
     appointmentDate: '',
     timeSlot: '',
     symptoms: '',
-    paymentMethod: 'cash', // 'cash' = pay at the counter, 'bank_transfer' = VietQR after booking
-    examType: 'service', // 'service' = khám dịch vụ, 'insurance' = khám BHYT
+    paymentMethod: 'bank_transfer', // khám dịch vụ: chuyển khoản (SePay / VietQR); only staff may pick 'cash'
+    examType: prefill && prefill.doctorId ? 'service' : '', // chosen first: 'insurance' = khám BHYT, 'service' = khám dịch vụ
     insuranceNumber: '',
     insuranceExpiry: ''
   });
@@ -102,6 +106,26 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
   }, [prefill, prefillApplied, doctors]);
   const [slots, setSlots] = useState([]);
   const [slotsLoading, setSlotsLoading] = useState(false);
+  const [slotsNonce, setSlotsNonce] = useState(0); // bump to reload the slots (after a 409)
+  // Khám BHYT: share the insurance pays by age + the amount on the bill
+  const [insuranceQuote, setInsuranceQuote] = useState(null);
+  // Patient's birth date from the account: null = loading, '' = the account has none (asked once)
+  const [accountBirth, setAccountBirth] = useState(null);
+  useEffect(() => {
+    if (!isPatient) return undefined;
+    let cancelled = false;
+    axios.get(`${API_BASE}/auth/profile`, { headers: { Authorization: `Bearer ${localStorage.getItem('auth_token')}` } })
+      .then((res) => {
+        if (cancelled) return;
+        const v = res.data?.user?.dateOfBirth;
+        if (!v) { setAccountBirth(''); return; }
+        const d = new Date(v);
+        const pad = (n) => String(n).padStart(2, '0');
+        setAccountBirth(/^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? String(v) : `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`);
+      })
+      .catch(() => { if (!cancelled) setAccountBirth(''); });
+    return () => { cancelled = true; };
+  }, [isPatient]);
   // Why the chosen day has no slots (clinic closed / doctor on leave), from the slots API
   const [dayClosed, setDayClosed] = useState(null);
   // Days to grey out in the calendar
@@ -172,17 +196,25 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
       .catch(() => setFee(null));
   }, [formData.departmentId]);
 
-  // Available time slots for the selected doctor + date
+  // Available time slots: khám BHYT = any doctor of the department (the system assigns one),
+  // khám dịch vụ = the doctor the patient chose
+  const insuranceFlow = formData.examType === 'insurance';
   useEffect(() => {
-    if (!formData.doctorId || !formData.appointmentDate) {
+    const ready = formData.appointmentDate && (insuranceFlow ? formData.departmentId : formData.doctorId);
+    if (!ready) {
       setSlots([]);
       return;
     }
     let cancelled = false;
     setSlotsLoading(true);
-    axios.get(`${API_BASE}/appointments/slots`, {
-      params: { doctorId: formData.doctorId, date: formData.appointmentDate }
-    })
+    const request = insuranceFlow
+      ? axios.get(`${API_BASE}/appointments/department-slots`, {
+        params: { departmentId: formData.departmentId, date: formData.appointmentDate }
+      })
+      : axios.get(`${API_BASE}/appointments/slots`, {
+        params: { doctorId: formData.doctorId, date: formData.appointmentDate }
+      });
+    request
       .then(res => {
         if (!cancelled) {
           setSlots(res.data?.slots || []);
@@ -197,7 +229,27 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
       })
       .finally(() => { if (!cancelled) setSlotsLoading(false); });
     return () => { cancelled = true; };
-  }, [formData.doctorId, formData.appointmentDate]);
+  }, [insuranceFlow, formData.departmentId, formData.doctorId, formData.appointmentDate, slotsNonce]);
+
+  // BHYT bill: age from the account's birth date (or the one typed for a guest / relative)
+  useEffect(() => {
+    if (formData.examType !== 'insurance' || !formData.departmentId || !formData.appointmentDate) {
+      setInsuranceQuote(null);
+      return undefined;
+    }
+    let cancelled = false;
+    const token = localStorage.getItem('auth_token');
+    const params = { departmentId: formData.departmentId, date: formData.appointmentDate };
+    if (formData.birthDate) params.birthDate = formData.birthDate;
+    axios.get(`${API_BASE}/appointments/insurance-quote`, {
+      params,
+      headers: token && isPatient ? { Authorization: `Bearer ${token}` } : {}
+    })
+      .then((res) => { if (!cancelled) setInsuranceQuote(res.data.data); })
+      .catch(() => { if (!cancelled) setInsuranceQuote(null); });
+    return () => { cancelled = true; };
+  }, [formData.examType, formData.departmentId, formData.appointmentDate, formData.birthDate, isPatient]);
+  const askBirth = Boolean(isStaff || (isPatient && accountBirth === ''));
 
   // Recommended slots for the chosen doctor/day (patient habit, fewer people, earliest)
   useEffect(() => {
@@ -219,7 +271,7 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
     setFormData((prev) => ({
       ...prev,
       departmentId: String(s.departmentId),
-      doctorId: s.doctorId ? String(s.doctorId) : '',
+      doctorId: s.doctorId && prev.examType !== 'insurance' ? String(s.doctorId) : '',
       appointmentDate: s.appointmentDate || prev.appointmentDate,
       timeSlot: s.timeSlot || ''
     }));
@@ -253,6 +305,11 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
       if (field === 'doctorId' || field === 'appointmentDate') {
         next.timeSlot = '';
       }
+      if (field === 'examType') {
+        next.doctorId = '';
+        next.timeSlot = '';
+        next.paymentMethod = 'bank_transfer';
+      }
       return next;
     });
     setError('');
@@ -263,8 +320,10 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
 
     if (!formData.fullName.trim()) return setError('Vui lòng nhập họ tên');
     if (!/^0[0-9]{9}$/.test(formData.phone.trim())) return setError('Số điện thoại không hợp lệ (10 chữ số, bắt đầu bằng 0)');
+    if (!formData.examType) return setError('Vui lòng chọn loại hình khám: BHYT hay dịch vụ');
+    if (askBirth && !formData.birthDate) return setError(isStaff ? 'Vui lòng nhập ngày sinh của bệnh nhân' : 'Vui lòng nhập ngày sinh của bạn (chỉ cần nhập một lần)');
     if (!formData.departmentId) return setError('Vui lòng chọn chuyên khoa');
-    if (!formData.doctorId) return setError('Vui lòng chọn bác sĩ');
+    if (!insuranceFlow && !formData.doctorId) return setError('Vui lòng chọn bác sĩ');
     if (!formData.appointmentDate) return setError('Vui lòng chọn ngày khám');
     if (!formData.timeSlot) return setError('Vui lòng chọn khung giờ khám');
     if (formData.examType === 'insurance') {
@@ -283,11 +342,15 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
         {
           fullName: formData.fullName.trim(),
           phone: formData.phone.trim(),
-          doctorId: Number(formData.doctorId),
+          // BHYT: no doctor - the server assigns a free doctor of the department
+          doctorId: insuranceFlow ? undefined : Number(formData.doctorId),
+          departmentId: Number(formData.departmentId),
           appointmentDate: formData.appointmentDate,
           timeSlot: formData.timeSlot,
           symptoms: formData.symptoms.trim() || null,
-          paymentMethod: formData.examType === 'insurance' ? 'cash' : formData.paymentMethod,
+          // online: bank transfer only (BHYT: the part the insurance does not pay). Staff at the desk may take cash.
+          paymentMethod: isStaff ? (insuranceFlow ? 'cash' : formData.paymentMethod) : 'bank_transfer',
+          birthDate: askBirth ? formData.birthDate : undefined,
           examType: formData.examType,
           insuranceNumber: formData.examType === 'insurance' ? formData.insuranceNumber : undefined,
           insuranceExpiry: formData.examType === 'insurance' ? formData.insuranceExpiry : undefined,
@@ -311,9 +374,7 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
       if (err.response?.status === 409) {
         // Slot was taken meanwhile: refresh the slot list
         setFormData(prev => ({ ...prev, timeSlot: '' }));
-        axios.get(`${API_BASE}/appointments/slots`, {
-          params: { doctorId: formData.doctorId, date: formData.appointmentDate }
-        }).then(res => setSlots(res.data?.slots || [])).catch(() => {});
+        setSlotsNonce((n) => n + 1);
       }
     } finally {
       setLoading(false);
@@ -330,13 +391,34 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
       appointmentDate: '',
       timeSlot: '',
       symptoms: '',
-      paymentMethod: 'cash'
+      examType: '',
+      paymentMethod: 'bank_transfer'
     }));
   };
 
+  // An account is required to book (the date of birth comes from it)
+  if (!user) {
+    return (
+      <div className={`simple-booking-form ${isModal ? 'modal-style' : ''}`}>
+        {isModal && <button className="btn-close-modal" onClick={onClose}>✕</button>}
+        <div className="booking-login-gate">
+          <div className="booking-login-icon" aria-hidden="true"><Icon name="lock" size="1em" className="ic-inline" /></div>
+          <h2>Đăng nhập để đặt lịch khám</h2>
+          <p>Mỗi người khám cần có tài khoản (cha mẹ có thể đăng ký tài khoản cho con). Ngày sinh trong tài khoản dùng để tính phần BHYT chi trả theo tuổi.</p>
+          <div className="booking-login-actions">
+            <button type="button" className="btn-submit" onClick={() => window.dispatchEvent(new CustomEvent('app:login', { detail: 'login' }))}>Đăng nhập</button>
+            <button type="button" className="btn btn-secondary" onClick={() => window.dispatchEvent(new CustomEvent('app:login', { detail: 'register' }))}>Đăng ký tài khoản</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (success && appointmentResult) {
     const fee = Number(appointmentResult.consultation_fee ?? appointmentResult.consultationFee ?? 0);
-    const paidByTransfer = (appointmentResult.payment_method || appointmentResult.paymentMethod) === 'bank_transfer';
+    const paidByTransfer = (appointmentResult.payment_method || appointmentResult.paymentMethod) === 'bank_transfer'
+      && (appointmentResult.payment_status || appointmentResult.paymentStatus) !== 'paid';
+    const bill = appointmentResult.bill;
     return (
       <div className={`simple-booking-form ${isModal ? 'modal-style' : ''}`}>
         <div className="success-message">
@@ -364,13 +446,13 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
             <p>
               Lịch hẹn đã được <strong>xác nhận tự động</strong>. Đến phòng khám đúng giờ và quét mã QR bên dưới tại quầy để check-in, không cần chờ duyệt.
               {appointmentResult.exam_type === 'insurance' && (
-                <> Khám <strong>BHYT</strong> (thẻ {appointmentResult.insurance_number}) – nhớ mang thẻ BHYT/CCCD, phần đồng chi trả thanh toán tại quầy.</>
+                <> Khám <strong>BHYT</strong> (thẻ {appointmentResult.insurance_number}) – bảo hiểm chi trả toàn bộ phí khám, bạn không phải thanh toán. Nhớ mang thẻ BHYT hoặc CCCD gắn chip.</>
               )}
             </p>
           )}
 
           <div className="appointment-details">
-            <h3>📋 Thông tin lịch hẹn</h3>
+            <h3><Icon name="clipboard" size="1em" className="ic-inline" /> Thông tin lịch hẹn</h3>
             <div className="detail-row">
               <span className="detail-label">Mã lịch hẹn:</span>
               <span className="detail-value booking-code-value">{bookingCodeOf(appointmentResult)}</span>
@@ -398,7 +480,9 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
             <div className="detail-row">
               <span className="detail-label">Phí khám:</span>
               <span className="detail-value">
-                {formatCurrency(fee)} – {paidByTransfer ? 'chuyển khoản ngân hàng' : 'thanh toán tại quầy'}
+                {appointmentResult.exam_type === 'insurance' && bill
+                  ? `${formatCurrency(bill.fee)} – BHYT chi trả ${bill.insurancePercent}% → thanh toán ${formatCurrency(bill.patientPays)}`
+                  : `${formatCurrency(fee)} – ${(appointmentResult.payment_method || appointmentResult.paymentMethod) === 'bank_transfer' ? 'chuyển khoản ngân hàng' : 'thanh toán tại quầy'}`}
               </span>
             </div>
             <div className="detail-row">
@@ -408,7 +492,7 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
           </div>
 
           <div className="qr-section">
-            <h3>📱 Mã QR Check-in</h3>
+            <h3><Icon name="phone" size="1em" className="ic-inline" /> Mã QR Check-in</h3>
             <p className="qr-instruction">Quét mã này tại quầy lễ tân để check-in nhanh</p>
             <QRCodeDisplay appointment={appointmentResult} size={200} />
           </div>
@@ -422,7 +506,7 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
                 }
               }}
             >
-              🖨 In phiếu khám
+              <Icon name="printer" size="1em" className="ic-inline" /> In phiếu khám
             </button>
             {isStaff && (
               <button className="btn-close-success" onClick={resetForm}>Đặt lịch cho bệnh nhân khác</button>
@@ -459,19 +543,19 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
         <div className="instructions-panel">
           <h3>Lưu ý:</h3>
           <div className="instruction-item">
-            <span className="instruction-icon">📋</span>
-            <p>Chọn chuyên khoa, bác sĩ, ngày và khung giờ còn trống. Mỗi khung giờ 30 phút nhận tối đa 10 bệnh nhân; đến nơi quét QR, ai check-in trước được khám trước.</p>
+            <span className="instruction-icon"><Icon name="clipboard" size="1em" className="ic-inline" /></span>
+            <p><b>Khám BHYT:</b> chọn chuyên khoa, ngày giờ – hệ thống tự phân bác sĩ còn trống – xác minh thẻ BHYT – xác nhận. <b>Khám dịch vụ:</b> chọn chuyên khoa, bác sĩ, ngày giờ – xác nhận &amp; giữ chỗ – chuyển khoản. Đến nơi quét QR, ai check-in trước được khám trước.</p>
           </div>
           <div className="instruction-item">
-            <span className="instruction-icon">📱</span>
+            <span className="instruction-icon"><Icon name="phone" size="1em" className="ic-inline" /></span>
             <p>Sau khi đặt lịch, bạn nhận được mã QR. Đưa mã này cho lễ tân khi đến khám để check-in và vào hàng đợi.</p>
           </div>
           <div className="instruction-item">
-            <span className="instruction-icon">💳</span>
-            <p>Phí khám theo bảng giá của từng chuyên khoa. Bạn chọn thanh toán tại quầy hoặc chuyển khoản qua mã VietQR (quét bằng app ngân hàng bất kỳ).</p>
+            <span className="instruction-icon"><Icon name="card" size="1em" className="ic-inline" /></span>
+            <p>Khám dịch vụ thanh toán <b>chuyển khoản</b> (cổng SePay hoặc mã VietQR, quét bằng app ngân hàng bất kỳ) ngay sau khi xác nhận. Khám BHYT: bảo hiểm chi trả, không phải thanh toán.</p>
           </div>
           <div className="instruction-item">
-            <span className="instruction-icon">⏰</span>
+            <span className="instruction-icon"><Icon name="clock" size="1em" className="ic-inline" /></span>
             <p>Vui lòng đến trước giờ hẹn 10–15 phút. Trường hợp khẩn cấp, gọi hotline 1900-1234 để được hỗ trợ ngay.</p>
           </div>
         </div>
@@ -489,18 +573,50 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
 
           {prefill && prefill.reason && (
             <div className="booking-prefill-note" role="status">
-              🔁 {prefill.reason}. Khoa, bác sĩ và ngày đã được điền sẵn – bạn chỉ cần chọn khung giờ.
+              <Icon name="refresh" size="1em" className="ic-inline" /> {prefill.reason}. Khoa, bác sĩ và ngày đã được điền sẵn – bạn chỉ cần chọn khung giờ.
             </div>
           )}
 
           {error && (
             <div className="alert-error">
-              <span className="alert-icon">⚠️</span>
+              <span className="alert-icon"><Icon name="alert" size="1em" className="ic-inline" /></span>
               {error}
             </div>
           )}
 
           <form onSubmit={handleSubmit}>
+            <fieldset className="form-group full-width" style={{ border: 'none', padding: 0, margin: 0 }}>
+              <legend className="form-label">Bước 1 · Chọn loại hình khám <span className="required">*</span></legend>
+              <div className="payment-options">
+                {[
+                  { value: 'insurance', icon: <Icon name="card" size="1em" className="ic-inline" />, title: 'Khám BHYT', desc: 'Chọn khoa, ngày giờ – hệ thống phân bác sĩ – xác minh thẻ BHYT' },
+                  { value: 'service', icon: <Icon name="stethoscope" size="1em" className="ic-inline" />, title: 'Khám dịch vụ', desc: `Tự chọn bác sĩ, ngày giờ – thanh toán chuyển khoản${fee != null ? ` ${formatCurrency(fee)}` : ''}` }
+                ].map((opt) => {
+                  const selected = formData.examType === opt.value;
+                  return (
+                    <label key={opt.value} className={`payment-option ${selected ? 'is-selected' : ''}`}>
+                      <input
+                        type="radio"
+                        name="booking-exam-type"
+                        value={opt.value}
+                        checked={selected}
+                        onChange={() => handleChange('examType', opt.value)}
+                        className="payment-option-input"
+                      />
+                      <span className="payment-option-icon" aria-hidden="true">{opt.icon}</span>
+                      <span className="payment-option-text">
+                        <span className="payment-option-title">{opt.title}</span>
+                        <span className="payment-option-desc">{opt.desc}</span>
+                      </span>
+                      <span className="payment-option-check" aria-hidden="true">{selected ? '✓' : ''}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+
+
+            {formData.examType && (<>
             <div className="form-row">
               <div className="form-group">
                 <label className="form-label" htmlFor="booking-fullname">Họ và tên <span className="required">*</span></label>
@@ -528,6 +644,22 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
                 />
               </div>
             </div>
+            {askBirth && (
+              <div className="form-group">
+                <label className="form-label" htmlFor="booking-birthdate">
+                  Ngày sinh {isStaff ? 'bệnh nhân' : 'của bạn'} <span className="required">*</span>
+                </label>
+                <input
+                  id="booking-birthdate"
+                  type="date"
+                  value={formData.birthDate}
+                  max={localToday()}
+                  onChange={(e) => handleChange('birthDate', e.target.value)}
+                  required
+                />
+                {!isStaff && <small style={{ color: '#6b7280' }}>Tài khoản của bạn chưa có ngày sinh – nhập một lần, hệ thống sẽ lưu lại.</small>}
+              </div>
+            )}
 
             <div className="form-group full-width">
               <label className="form-label" htmlFor="booking-symptoms">Bạn đang gặp triệu chứng gì?</label>
@@ -562,12 +694,12 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
               {fee !== null && (
                 <small style={{ display: 'block', marginTop: 6, color: '#4b5563' }}>
                   Phí khám: <strong>{formatCurrency(fee)}</strong>
-                  {formData.paymentMethod === 'bank_transfer' ? ' (chuyển khoản VietQR sau khi đặt)' : ' (thanh toán tại quầy)'}
+                  {insuranceFlow ? ' (BHYT chi trả theo mức hưởng thẻ)' : ' (chuyển khoản sau khi xác nhận)'}
                 </small>
               )}
             </div>
 
-            {formData.departmentId && (
+            {formData.departmentId && !insuranceFlow && (
               <div className="form-group full-width">
                 <label className="form-label" htmlFor="booking-doctor">Bác sĩ <span className="required">*</span></label>
                 <SearchSelect
@@ -589,6 +721,7 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
               </div>
             )}
 
+            {(insuranceFlow ? formData.departmentId : formData.doctorId) && (
             <div className="form-group full-width">
               <label className="form-label" htmlFor="booking-date">
                 Ngày khám <span className="required">*</span>
@@ -604,8 +737,9 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
                 disabledDates={offDays.dates}
               />
             </div>
+            )}
 
-            {formData.doctorId && formData.appointmentDate && (
+            {formData.appointmentDate && (insuranceFlow ? formData.departmentId : formData.doctorId) && (
               <div className="form-group full-width">
                 <label className="form-label">
                   Khung giờ <span className="required">*</span>
@@ -622,7 +756,9 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
                         ? dayClosed.message
                         : allOver
                           ? `Hôm nay đã hết giờ nhận khám (ca cuối kết thúc lúc ${slots[slots.length - 1].time_slot.split('-')[1]}). Vui lòng chọn ngày khác.`
-                          : 'Bác sĩ đã kín lịch ngày này (mỗi khung giờ tối đa đủ người). Vui lòng chọn ngày khác.'}
+                          : insuranceFlow
+                            ? 'Chuyên khoa đã kín lịch ngày này. Vui lòng chọn ngày khác.'
+                            : 'Bác sĩ đã kín lịch ngày này (mỗi khung giờ tối đa đủ người). Vui lòng chọn ngày khác.'}
                     </p>
                     {nextOpenDay && nextOpenDay !== formData.appointmentDate && (
                       <button
@@ -630,7 +766,7 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
                         className="btn btn-secondary"
                         onClick={() => handleChange('appointmentDate', nextOpenDay)}
                       >
-                        📅 Chọn ngày {formatDate(nextOpenDay)}
+                        <Icon name="calendar" size="1em" className="ic-inline" /> Chọn ngày {formatDate(nextOpenDay)}
                       </button>
                     )}
                   </div>
@@ -638,7 +774,7 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
                   <>
                   {slotRecs.length > 0 && (
                     <p className="slot-rec-note">
-                      ⭐ Gợi ý <b>{slotRecs[0].time_slot}</b>: {slotRecs[0].reasons.join(' · ') || 'khung giờ phù hợp'}
+                      <Icon name="star" size="1em" className="ic-inline" /> Gợi ý <b>{slotRecs[0].time_slot}</b>: {slotRecs[0].reasons.join(' · ') || 'khung giờ phù hợp'}
                     </p>
                   )}
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: 8 }}>
@@ -664,9 +800,12 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
                           }}
                         >
                           {slotRecs.some((r) => r.time_slot === slot.time_slot) && slot.available && (
-                            <span className="slot-star">⭐ Gợi ý</span>
+                            <span className="slot-star"><Icon name="star" size="1em" className="ic-inline" /> Gợi ý</span>
                           )}
                           {slot.time_slot}
+                          {slot.free_doctors != null && slot.available && (
+                            <span className="slot-remaining">{slot.free_doctors} BS trống</span>
+                          )}
                           {slot.capacity > 1 && !slot.past && (
                             <span className="slot-remaining">
                               {slot.full ? 'Đã đủ' : `còn ${slot.remaining}/${slot.capacity}`}
@@ -678,39 +817,15 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
                   </div>
                   </>
                 )}
+                {insuranceFlow && formData.timeSlot && (
+                  <p className="insurance-note"><Icon name="doctor" size="1em" className="ic-inline" /> Hệ thống sẽ tự phân bác sĩ còn trống lúc {formData.timeSlot} khi bạn xác nhận lịch.</p>
+                )}
               </div>
             )}
 
-
-            <fieldset className="form-group full-width" style={{ border: 'none', padding: 0, margin: 0 }}>
-              <legend className="form-label">Loại hình khám</legend>
-              <div className="payment-options">
-                {[
-                  { value: 'service', icon: '🩺', title: 'Khám dịch vụ', desc: fee != null ? `Phí khám ${formatCurrency(fee)}` : 'Theo bảng giá chuyên khoa' },
-                  { value: 'insurance', icon: '💳', title: 'Khám bảo hiểm y tế', desc: 'Nhập số thẻ BHYT – BHYT chi trả theo mức hưởng' }
-                ].map((opt) => {
-                  const selected = formData.examType === opt.value;
-                  return (
-                    <label key={opt.value} className={`payment-option ${selected ? 'is-selected' : ''}`}>
-                      <input
-                        type="radio"
-                        name="booking-exam-type"
-                        value={opt.value}
-                        checked={selected}
-                        onChange={() => handleChange('examType', opt.value)}
-                        className="payment-option-input"
-                      />
-                      <span className="payment-option-icon" aria-hidden="true">{opt.icon}</span>
-                      <span className="payment-option-text">
-                        <span className="payment-option-title">{opt.title}</span>
-                        <span className="payment-option-desc">{opt.desc}</span>
-                      </span>
-                      <span className="payment-option-check" aria-hidden="true">{selected ? '✓' : ''}</span>
-                    </label>
-                  );
-                })}
-              </div>
-              {formData.examType === 'insurance' && (
+            {insuranceFlow && formData.timeSlot && (
+              <fieldset className="form-group full-width" style={{ border: 'none', padding: 0, margin: 0 }}>
+                <legend className="form-label">Xác minh thẻ BHYT <span className="required">*</span></legend>
                 <div className="insurance-fields">
                   <div className="form-group">
                     <label className="form-label" htmlFor="booking-insurance">Số thẻ BHYT <span className="required">*</span></label>
@@ -735,20 +850,37 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
                     />
                   </div>
                   {INSURANCE_REGEX.test(formData.insuranceNumber) ? (
-                    <p className="insurance-note">
-                      ✓ Mức hưởng {COVERAGE[Number(formData.insuranceNumber[2])]}% (đúng tuyến)
-                      {fee != null && ` – dự kiến đồng chi trả ${formatCurrency(fee * (100 - COVERAGE[Number(formData.insuranceNumber[2])]) / 100)}, thanh toán tại quầy`}
-                    </p>
+                    <p className="insurance-note">✓ Số thẻ BHYT hợp lệ</p>
                   ) : formData.insuranceNumber ? (
                     <p className="insurance-note is-error">Số thẻ gồm 15 ký tự: 2 chữ cái, 1 số mức hưởng (1–5), 12 chữ số.</p>
                   ) : null}
                 </div>
-              )}
-            </fieldset>
+              </fieldset>
+            )}
 
-            {formData.examType === 'insurance' ? (
-              <p className="insurance-note">💵 Khám BHYT: thanh toán phần đồng chi trả tại quầy khi đến khám (mang theo thẻ BHYT hoặc CCCD gắn chip).</p>
-            ) : (
+            {insuranceFlow ? (
+              <div className="bhyt-bill" role="note">
+                <div className="bhyt-bill-title"><Icon name="card" size="1em" className="ic-inline" /> Hoá đơn khám BHYT</div>
+                {insuranceQuote && insuranceQuote.known ? (
+                  <>
+                    <div><span>Phí khám</span><b>{formatCurrency(insuranceQuote.fee)}</b></div>
+                    <div>
+                      <span>BHYT chi trả {insuranceQuote.percent}% ({insuranceQuote.age} tuổi{insuranceQuote.ruleLabel ? ` · ${insuranceQuote.ruleLabel}` : ''})</span>
+                      <b>−{formatCurrency(insuranceQuote.insurancePays)}</b>
+                    </div>
+                    <div className="bhyt-bill-total"><span>Số tiền thanh toán</span><b>{formatCurrency(insuranceQuote.patientPays)}</b></div>
+                    <small>
+                      {insuranceQuote.patientPays > 0
+                        ? 'Bấm "Xác nhận & thanh toán": lịch được giữ 15 phút và hiện ngay cổng SePay / mã VietQR để chuyển khoản phần còn lại.'
+                        : 'Bảo hiểm chi trả toàn bộ – bạn không phải thanh toán.'}
+                      {insuranceQuote.percent === 0 && ' Độ tuổi này BHYT không chi trả phí khám.'}
+                    </small>
+                  </>
+                ) : (
+                  <small>{formData.appointmentDate ? 'Nhập ngày sinh của người khám để tính phần BHYT chi trả theo tuổi.' : 'Chọn ngày khám để xem phần BHYT chi trả.'}</small>
+                )}
+              </div>
+            ) : isStaff ? (
             <fieldset className="form-group full-width" style={{ border: 'none', padding: 0, margin: 0 }}>
               <legend className="form-label">
                 Hình thức thanh toán phí khám
@@ -758,8 +890,8 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
               </legend>
               <div className="payment-options">
                 {[
-                  { value: 'cash', icon: '💵', title: 'Thanh toán tại quầy', desc: 'Tiền mặt hoặc thẻ khi đến khám' },
-                  { value: 'bank_transfer', icon: '🏦', title: 'Chuyển khoản VietQR', desc: 'Quét mã bằng app ngân hàng ngay sau khi đặt – giữ chỗ 15 phút, quá hạn chưa thanh toán lịch tự huỷ', badge: 'Nhanh' }
+                  { value: 'cash', icon: <Icon name="money" size="1em" className="ic-inline" />, title: 'Thanh toán tại quầy', desc: 'Tiền mặt hoặc thẻ khi đến khám' },
+                  { value: 'bank_transfer', icon: <Icon name="bank" size="1em" className="ic-inline" />, title: 'Chuyển khoản VietQR', desc: 'Quét mã bằng app ngân hàng ngay sau khi đặt – giữ chỗ 15 phút, quá hạn chưa thanh toán lịch tự huỷ', badge: 'Nhanh' }
                 ].map((opt) => {
                   const selected = formData.paymentMethod === opt.value;
                   return (
@@ -786,10 +918,18 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
                 })}
               </div>
             </fieldset>
+            ) : (
+              <div className="transfer-only-note" role="note">
+                <Icon name="bank" size="1em" className="ic-inline" /> <b>Thanh toán chuyển khoản{fee != null ? ` ${formatCurrency(fee)}` : ''}</b>
+                <span>Bấm "Xác nhận &amp; giữ chỗ": lịch được giữ 15 phút và hiện ngay cổng SePay / mã VietQR để chuyển khoản. Quá hạn chưa chuyển khoản, lịch tự huỷ.</span>
+              </div>
             )}
 
-            <button type="submit" className="btn-submit" disabled={loading}>
-              {loading ? 'Đang gửi...' : 'ĐẶT LỊCH'}
+            </>)}
+
+
+            <button type="submit" className="btn-submit" disabled={loading || !formData.examType}>
+              {loading ? 'Đang gửi...' : !formData.examType ? 'CHỌN LOẠI HÌNH KHÁM' : insuranceFlow && !(insuranceQuote && insuranceQuote.patientPays > 0) ? 'XÁC NHẬN LỊCH' : 'XÁC NHẬN & THANH TOÁN'}
             </button>
           </form>
         </div>

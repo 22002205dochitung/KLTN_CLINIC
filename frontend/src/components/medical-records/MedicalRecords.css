@@ -884,3 +884,28 @@ textarea.form-control {
   background: #f1faf8;
   color: #0f172a;
 }
+
+/* ---- Lịch sử khám bệnh: dạng bảng, mỗi lần khám một hàng ngang ---- */
+.mr-table-wrap { width: 100%; overflow-x: auto; background: #fff; border: 1px solid #e5edf0; border-radius: 12px; }
+.mr-table { width: 100%; min-width: 980px; border-collapse: collapse; font-size: 14.5px; }
+.mr-table thead th { position: sticky; top: 0; background: #f6f9fa; color: #475569; font-weight: 600; text-align: left; padding: 13px 16px; border-bottom: 1px solid #e5edf0; white-space: nowrap; }
+.mr-table tbody td { padding: 18px 16px; color: #334155; border-bottom: 1px solid #eef2f4; vertical-align: middle; }
+.mr-table tbody tr { cursor: pointer; transition: background 0.15s ease; }
+.mr-table tbody tr:nth-child(even) { background: #fbfcfd; }
+.mr-table tbody tr:hover { background: #f0faf8; }
+.mr-table tbody tr:last-child td { border-bottom: none; }
+.mr-table .num { text-align: right; white-space: nowrap; }
+.mr-table .nowrap { white-space: nowrap; }
+.mr-table td small { display: block; color: #94a3b8; font-size: 12.5px; margin-top: 2px; }
+.mr-code { padding: 0; border: none; background: none; color: #dc2626; font-weight: 600; font-size: 14.5px; cursor: pointer; white-space: nowrap; }
+.mr-code:hover { text-decoration: underline; }
+.mr-diag { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.medical-records-page .records-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+.medical-records-page .records-stats .stat-card { margin: 0; }
+.medical-records-page .records-list .section-title { color: #0f2a26; opacity: 1; font-size: 17px; font-weight: 700; margin: 6px 0 12px; }
+@media (max-width: 640px) { .medical-records-page .records-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } }
+.medical-records-page .records-list .section-title { background: none !important; -webkit-text-fill-color: #0f2a26 !important; color: #0f2a26 !important; border: none; padding: 0; }
+@media (max-width: 640px) {
+  .medical-records-page .records-stats .stat-card { flex-direction: column; align-items: flex-start; gap: 4px; padding: 10px 12px; }
+  .medical-records-page .records-stats .stat-label { font-size: 12.5px; white-space: nowrap; }
+}

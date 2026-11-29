@@ -5,6 +5,7 @@ import CalendarPicker from '../common/CalendarPicker';
 import '../payment/CashierDesk.css';
 import './DoctorShifts.css';
 
+import Icon from '../common/Icon';
 const authHeader = () => ({ Authorization: `Bearer ${localStorage.getItem('auth_token')}` });
 const errorText = (err, fallback) => err?.response?.data?.error?.message || fallback;
 const WEEKDAYS = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'];
@@ -110,7 +111,7 @@ const DoctorShifts = ({ onBack }) => {
     <div className="cashier-container">
       <div className="cashier-header">
         <div>
-          <h1>🗓️ Ca trực bác sĩ</h1>
+          <h1><Icon name="calendar" size="1em" className="ic-inline" /> Ca trực bác sĩ</h1>
           <p className="cashier-subtitle">Bệnh nhân chỉ đặt được khung giờ nằm trong ca trực. Ngày không có ca sẽ bị khoá trên lịch đặt khám.</p>
         </div>
         {onBack && <button className="cashier-btn cashier-btn-secondary" onClick={onBack}>← Về Dashboard</button>}
@@ -130,11 +131,11 @@ const DoctorShifts = ({ onBack }) => {
           {notice.affected?.length > 0 && (
             <>
               <div className="ds-affected-title">
-                {notice.type === 'error' ? 'Lịch hẹn cần xử lý trước:' : `⚠️ ${notice.affected.length} lịch hẹn đã đặt nằm ngoài ca trực mới – gọi bệnh nhân đổi giờ:`}
+                {notice.type === 'error' ? 'Lịch hẹn cần xử lý trước:' : `${notice.affected.length} lịch hẹn đã đặt nằm ngoài ca trực mới – gọi bệnh nhân đổi giờ:`}
               </div>
               <ul className="ds-affected">
                 {notice.affected.map((a) => (
-                  <li key={a.id}>#{a.id} · {a.date || dmy(a.d)} {a.time_slot} · {a.patient_name} · {a.phone}</li>
+                  <li key={a.id}>{a.id} · {a.date || dmy(a.d)} {a.time_slot} · {a.patient_name} · {a.phone}</li>
                 ))}
               </ul>
             </>
@@ -152,7 +153,7 @@ const DoctorShifts = ({ onBack }) => {
                 <b>{doctor?.full_name}</b> chưa khai báo ca trực – đang nhận lịch theo giờ mặc định của phòng khám
                 (08:00–12:00, 14:00–17:00 các ngày mở cửa).
               </div>
-              <button className="cashier-btn cashier-btn-primary" onClick={template} disabled={busy}>⚡ Tạo lịch mặc định (T2–T7)</button>
+              <button className="cashier-btn cashier-btn-primary" onClick={template} disabled={busy}><Icon name="zap" size="1em" className="ic-inline" /> Tạo lịch mặc định (T2–T7)</button>
             </div>
           )}
 

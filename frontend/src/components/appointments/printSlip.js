@@ -78,7 +78,7 @@ export const printAppointmentSlip = (appointment) => {
 </style>
 </head>
 <body>
-  <div class="actions"><button onclick="window.print()">🖨 In phiếu</button></div>
+  <div class="actions"><button onclick="window.print()"> In phiếu</button></div>
   <div class="slip">
     <div class="head">
       <img src="${esc(window.location.origin)}/icons/icon-192.png" alt="" />

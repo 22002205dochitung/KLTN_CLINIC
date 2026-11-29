@@ -7,6 +7,7 @@ import {
   SPEEDS, getSavedRate, saveRate
 } from '../../utils/viVoice';
 
+import Icon from '../common/Icon';
 const pad = (n) => String(n).padStart(2, '0');
 const hhmm = (v) => {
   const d = new Date(v);
@@ -265,9 +266,9 @@ const QueueBoard = ({ onExit }) => {
           <div className="qb-date">{days[now.getDay()]}, {pad(now.getDate())}/{pad(now.getMonth() + 1)}/{now.getFullYear()}</div>
         </div>
         <div className="qb-tools">
-          <button type="button" onClick={toggleSound} aria-pressed={sound}>{sound ? '🔊 Loa đang bật' : '🔇 Bật loa gọi số'}</button>
+          <button type="button" onClick={toggleSound} aria-pressed={sound}>{sound ? <><Icon name="volume" size="1em" className="ic-inline" /> Loa đang bật</> : <><Icon name="volumeOff" size="1em" className="ic-inline" /> Bật loa gọi số</>}</button>
           {serverVoice === 'fpt' ? (
-            <span className="qb-voice-tag" title="Giọng FPT.AI từ máy chủ – mọi thiết bị đọc giống nhau">🎙 Giọng nữ FPT.AI</span>
+            <span className="qb-voice-tag" title="Giọng FPT.AI từ máy chủ – mọi thiết bị đọc giống nhau"><Icon name="mic" size="1em" className="ic-inline" /> Giọng nữ FPT.AI</span>
           ) : voices.length > 0 && (
             <label className="qb-voice">
               <span className="qb-voice-label">Giọng đọc</span>
@@ -298,7 +299,7 @@ const QueueBoard = ({ onExit }) => {
       {error && <div className="qb-error" role="status">{error}</div>}
       {locked && (
         <div className="qb-voice-note is-tap" role="note">
-          🔈 Loa gọi số đang bật – chạm hoặc bấm phím bất kỳ một lần để trình duyệt cho phát âm thanh.
+          <Icon name="volume" size="1em" className="ic-inline" /> Loa gọi số đang bật – chạm hoặc bấm phím bất kỳ một lần để trình duyệt cho phát âm thanh.
         </div>
       )}
       {serverVoice !== 'fpt' && voices.length > 0 && !hasFemaleVoice() && (
@@ -311,7 +312,7 @@ const QueueBoard = ({ onExit }) => {
       <div className="qb-body">
         {doctors.length === 0 ? (
           <div className="qb-empty">
-            <div className="qb-empty-icon">🏥</div>
+            <div className="qb-empty-icon"><Icon name="hospital" size="1em" className="ic-inline" /></div>
             <div>Chưa có bệnh nhân check-in hôm nay</div>
             <small>Quét mã QR tại quầy lễ tân để nhận số thứ tự</small>
           </div>

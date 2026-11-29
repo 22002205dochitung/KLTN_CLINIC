@@ -759,3 +759,35 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* khám dịch vụ: bank transfer is the only way to pay */
+.transfer-only-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  padding: 12px 14px;
+  margin: 4px 0 12px;
+  border-radius: 10px;
+  border: 1px solid #b7e1d9;
+  background: #f1faf8;
+  color: #0b6b60;
+  font-size: 14px;
+}
+.transfer-only-note span { flex-basis: 100%; color: #4b5563; font-size: 13px; }
+
+/* BHYT bill: fee - insurance share by age = amount to pay */
+.bhyt-bill { margin: 4px 0 12px; padding: 12px 14px; border-radius: 10px; border: 1px solid #f6d58b; background: #fff8e8; color: #7a5a00; font-size: 14px; }
+.bhyt-bill > div { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; }
+.bhyt-bill-title { font-weight: 700; margin-bottom: 4px; }
+.bhyt-bill-total { margin-top: 4px; padding-top: 6px !important; border-top: 1px dashed #f6d58b; font-weight: 700; font-size: 15px; }
+.bhyt-bill-total b { color: #b45309; }
+.bhyt-bill small { display: block; margin-top: 6px; color: #6b7280; font-size: 12.5px; }
+
+/* no account: booking is not possible */
+.booking-login-gate { max-width: 520px; margin: 40px auto; padding: 28px 24px; text-align: center; background: #fff; border: 1px solid #d7efe9; border-radius: 16px; }
+.booking-login-icon { font-size: 40px; }
+.booking-login-gate h2 { margin: 8px 0; color: #0b6b60; }
+.booking-login-gate p { color: #4b5563; line-height: 1.5; }
+.booking-login-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
+.booking-login-actions .btn-submit { width: auto; padding: 12px 28px; }

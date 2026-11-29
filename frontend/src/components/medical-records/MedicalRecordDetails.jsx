@@ -4,6 +4,7 @@ import PrescriptionsList from './PrescriptionsList';
 import { printPrescription } from './printPrescription';
 import './MedicalRecords.css';
 
+import Icon from '../common/Icon';
 /**
  * MedicalRecordDetails Component
  * 
@@ -77,7 +78,7 @@ const MedicalRecordDetails = ({ medicalRecordId, onBack }) => {
       <div className="medical-records-page">
         <div className="medical-records-container">
           <div className="error-container">
-            <div className="error-icon">⚠️</div>
+            <div className="error-icon"><Icon name="alert" size="1em" className="ic-inline" /></div>
             <p className="error-text">{error}</p>
             <div className="error-actions">
               <button className="btn btn-secondary" onClick={onBack}>
@@ -98,7 +99,7 @@ const MedicalRecordDetails = ({ medicalRecordId, onBack }) => {
       <div className="medical-records-page">
         <div className="medical-records-container">
           <div className="error-container">
-            <div className="error-icon">❌</div>
+            <div className="error-icon"><Icon name="xCircle" size="1em" className="ic-inline" /></div>
             <p className="error-text">Không tìm thấy hồ sơ y tế</p>
             <button className="btn btn-secondary" onClick={onBack}>
               ← Quay lại
@@ -118,8 +119,8 @@ const MedicalRecordDetails = ({ medicalRecordId, onBack }) => {
             ← Quay lại
           </button>
           <div className="header-content">
-            <h1>📋 Chi Tiết Hồ Sơ Y Tế</h1>
-            <p>Mã hồ sơ: #{record.medical_record_id}</p>
+            <h1><Icon name="clipboard" size="1em" className="ic-inline" /> Chi Tiết Hồ Sơ Y Tế</h1>
+            <p>Mã hồ sơ: {record.medical_record_id}</p>
           </div>
         </div>
 
@@ -127,7 +128,7 @@ const MedicalRecordDetails = ({ medicalRecordId, onBack }) => {
           {/* Appointment Information */}
           <div className="details-section">
             <h3 className="section-title">
-              <span className="title-icon">📅</span>
+              <span className="title-icon"><Icon name="calendar" size="1em" className="ic-inline" /></span>
               Thông tin lịch khám
             </h3>
             <div className="info-grid">
@@ -143,7 +144,7 @@ const MedicalRecordDetails = ({ medicalRecordId, onBack }) => {
               </div>
               <div className="info-item">
                 <div className="info-label">Bác sĩ khám:</div>
-                <div className="info-value">{record.doctor_name}</div>
+                <div className="info-value">{record.doctor_name || record.doctor_fullname}</div>
               </div>
               <div className="info-item">
                 <div className="info-label">Chuyên khoa:</div>
@@ -155,7 +156,7 @@ const MedicalRecordDetails = ({ medicalRecordId, onBack }) => {
           {/* Medical Information */}
           <div className="details-section">
             <h3 className="section-title">
-              <span className="title-icon">🩺</span>
+              <span className="title-icon"><Icon name="stethoscope" size="1em" className="ic-inline" /></span>
               Thông tin y tế
             </h3>
             
@@ -180,7 +181,7 @@ const MedicalRecordDetails = ({ medicalRecordId, onBack }) => {
               {record.reexamination_date && (
                 <div className="medical-info-row reexam-alert">
                   <div className="medical-label">
-                    <span className="alert-icon">🔄</span>
+                    <span className="alert-icon"><Icon name="refresh" size="1em" className="ic-inline" /></span>
                     Lịch tái khám:
                   </div>
                   <div className="medical-value reexam-date">
@@ -199,7 +200,7 @@ const MedicalRecordDetails = ({ medicalRecordId, onBack }) => {
           {/* Prescriptions Section */}
           <div className="details-section">
             <h3 className="section-title">
-              <span className="title-icon">💊</span>
+              <span className="title-icon"><Icon name="pill" size="1em" className="ic-inline" /></span>
               Đơn thuốc
             </h3>
             <PrescriptionsList medicalRecordId={medicalRecordId} />
@@ -214,7 +215,7 @@ const MedicalRecordDetails = ({ medicalRecordId, onBack }) => {
               className="btn btn-primary"
               onClick={() => { if (!printPrescription(medicalRecordId)) alert('Trình duyệt đã chặn cửa sổ in. Hãy cho phép pop-up rồi thử lại.'); }}
             >
-              🖨️ In đơn thuốc
+              <Icon name="printer" size="1em" className="ic-inline" /> In đơn thuốc
             </button>
             <button
               className="btn btn-outline"

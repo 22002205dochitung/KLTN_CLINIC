@@ -3,6 +3,7 @@ import axios from 'axios';
 import { API_BASE } from '../../config/api';
 import './ReviewBox.css';
 
+import Icon from '../common/Icon';
 const LABELS = { 1: 'Rất tệ', 2: 'Chưa tốt', 3: 'Bình thường', 4: 'Tốt', 5: 'Rất tốt' };
 
 /**
@@ -55,7 +56,7 @@ const ReviewBox = ({ appointmentId, review, canEdit, onSaved }) => {
   const shown = hover || rating;
   return (
     <div className="rv">
-      <div className="rv-title">⭐ Bạn thấy buổi khám thế nào?</div>
+      <div className="rv-title"><Icon name="star" size="1em" className="ic-inline" /> Bạn thấy buổi khám thế nào?</div>
       <div className="rv-pick" role="radiogroup" aria-label="Chọn số sao" onMouseLeave={() => setHover(0)}>
         {[1, 2, 3, 4, 5].map((n) => (
           <button

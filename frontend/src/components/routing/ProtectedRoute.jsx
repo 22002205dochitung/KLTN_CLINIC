@@ -2,6 +2,7 @@ import React, { useEffect, useCallback } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import './ProtectedRoute.css';
 
+import Icon from '../common/Icon';
 /**
  * ProtectedRoute Component - Enhanced Route Protection with Role-Based Access Control
  * 
@@ -81,7 +82,7 @@ const ProtectedRoute = ({
     
     return fallback || (
       <div className="protected-route-unauthenticated">
-        <div className="auth-required-icon">🔒</div>
+        <div className="auth-required-icon"><Icon name="lock" size="1em" className="ic-inline" /></div>
         <h3 className="auth-required-title">Yêu cầu đăng nhập</h3>
         <p className="auth-required-message">
           Bạn cần đăng nhập để truy cập trang này.
@@ -107,7 +108,7 @@ const ProtectedRoute = ({
     
     return unauthorizedFallback || (
       <div className="protected-route-unauthorized">
-        <div className="unauthorized-icon">⛔</div>
+        <div className="unauthorized-icon"><Icon name="ban" size="1em" className="ic-inline" /></div>
         <h3 className="unauthorized-title">403 - Không có quyền truy cập</h3>
         <p className="unauthorized-message">
           Bạn không có quyền truy cập trang này với vai trò hiện tại.

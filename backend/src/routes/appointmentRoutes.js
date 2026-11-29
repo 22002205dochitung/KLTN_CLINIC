@@ -63,6 +63,43 @@ router.get('/slots',
 );
 
 /**
+ * GET /api/appointments/insurance-quote?doctorId=|departmentId=&date=&birthDate=
+ * Khám BHYT: phí khám, phần bảo hiểm chi trả theo tuổi và số tiền bệnh nhân phải trả
+ */
+router.get('/insurance-quote', optionalAuth, globalRateLimit, require('../controllers/insuranceDiscountController').quote);
+
+/**
+ * GET /api/appointments/department-slots?departmentId=&date=
+ * Khám BHYT: free times of the whole department (the system assigns the doctor at booking)
+ */
+router.get('/department-slots',
+    globalRateLimit,
+    async (req, res) => {
+        try {
+            const departmentId = parseInt(req.query.departmentId, 10);
+            const date = String(req.query.date || '');
+            if (!departmentId || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+                return res.status(400).json({ success: false, message: 'Thiếu chuyên khoa hoặc ngày khám' });
+            }
+            const { TIME_SLOTS } = require('../config/booking');
+            const { departmentFreeSlots } = require('../services/aiBookingService');
+            const { bySlot } = await departmentFreeSlots(departmentId, date);
+            res.json({
+                success: true,
+                slots: TIME_SLOTS.map((slot) => ({
+                    time_slot: slot,
+                    free_doctors: (bySlot.get(slot) || []).length,
+                    available: bySlot.has(slot)
+                }))
+            });
+        } catch (error) {
+            console.error('Department slots error:', error);
+            res.status(500).json({ success: false, message: 'Không tải được giờ trống của chuyên khoa' });
+        }
+    }
+);
+
+/**
  * POST /api/appointments/public/create
  * Create public appointment
  * - Public access (no authentication required)
@@ -156,6 +193,43 @@ router.post('/checkin',
     requireRole(['receptionist', 'admin']), // Validates Requirements 3.3, 3.4
     globalRateLimit,
     appointmentController.checkInAppointment
+);
+
+/**
+ * GET /api/appointments/checkin-search?q=   - find today's booking by CCCD / phone / name / booking code / BHYT
+ * PUT /api/appointments/patients/:patientId/citizen-id - save the patient's CCCD at the desk
+ * (patient came without a phone / QR code)
+ */
+const checkinSearch = require('../controllers/checkinSearchController');
+router.get('/checkin-search',
+    verifyToken,
+    requireRole(['receptionist', 'admin']),
+    globalRateLimit,
+    checkinSearch.search
+);
+router.put('/patients/:patientId/citizen-id',
+    verifyToken,
+    requireRole(['receptionist', 'admin']),
+    globalRateLimit,
+    checkinSearch.saveCitizenId
+);
+
+/**
+ * PUT  /api/appointments/:id/insurance-verify - lễ tân xác minh thẻ BHYT (hợp lệ / không hợp lệ + lý do, sửa số thẻ)
+ * POST /api/appointments/:id/late             - bệnh nhân đến trễ quá ngưỡng: đổi sang khung giờ trống khác / hủy lịch
+ */
+const reception = require('../controllers/receptionController');
+router.put('/:id/insurance-verify',
+    verifyToken,
+    requireRole(['receptionist', 'admin']),
+    globalRateLimit,
+    reception.verifyInsurance
+);
+router.post('/:id/late',
+    verifyToken,
+    requireRole(['receptionist', 'admin']),
+    globalRateLimit,
+    reception.handleLate
 );
 
 /**

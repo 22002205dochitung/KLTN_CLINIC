@@ -116,7 +116,26 @@ const validateInsurance = (number, expiry, appointmentDate) => {
   return { number: card, expiry: String(expiry), coverage: INSURANCE_COVERAGE[level] };
 };
 
+/**
+ * Bệnh nhân đến trễ: check-in vẫn nhận nếu chưa quá LATE_GRACE_MINUTES sau giờ bắt đầu khung giờ hẹn
+ * (xếp hàng theo thứ tự đến thực tế); quá ngưỡng thì lễ tân đổi giờ hoặc hủy lịch.
+ */
+const LATE_GRACE_MINUTES = Math.max(0, Number(process.env.LATE_GRACE_MINUTES) || 30);
+/** Bệnh nhân chỉ được tự hủy lịch trước giờ khám ít nhất CANCEL_MIN_HOURS giờ */
+const CANCEL_MIN_HOURS = Math.max(0, Number(process.env.CANCEL_MIN_HOURS ?? 2));
+
+/** Start of a booked slot as a local Date. date = 'YYYY-MM-DD' or a Date, slot = '08:30-09:00' */
+const slotStart = (date, slot) => {
+  const ymd = date instanceof Date ? localYmd(date) : String(date).slice(0, 10);
+  const [y, m, d] = ymd.split('-').map(Number);
+  const [hh, mm] = String(slot || '00:00').slice(0, 5).split(':').map(Number);
+  return new Date(y, m - 1, d, hh || 0, mm || 0, 0, 0);
+};
+
 module.exports = {
+  LATE_GRACE_MINUTES,
+  CANCEL_MIN_HOURS,
+  slotStart,
   SLOT_CAPACITY,
   AVG_EXAM_MINUTES,
   CLINIC_CLOSED_WEEKDAYS,

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { updateReexaminationDate, completeAppointment, getMinReexaminationDate } from '../../services/medicalRecordsService';
 import './MedicalRecords.css';
 
+import Icon from '../common/Icon';
 /**
  * MedicalRecordActions Component
  * 
@@ -86,7 +87,7 @@ const MedicalRecordActions = ({ medicalRecordId, appointmentId, currentReexamina
         onClick={() => setShowReexaminationModal(true)}
         disabled={loading}
       >
-        <span>📅</span>
+        <span><Icon name="calendar" size="1em" className="ic-inline" /></span>
         <span>Cập nhật ngày tái khám</span>
       </button>
 
@@ -118,7 +119,7 @@ const MedicalRecordActions = ({ medicalRecordId, appointmentId, currentReexamina
             <div className="modal-body">
               {error && (
                 <div className="form-error">
-                  <span className="error-icon">⚠️</span>
+                  <span className="error-icon"><Icon name="alert" size="1em" className="ic-inline" /></span>
                   <span>{error}</span>
                 </div>
               )}
@@ -191,7 +192,7 @@ const MedicalRecordActions = ({ medicalRecordId, appointmentId, currentReexamina
             <div className="modal-body">
               {error && (
                 <div className="form-error">
-                  <span className="error-icon">⚠️</span>
+                  <span className="error-icon"><Icon name="alert" size="1em" className="ic-inline" /></span>
                   <span>{error}</span>
                 </div>
               )}

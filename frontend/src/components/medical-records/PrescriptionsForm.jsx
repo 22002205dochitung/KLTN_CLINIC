@@ -7,6 +7,7 @@ import SuggestInput from '../common/SuggestInput';
 import INSTRUCTION_PRESETS from './instructionPresets';
 import './MedicalRecords.css';
 
+import Icon from '../common/Icon';
 /**
  * PrescriptionsForm Component
  * 
@@ -91,17 +92,17 @@ const PrescriptionsForm = ({ medicalRecordId, patient, diagnosis, onSuccess, onS
       const prescription = prescriptions[i];
       
       if (!prescription.medicine_name.trim()) {
-        setError(`Vui lòng nhập tên thuốc cho thuốc #${i + 1}`);
+        setError(`Vui lòng nhập tên thuốc cho thuốc ${i + 1}`);
         return false;
       }
       
       if (!prescription.dosage.trim()) {
-        setError(`Vui lòng nhập liều lượng cho thuốc #${i + 1}`);
+        setError(`Vui lòng nhập liều lượng cho thuốc ${i + 1}`);
         return false;
       }
       
       if (!prescription.quantity || prescription.quantity <= 0) {
-        setError(`Số lượng phải lớn hơn 0 cho thuốc #${i + 1}`);
+        setError(`Số lượng phải lớn hơn 0 cho thuốc ${i + 1}`);
         return false;
       }
     }
@@ -162,7 +163,7 @@ const PrescriptionsForm = ({ medicalRecordId, patient, diagnosis, onSuccess, onS
       <form onSubmit={handleSubmit} className="prescriptions-form">
         {error && (
           <div className="form-error">
-            <span className="error-icon">⚠️</span>
+            <span className="error-icon"><Icon name="alert" size="1em" className="ic-inline" /></span>
             <span>{error}</span>
           </div>
         )}
@@ -178,16 +179,16 @@ const PrescriptionsForm = ({ medicalRecordId, patient, diagnosis, onSuccess, onS
           {prescriptions.map((prescription, index) => (
             <div key={index} className="prescription-item">
               <div className="prescription-header">
-                <span className="prescription-number">Thuốc #{index + 1}</span>
+                <span className="prescription-number">Thuốc {index + 1}</span>
                 {prescriptions.length > 1 && (
                   <button
                     type="button"
                     className="btn-remove"
                     onClick={() => handleRemovePrescription(index)}
                     disabled={loading}
-                    aria-label={`Xoá thuốc #${index + 1}`}
+                    aria-label={`Xoá thuốc ${index + 1}`}
                   >
-                    🗑️
+                    <Icon name="trash" size="1em" className="ic-inline" />
                   </button>
                 )}
               </div>
@@ -286,7 +287,7 @@ const PrescriptionsForm = ({ medicalRecordId, patient, diagnosis, onSuccess, onS
           onClick={handleAddPrescription}
           disabled={loading}
         >
-          <span>➕</span>
+          <span><Icon name="plus" size="1em" className="ic-inline" /></span>
           <span>Thêm thuốc</span>
         </button>
 

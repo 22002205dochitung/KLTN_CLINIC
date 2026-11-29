@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { getPrescriptions } from '../../services/medicalRecordsService';
 import './MedicalRecords.css';
 
+import Icon from '../common/Icon';
 /**
  * PrescriptionsList Component
  * 
@@ -48,7 +49,7 @@ const PrescriptionsList = ({ medicalRecordId }) => {
   if (error) {
     return (
       <div className="prescriptions-error">
-        <div className="error-icon small">⚠️</div>
+        <div className="error-icon small"><Icon name="alert" size="1em" className="ic-inline" /></div>
         <p>{error}</p>
         <button className="btn btn-sm btn-primary" onClick={loadPrescriptions}>
           Thử lại
@@ -60,7 +61,7 @@ const PrescriptionsList = ({ medicalRecordId }) => {
   if (prescriptions.length === 0) {
     return (
       <div className="prescriptions-empty">
-        <div className="empty-icon">💊</div>
+        <div className="empty-icon"><Icon name="pill" size="1em" className="ic-inline" /></div>
         <p>Không có đơn thuốc</p>
         <small>Bác sĩ chưa kê đơn thuốc cho lần khám này</small>
       </div>
@@ -91,7 +92,7 @@ const PrescriptionsList = ({ medicalRecordId }) => {
                 <td className="col-number">{index + 1}</td>
                 <td className="col-medicine">
                   <div className="medicine-name">
-                    <span className="medicine-icon">💊</span>
+                    <span className="medicine-icon"><Icon name="pill" size="1em" className="ic-inline" /></span>
                     {prescription.medicine_name}
                   </div>
                 </td>
@@ -117,12 +118,12 @@ const PrescriptionsList = ({ medicalRecordId }) => {
         {prescriptions.map((prescription, index) => (
           <div key={prescription.prescription_id} className="prescription-card">
             <div className="prescription-card-header">
-              <span className="card-number">#{index + 1}</span>
+              <span className="card-number">{index + 1}</span>
               <span className="card-quantity">{prescription.quantity} viên</span>
             </div>
             <div className="prescription-card-body">
               <div className="card-medicine-name">
-                <span className="medicine-icon">💊</span>
+                <span className="medicine-icon"><Icon name="pill" size="1em" className="ic-inline" /></span>
                 {prescription.medicine_name}
               </div>
               {prescription.dosage && (
@@ -143,7 +144,7 @@ const PrescriptionsList = ({ medicalRecordId }) => {
       </div>
 
       <div className="prescriptions-note">
-        <div className="note-icon">ℹ️</div>
+        <div className="note-icon"><Icon name="info" size="1em" className="ic-inline" /></div>
         <div className="note-content">
           <strong>Lưu ý:</strong> Vui lòng sử dụng thuốc theo đúng chỉ dẫn của bác sĩ. 
           Không tự ý thay đổi liều lượng hoặc ngừng thuốc. 

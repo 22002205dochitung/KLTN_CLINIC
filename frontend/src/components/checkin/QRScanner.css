@@ -881,3 +881,63 @@
   font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
   letter-spacing: 0.5px;
 }
+
+/* ---- find a patient without phone / QR ---- */
+.pl .input-group input { min-width: 0; }
+.pl-hint { margin: 8px 0 0; font-size: 13px; color: #6b7280; }
+.pl-err { display: block; margin: 8px 0 0; color: #b42318; font-size: 13px; }
+.pl-empty, .pl-count { margin: 10px 0 6px; font-size: 14px; color: #374151; }
+.pl-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.pl-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border: 1px solid #d7efe9;
+  border-radius: 12px;
+  background: #fff;
+}
+.pl-row.is-done { background: #f8fafc; opacity: 0.85; }
+.pl-who { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 13.5px; color: #374151; }
+.pl-who > b { font-size: 16px; color: #111827; }
+.pl-visit { color: #0b6b60; }
+.pl-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.pl-tags em { font-style: normal; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: #eef6f4; color: #0b6b60; }
+.pl-tags em.is-warn { background: #fff4e5; color: #b45309; }
+.pl-cccd { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.pl-cccd input { width: 190px; max-width: 100%; padding: 6px 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; }
+.pl-go { flex: none; white-space: nowrap; }
+.pl-done { flex: none; font-weight: 600; color: #6b7280; }
+@media (max-width: 600px) {
+  .pl-row { flex-direction: column; align-items: stretch; }
+  .pl-go { width: 100%; }
+}
+.ck-find { border-color: #108578; color: #0b6b60; background: #f1faf8; margin-right: 8px; }
+.ck-find:hover { background: #e2f4f0; }
+
+/* ---- Lễ tân xử lý trước khi check-in: xác minh BHYT / bệnh nhân đến trễ ---- */
+.ck-action { position: fixed; inset: 0; z-index: 2400; display: grid; place-items: center; padding: 16px; background: rgba(15, 23, 42, 0.55); }
+.ck-action-box { width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; background: #fff; border-radius: 18px; padding: 22px 22px 18px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28); }
+.ck-action-box h2 { margin: 0 0 6px; font-size: 21px; color: #0f2a26; display: flex; align-items: center; gap: 6px; }
+.ck-action-reason { margin: 0 0 14px; padding: 10px 12px; border-radius: 10px; background: #fff7ed; color: #9a3412; font-size: 14px; line-height: 1.45; }
+.ck-action-info { margin: 0 0 14px; display: grid; gap: 6px; }
+.ck-action-info div { display: grid; grid-template-columns: 92px 1fr; gap: 8px; font-size: 14px; }
+.ck-action-info dt { color: #64748b; }
+.ck-action-info dd { margin: 0; color: #0f172a; }
+.ck-action-fields { display: flex; gap: 10px; flex-wrap: wrap; }
+.ck-action-fields label, .ck-action-reject label { flex: 1 1 200px; display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: #334155; }
+.ck-action-box input { padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 9px; font-size: 15px; }
+.ck-action-box input:focus { outline: 2px solid #99d5cb; border-color: #108578; }
+.ck-action-hint { margin: 8px 0 0; font-size: 12.5px; color: #64748b; }
+.ck-action-reject { margin-top: 12px; display: grid; gap: 10px; }
+.ck-action-btns { margin-top: 16px; display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.ck-action-btns .btn { display: inline-flex; align-items: center; gap: 6px; }
+.ck-action-btns .btn-danger { background: #fff; color: #b91c1c; border: 1px solid #fca5a5; }
+.ck-action-btns .btn-danger:hover:not(:disabled) { background: #fef2f2; }
+.ck-action-slots { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+.ck-slot { padding: 7px 11px; border: 1px solid #cbd5e1; border-radius: 9px; background: #fff; font-weight: 600; cursor: pointer; }
+.ck-slot.is-on { background: #108578; border-color: #108578; color: #fff; }
+.ck-action-err { margin: 10px 0 0; color: #b91c1c; font-size: 13.5px; }
+.ck-notice { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+@media (max-width: 520px) { .ck-action-btns .btn { flex: 1 1 100%; justify-content: center; } }

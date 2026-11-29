@@ -4,6 +4,7 @@ import './AdminStatistics.css';
 import { API_BASE } from '../../config/api';
 import ReportExport from './ReportExport';
 
+import Icon from '../common/Icon';
 /**
  * AdminStatistics Component
  * Comprehensive statistics dashboard for administrators
@@ -157,10 +158,10 @@ const AdminStatistics = ({ onBack }) => {
       <div className="overview-section">
         {/* Today's Stats */}
         <div className="stats-section">
-          <h3>📊 Thống kê hôm nay</h3>
+          <h3><Icon name="chart" size="1em" className="ic-inline" /> Thống kê hôm nay</h3>
           <div className="stats-grid">
             <div className="stat-card blue">
-              <div className="stat-icon">📅</div>
+              <div className="stat-icon"><Icon name="calendar" size="1em" className="ic-inline" /></div>
               <div className="stat-content">
                 <div className="stat-value">{today.total_today || 0}</div>
                 <div className="stat-label">Tổng lịch hẹn</div>
@@ -168,7 +169,7 @@ const AdminStatistics = ({ onBack }) => {
             </div>
 
             <div className="stat-card yellow">
-              <div className="stat-icon">📋</div>
+              <div className="stat-icon"><Icon name="clipboard" size="1em" className="ic-inline" /></div>
               <div className="stat-content">
                 <div className="stat-value">{today.booked || 0}</div>
                 <div className="stat-label">Đã đặt</div>
@@ -176,7 +177,7 @@ const AdminStatistics = ({ onBack }) => {
             </div>
 
             <div className="stat-card purple">
-              <div className="stat-icon">✅</div>
+              <div className="stat-icon"><Icon name="checkCircle" size="1em" className="ic-inline" /></div>
               <div className="stat-content">
                 <div className="stat-value">{today.checked_in || 0}</div>
                 <div className="stat-label">Đã check-in</div>
@@ -184,7 +185,7 @@ const AdminStatistics = ({ onBack }) => {
             </div>
 
             <div className="stat-card green">
-              <div className="stat-icon">✔️</div>
+              <div className="stat-icon"><Icon name="check" size="1em" className="ic-inline" /></div>
               <div className="stat-content">
                 <div className="stat-value">{today.completed || 0}</div>
                 <div className="stat-label">Hoàn thành</div>
@@ -192,7 +193,7 @@ const AdminStatistics = ({ onBack }) => {
             </div>
 
             <div className="stat-card red">
-              <div className="stat-icon">❌</div>
+              <div className="stat-icon"><Icon name="xCircle" size="1em" className="ic-inline" /></div>
               <div className="stat-content">
                 <div className="stat-value">{today.cancelled || 0}</div>
                 <div className="stat-label">Đã hủy</div>
@@ -203,10 +204,10 @@ const AdminStatistics = ({ onBack }) => {
 
         {/* This Month's Stats */}
         <div className="stats-section">
-          <h3>📆 Thống kê tháng này</h3>
+          <h3><Icon name="calendar" size="1em" className="ic-inline" /> Thống kê tháng này</h3>
           <div className="stats-grid">
             <div className="stat-card blue">
-              <div className="stat-icon">📅</div>
+              <div className="stat-icon"><Icon name="calendar" size="1em" className="ic-inline" /></div>
               <div className="stat-content">
                 <div className="stat-value">{thisMonth.total_month || 0}</div>
                 <div className="stat-label">Tổng lịch hẹn</div>
@@ -214,7 +215,7 @@ const AdminStatistics = ({ onBack }) => {
             </div>
 
             <div className="stat-card green">
-              <div className="stat-icon">✅</div>
+              <div className="stat-icon"><Icon name="checkCircle" size="1em" className="ic-inline" /></div>
               <div className="stat-content">
                 <div className="stat-value">{thisMonth.completed || 0}</div>
                 <div className="stat-label">Hoàn thành</div>
@@ -225,10 +226,10 @@ const AdminStatistics = ({ onBack }) => {
 
         {/* System Stats */}
         <div className="stats-section">
-          <h3>🏥 Thông tin hệ thống</h3>
+          <h3><Icon name="hospital" size="1em" className="ic-inline" /> Thông tin hệ thống</h3>
           <div className="stats-grid">
             <div className="stat-card purple">
-              <div className="stat-icon">👥</div>
+              <div className="stat-icon"><Icon name="users" size="1em" className="ic-inline" /></div>
               <div className="stat-content">
                 <div className="stat-value">
                   {users.reduce((sum, u) => sum + u.count, 0)}
@@ -238,7 +239,7 @@ const AdminStatistics = ({ onBack }) => {
             </div>
 
             <div className="stat-card blue">
-              <div className="stat-icon">👨‍⚕️</div>
+              <div className="stat-icon"><Icon name="doctor" size="1em" className="ic-inline" /></div>
               <div className="stat-content">
                 <div className="stat-value">{doctors || 0}</div>
                 <div className="stat-label">Bác sĩ</div>
@@ -246,7 +247,7 @@ const AdminStatistics = ({ onBack }) => {
             </div>
 
             <div className="stat-card green">
-              <div className="stat-icon">🏥</div>
+              <div className="stat-icon"><Icon name="hospital" size="1em" className="ic-inline" /></div>
               <div className="stat-content">
                 <div className="stat-value">{departments || 0}</div>
                 <div className="stat-label">Chuyên khoa</div>
@@ -257,16 +258,16 @@ const AdminStatistics = ({ onBack }) => {
 
         {/* User Distribution */}
         <div className="stats-section">
-          <h3>👥 Phân bố người dùng</h3>
+          <h3><Icon name="users" size="1em" className="ic-inline" /> Phân bố người dùng</h3>
           <div className="user-distribution">
             {users.map((user, idx) => (
               <div key={idx} className="user-role-item">
                 <div className="role-info">
                   <span className="role-name">
-                    {user.role === 'patient' && '👤 Bệnh nhân'}
-                    {user.role === 'doctor' && '👨‍⚕️ Bác sĩ'}
-                    {user.role === 'receptionist' && '👔 Lễ tân'}
-                    {user.role === 'admin' && '👑 Quản trị viên'}
+                    {user.role === 'patient' && <><Icon name="user" size="1em" className="ic-inline" /> Bệnh nhân</>}
+                    {user.role === 'doctor' && <><Icon name="doctor" size="1em" className="ic-inline" /> Bác sĩ</>}
+                    {user.role === 'receptionist' && <><Icon name="briefcase" size="1em" className="ic-inline" /> Lễ tân</>}
+                    {user.role === 'admin' && <><Icon name="crown" size="1em" className="ic-inline" /> Quản trị viên</>}
                   </span>
                   <span className="role-count">{user.count} người</span>
                 </div>
@@ -299,10 +300,10 @@ const AdminStatistics = ({ onBack }) => {
       <div className="appointment-stats-section">
         {/* Summary */}
         <div className="stats-summary">
-          <h3>📊 Tổng quan</h3>
+          <h3><Icon name="chart" size="1em" className="ic-inline" /> Tổng quan</h3>
           <div className="stats-grid">
             <div className="stat-card blue">
-              <div className="stat-icon">📅</div>
+              <div className="stat-icon"><Icon name="calendar" size="1em" className="ic-inline" /></div>
               <div className="stat-content">
                 <div className="stat-value">{summary.totalAppointments}</div>
                 <div className="stat-label">Tổng lịch hẹn</div>
@@ -310,7 +311,7 @@ const AdminStatistics = ({ onBack }) => {
             </div>
 
             <div className="stat-card green">
-              <div className="stat-icon">📈</div>
+              <div className="stat-icon"><Icon name="trend" size="1em" className="ic-inline" /></div>
               <div className="stat-content">
                 <div className="stat-value">{summary.averagePerDay.toFixed(1)}</div>
                 <div className="stat-label">Trung bình/ngày</div>
@@ -321,7 +322,7 @@ const AdminStatistics = ({ onBack }) => {
 
         {/* By Status */}
         <div className="stats-table">
-          <h3>📊 Theo trạng thái</h3>
+          <h3><Icon name="chart" size="1em" className="ic-inline" /> Theo trạng thái</h3>
           <table>
             <thead>
               <tr>
@@ -334,10 +335,10 @@ const AdminStatistics = ({ onBack }) => {
               {byStatus.map((item, idx) => (
                 <tr key={idx}>
                   <td>
-                    {item.status === 'booked' && '📋 Đã đặt'}
-                    {item.status === 'checked_in' && '✅ Đã check-in'}
-                    {item.status === 'completed' && '✔️ Hoàn thành'}
-                    {item.status === 'cancelled' && '❌ Đã hủy'}
+                    {item.status === 'booked' && <><Icon name="clipboard" size="1em" className="ic-inline" /> Đã đặt</>}
+                    {item.status === 'checked_in' && <><Icon name="checkCircle" size="1em" className="ic-inline" /> Đã check-in</>}
+                    {item.status === 'completed' && <><Icon name="check" size="1em" className="ic-inline" /> Hoàn thành</>}
+                    {item.status === 'cancelled' && <><Icon name="xCircle" size="1em" className="ic-inline" /> Đã hủy</>}
                   </td>
                   <td>{item.count}</td>
                   <td>
@@ -357,7 +358,7 @@ const AdminStatistics = ({ onBack }) => {
 
         {/* By Department */}
         <div className="stats-table">
-          <h3>🏥 Theo chuyên khoa</h3>
+          <h3><Icon name="hospital" size="1em" className="ic-inline" /> Theo chuyên khoa</h3>
           <table>
             <thead>
               <tr>
@@ -388,7 +389,7 @@ const AdminStatistics = ({ onBack }) => {
 
         {/* By Doctor */}
         <div className="stats-table">
-          <h3>👨‍⚕️ Theo bác sĩ</h3>
+          <h3><Icon name="doctor" size="1em" className="ic-inline" /> Theo bác sĩ</h3>
           <table>
             <thead>
               <tr>
@@ -434,10 +435,10 @@ const AdminStatistics = ({ onBack }) => {
       <div className="no-show-stats-section">
         {/* Summary */}
         <div className="stats-summary">
-          <h3>📊 Tổng quan không đến khám</h3>
+          <h3><Icon name="chart" size="1em" className="ic-inline" /> Tổng quan không đến khám</h3>
           <div className="stats-grid">
             <div className="stat-card blue">
-              <div className="stat-icon">📅</div>
+              <div className="stat-icon"><Icon name="calendar" size="1em" className="ic-inline" /></div>
               <div className="stat-content">
                 <div className="stat-value">{summary.totalPastAppointments}</div>
                 <div className="stat-label">Tổng lịch hẹn</div>
@@ -445,7 +446,7 @@ const AdminStatistics = ({ onBack }) => {
             </div>
 
             <div className="stat-card red">
-              <div className="stat-icon">❌</div>
+              <div className="stat-icon"><Icon name="xCircle" size="1em" className="ic-inline" /></div>
               <div className="stat-content">
                 <div className="stat-value">{summary.noShows}</div>
                 <div className="stat-label">Không đến</div>
@@ -453,7 +454,7 @@ const AdminStatistics = ({ onBack }) => {
             </div>
 
             <div className="stat-card green">
-              <div className="stat-icon">✅</div>
+              <div className="stat-icon"><Icon name="checkCircle" size="1em" className="ic-inline" /></div>
               <div className="stat-content">
                 <div className="stat-value">{summary.attended}</div>
                 <div className="stat-label">Đã đến</div>
@@ -461,7 +462,7 @@ const AdminStatistics = ({ onBack }) => {
             </div>
 
             <div className="stat-card purple">
-              <div className="stat-icon">📊</div>
+              <div className="stat-icon"><Icon name="chart" size="1em" className="ic-inline" /></div>
               <div className="stat-content">
                 <div className="stat-value">{summary.attendanceRate}%</div>
                 <div className="stat-label">Tỷ lệ đến khám</div>
@@ -472,7 +473,7 @@ const AdminStatistics = ({ onBack }) => {
 
         {/* By Department */}
         <div className="stats-table">
-          <h3>🏥 Theo chuyên khoa</h3>
+          <h3><Icon name="hospital" size="1em" className="ic-inline" /> Theo chuyên khoa</h3>
           <table>
             <thead>
               <tr>
@@ -515,7 +516,7 @@ const AdminStatistics = ({ onBack }) => {
 
         {/* By Doctor */}
         <div className="stats-table">
-          <h3>👨‍⚕️ Theo bác sĩ</h3>
+          <h3><Icon name="doctor" size="1em" className="ic-inline" /> Theo bác sĩ</h3>
           <table>
             <thead>
               <tr>
@@ -567,7 +568,7 @@ const AdminStatistics = ({ onBack }) => {
       {/* Header */}
       <div className="stats-header">
         <div>
-          <h1>📊 Thống kê & Báo cáo</h1>
+          <h1><Icon name="chart" size="1em" className="ic-inline" /> Thống kê & Báo cáo</h1>
           <p>Tổng quan hoạt động của hệ thống</p>
         </div>
         {onBack && (
@@ -585,19 +586,19 @@ const AdminStatistics = ({ onBack }) => {
           className={`tab ${activeTab === 'overview' ? 'active' : ''}`}
           onClick={() => setActiveTab('overview')}
         >
-          📊 Tổng quan
+          <Icon name="chart" size="1em" className="ic-inline" /> Tổng quan
         </button>
         <button 
           className={`tab ${activeTab === 'appointments' ? 'active' : ''}`}
           onClick={() => setActiveTab('appointments')}
         >
-          📅 Lịch hẹn
+          <Icon name="calendar" size="1em" className="ic-inline" /> Lịch hẹn
         </button>
         <button 
           className={`tab ${activeTab === 'no-show' ? 'active' : ''}`}
           onClick={() => setActiveTab('no-show')}
         >
-          ❌ Không đến khám
+          <Icon name="xCircle" size="1em" className="ic-inline" /> Không đến khám
         </button>
       </div>
 
@@ -639,7 +640,7 @@ const AdminStatistics = ({ onBack }) => {
             </select>
           </div>
           <button className="btn-clear-filters" onClick={clearFilters}>
-            🔄 Xóa bộ lọc
+            <Icon name="refresh" size="1em" className="ic-inline" /> Xóa bộ lọc
           </button>
         </div>
       )}
@@ -647,7 +648,7 @@ const AdminStatistics = ({ onBack }) => {
       {/* Error Display */}
       {error && (
         <div className="error-message">
-          <span>⚠️ {error}</span>
+          <span><Icon name="alert" size="1em" className="ic-inline" /> {error}</span>
         </div>
       )}
 

@@ -11,6 +11,7 @@ import { printAppointmentSlip } from './printSlip';
 import { bookingCodeOf } from './bookingCode';
 import { useAuth } from '../../contexts/AuthContext';
 
+import Icon from '../common/Icon';
 /** YYYY-MM-DD in the viewer's local time (the API sends DATE columns as ISO timestamps) */
 const toLocalYMD = (value) => {
   if (!value) return '';
@@ -127,7 +128,7 @@ const AppointmentHistory = ({ onBack, initialFilter }) => {
       }, { headers: authHeaders() });
       setMessage({
         type: 'success',
-        text: `Đã đổi lịch hẹn #${reschedule.id} sang ${reschedule.timeSlot} ngày ${reschedule.date.split('-').reverse().join('/')}`
+        text: `Đã đổi lịch hẹn ${reschedule.id} sang ${reschedule.timeSlot} ngày ${reschedule.date.split('-').reverse().join('/')}`
       });
       setReschedule(null);
       fetchAppointments();
@@ -137,15 +138,19 @@ const AppointmentHistory = ({ onBack, initialFilter }) => {
     }
   };
 
-  /** Only a booked, not-yet-paid appointment from today onward can be cancelled online */
-  const canCancel = (apt) => {
-    if (apt.status !== 'booked' || apt.payment_status === 'paid') return false;
+  /** A booked appointment from today onward (the server also checks the cancel deadline before the slot) */
+  const notPast = (apt) => {
     const d = new Date(apt.appointmentDate);
     const today = new Date();
     d.setHours(0, 0, 0, 0);
     today.setHours(0, 0, 0, 0);
     return d >= today;
   };
+  const canCancel = (apt) => apt.status === 'booked' && notPast(apt);
+  /** Only a not-yet-paid booking is moved online (a paid one is moved at the desk) */
+  const canReschedule = (apt) => canCancel(apt) && apt.payment_status !== 'paid';
+  /** Đặc tả 3.2.2.9: phí khám dịch vụ đã thanh toán không được hoàn lại */
+  const paidFee = (apt) => apt.payment_status === 'paid' && Number(apt.consultation_fee || apt.consultationFee || 0) > 0;
 
   const handleCancel = async (id) => {
     try {
@@ -219,10 +224,10 @@ const AppointmentHistory = ({ onBack, initialFilter }) => {
   const getStatusBadge = (status) => {
     const statusConfig = {
       booked: { label: 'Đã xác nhận', color: '#108578', icon: '✓' },
-      checked_in: { label: 'Đã check-in', color: '#3b82f6', icon: '✅' },
+      checked_in: { label: 'Đã check-in', color: '#3b82f6', icon: <Icon name="checkCircle" size="1em" className="ic-inline" /> },
       completed: { label: 'Hoàn thành', color: '#10b981', icon: '✓' },
       cancelled: { label: 'Đã hủy', color: '#ef4444', icon: '✕' },
-      no_show: { label: 'Không đến', color: '#b45309', icon: '⚠️' }
+      no_show: { label: 'Không đến', color: '#b45309', icon: <Icon name="alert" size="1em" className="ic-inline" /> }
     };
     
     const config = statusConfig[status] || statusConfig.booked;
@@ -251,7 +256,7 @@ const AppointmentHistory = ({ onBack, initialFilter }) => {
         {onBack && (
           <button className="btn-back" onClick={onBack}>← Quay lại</button>
         )}
-        <h1>📅 Lịch Sử Đặt Khám</h1>
+        <h1><Icon name="calendar" size="1em" className="ic-inline" /> Lịch Sử Đặt Khám</h1>
         <p>Xem lại tất cả lịch hẹn của bạn</p>
       </div>
 
@@ -282,7 +287,7 @@ const AppointmentHistory = ({ onBack, initialFilter }) => {
           className={filter === 'pending' ? 'active' : ''}
           onClick={() => setFilter('pending')}
         >
-          ⏳ Chờ khám ({appointments.filter(isPending).length})
+          <Icon name="hourglass" size="1em" className="ic-inline" /> Chờ khám ({appointments.filter(isPending).length})
         </button>
         <button 
           className={filter === 'completed' ? 'active' : ''}
@@ -301,14 +306,14 @@ const AppointmentHistory = ({ onBack, initialFilter }) => {
             className={filter === 'no_show' ? 'active' : ''}
             onClick={() => setFilter('no_show')}
           >
-            ⚠️ Không đến ({appointments.filter((a) => effectiveStatus(a) === 'no_show').length})
+            <Icon name="alert" size="1em" className="ic-inline" /> Không đến ({appointments.filter((a) => effectiveStatus(a) === 'no_show').length})
           </button>
         )}
       </div>
 
       {filteredAppointments.length === 0 ? (
         <div className="empty-state">
-          <div className="empty-icon">📋</div>
+          <div className="empty-icon"><Icon name="clipboard" size="1em" className="ic-inline" /></div>
           <h3>Không có lịch hẹn nào</h3>
           <p>Bạn chưa có lịch hẹn {filter !== 'all' ? 'ở trạng thái này' : 'nào'}</p>
         </div>
@@ -318,7 +323,7 @@ const AppointmentHistory = ({ onBack, initialFilter }) => {
             <div key={appointment.id} className="appointment-card">
               <div className="card-header">
                 <div className="appointment-date">
-                  <span className="date-icon">📅</span>
+                  <span className="date-icon"><Icon name="calendar" size="1em" className="ic-inline" /></span>
                   <div>
                     <strong>{new Date(appointment.appointmentDate).toLocaleDateString('vi-VN', {
                       weekday: 'long',
@@ -326,8 +331,8 @@ const AppointmentHistory = ({ onBack, initialFilter }) => {
                       month: 'long',
                       day: 'numeric'
                     })}</strong>
-                    <p className="time">⏰ {appointment.appointmentTime}</p>
-                    <p className="booking-code-chip" title="Mã lịch hẹn – đọc mã này cho lễ tân nếu không quét được QR">🎫 {bookingCodeOf(appointment)}</p>
+                    <p className="time"><Icon name="clock" size="1em" className="ic-inline" /> {appointment.appointmentTime}</p>
+                    <p className="booking-code-chip" title="Mã lịch hẹn – đọc mã này cho lễ tân nếu không quét được QR"><Icon name="qr" size="1em" className="ic-inline" /> {bookingCodeOf(appointment)}</p>
                   </div>
                 </div>
                 {getStatusBadge(effectiveStatus(appointment))}
@@ -335,22 +340,22 @@ const AppointmentHistory = ({ onBack, initialFilter }) => {
 
               <div className="card-body">
                 <div className="info-row">
-                  <span className="label">👨‍⚕️ Bác sĩ:</span>
+                  <span className="label"><Icon name="doctor" size="1em" className="ic-inline" /> Bác sĩ:</span>
                   <span className="value">{appointment.doctorName || 'Chưa xác định'}</span>
                 </div>
                 <div className="info-row">
-                  <span className="label">🏥 Chuyên khoa:</span>
+                  <span className="label"><Icon name="hospital" size="1em" className="ic-inline" /> Chuyên khoa:</span>
                   <span className="value">{appointment.departmentName}</span>
                 </div>
                 {appointment.symptoms && (
                   <div className="info-row">
-                    <span className="label">🤒 Triệu chứng:</span>
+                    <span className="label"><Icon name="heartPulse" size="1em" className="ic-inline" /> Triệu chứng:</span>
                     <span className="value">{appointment.symptoms}</span>
                   </div>
                 )}
                 {appointment.consultation_fee != null && (
                   <div className="info-row">
-                    <span className="label">💳 Phí khám:</span>
+                    <span className="label"><Icon name="card" size="1em" className="ic-inline" /> Phí khám:</span>
                     <span className="value">
                       {Number(appointment.consultation_fee).toLocaleString('vi-VN')} đ ·{' '}
                       {appointment.payment_status === 'paid'
@@ -365,7 +370,7 @@ const AppointmentHistory = ({ onBack, initialFilter }) => {
                 )}
                 {appointment.exam_type === 'insurance' && (
                   <div className="info-row">
-                    <span className="label">🪪 Loại hình:</span>
+                    <span className="label"><Icon name="idCard" size="1em" className="ic-inline" /> Loại hình:</span>
                     <span className="value">Khám BHYT · thẻ {appointment.insurance_number}{appointment.insurance_expiry ? ` (HSD ${appointment.insurance_expiry.split('-').reverse().join('/')})` : ''}</span>
                   </div>
                 )}
@@ -387,16 +392,16 @@ const AppointmentHistory = ({ onBack, initialFilter }) => {
                     patient_phone: appointment.patient_phone || user?.phone
                   })}
                     style={{ padding: '4px 12px', borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff', color: '#334155', cursor: 'pointer' }}>
-                    🖨 In phiếu
+                    <Icon name="printer" size="1em" className="ic-inline" /> In phiếu
                   </button>
                 )}
                 {appointment.status !== 'cancelled' && appointment.payment_status === 'unpaid' && (
                   <button type="button" onClick={() => setTransferId(transferId === appointment.id ? null : appointment.id)}
                     style={{ marginLeft: 'auto', padding: '4px 12px', borderRadius: 6, border: '1px solid #8edfd4', background: transferId === appointment.id ? '#d9f5f0' : '#fff', color: '#108578', cursor: 'pointer' }}>
-                    {transferId === appointment.id ? 'Ẩn mã chuyển khoản' : '🏦 Chuyển khoản'}
+                    {transferId === appointment.id ? 'Ẩn mã chuyển khoản' : <><Icon name="bank" size="1em" className="ic-inline" /> Chuyển khoản</>}
                   </button>
                 )}
-                {canCancel(appointment) && rescheduleId !== appointment.id && confirmingId !== appointment.id && (
+                {canReschedule(appointment) && rescheduleId !== appointment.id && confirmingId !== appointment.id && (
                   <button type="button" onClick={() => openReschedule(appointment)}
                     style={{ padding: '4px 12px', borderRadius: 6, border: '1px solid #b9ece5', background: '#fff', color: '#108578', cursor: 'pointer' }}>
                     Đổi lịch
@@ -405,7 +410,11 @@ const AppointmentHistory = ({ onBack, initialFilter }) => {
                 {canCancel(appointment) && rescheduleId !== appointment.id && (
                   confirmingId === appointment.id ? (
                     <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                      <small>Huỷ lịch hẹn này?</small>
+                      <small>
+                        Huỷ lịch hẹn này?
+                        {paidFee(appointment) && <b style={{ color: '#b91c1c' }}> Phí khám đã thanh toán sẽ không được hoàn lại.</b>}
+                        <br /><span style={{ color: '#6b7280' }}>Chỉ huỷ được trước giờ khám ít nhất 2 giờ.</span>
+                      </small>
                       <button type="button" onClick={() => setConfirmingId(null)} disabled={cancellingId === appointment.id}
                         style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid #d1d5db', background: '#fff', cursor: 'pointer' }}>
                         Không

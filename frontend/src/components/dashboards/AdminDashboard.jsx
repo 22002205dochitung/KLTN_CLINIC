@@ -5,6 +5,8 @@ import './Dashboard.css';
 
 import { API_BASE } from '../../config/api';
 
+import Icon from '../common/Icon';
+import EmailReminderPanel from '../admin/EmailReminderPanel';
 /**
  * AdminDashboard Component - Dashboard for admin role
  * 
@@ -67,7 +69,7 @@ const AdminDashboard = ({ onNavigate }) => {
       id: 'user-management',
       title: 'Quản lý người dùng',
       description: 'Quản lý tài khoản và phân quyền',
-      icon: '👥',
+      icon: <Icon name="users" size="1em" className="ic-inline" />,
       color: '#ef4444',
       action: () => onNavigate && onNavigate('user-management')
     },
@@ -75,7 +77,7 @@ const AdminDashboard = ({ onNavigate }) => {
       id: 'appointment-management',
       title: 'Quản lý lịch hẹn',
       description: 'Xem và quản lý tất cả lịch hẹn',
-      icon: '📅',
+      icon: <Icon name="calendar" size="1em" className="ic-inline" />,
       color: '#f59e0b',
       action: () => onNavigate && onNavigate('appointment-management')
     },
@@ -83,7 +85,7 @@ const AdminDashboard = ({ onNavigate }) => {
       id: 'payment-management',
       title: 'Doanh thu & Thanh toán',
       description: 'Thống kê doanh thu, giao dịch, bảng giá khám',
-      icon: '📊',
+      icon: <Icon name="chart" size="1em" className="ic-inline" />,
       color: '#26a69a',
       action: () => onNavigate && onNavigate('payment-management')
     },
@@ -91,7 +93,7 @@ const AdminDashboard = ({ onNavigate }) => {
       id: 'cashier',
       title: 'Thu ngân',
       description: 'Thu phí khám và tiền thuốc tại quầy',
-      icon: '💰',
+      icon: <Icon name="wallet" size="1em" className="ic-inline" />,
       color: '#5ec9bc',
       action: () => onNavigate && onNavigate('cashier')
     },
@@ -99,7 +101,7 @@ const AdminDashboard = ({ onNavigate }) => {
       id: 'doctor-management',
       title: 'Quản lý bác sĩ',
       description: 'Quản lý thông tin bác sĩ',
-      icon: '👨‍⚕️',
+      icon: <Icon name="doctor" size="1em" className="ic-inline" />,
       color: '#10b981',
       action: () => onNavigate && onNavigate('doctor-management')
     },
@@ -107,7 +109,7 @@ const AdminDashboard = ({ onNavigate }) => {
       id: 'department-management',        
       title: 'Quản lý chuyên khoa',
       description: 'Quản lý khoa phòng',
-      icon: '🏥',
+      icon: <Icon name="hospital" size="1em" className="ic-inline" />,
       color: '#3b82f6',
       action: () => onNavigate && onNavigate('department-management')
     },
@@ -115,7 +117,7 @@ const AdminDashboard = ({ onNavigate }) => {
       id: 'security-monitoring',
       title: 'Giám sát bảo mật',
       description: 'Theo dõi hoạt động đăng nhập',
-      icon: '🔒',
+      icon: <Icon name="lock" size="1em" className="ic-inline" />,
       color: '#8b5cf6',
       action: () => onNavigate && onNavigate('security-monitoring')
     },
@@ -123,7 +125,7 @@ const AdminDashboard = ({ onNavigate }) => {
       id: 'doctor-ratings',
       title: 'Đánh giá bác sĩ',
       description: 'Xếp hạng theo điểm bệnh nhân chấm sau khi khám',
-      icon: '⭐',
+      icon: <Icon name="star" size="1em" className="ic-inline" />,
       color: '#f59e0b',
       action: () => onNavigate && onNavigate('doctor-ratings')
     },
@@ -131,7 +133,7 @@ const AdminDashboard = ({ onNavigate }) => {
       id: 'doctor-leaves',
       title: 'Lịch nghỉ bác sĩ',
       description: 'Khai báo ngày nghỉ, xem lịch hẹn bị ảnh hưởng',
-      icon: '🌴',
+      icon: <Icon name="palm" size="1em" className="ic-inline" />,
       color: '#64748b',
       action: () => onNavigate && onNavigate('doctor-leaves')
     },
@@ -139,7 +141,7 @@ const AdminDashboard = ({ onNavigate }) => {
       id: 'admin-statistics',
       title: 'Thống kê lịch hẹn',
       description: 'Báo cáo lịch hẹn theo khoa, bác sĩ và tỉ lệ vắng mặt',
-      icon: '📊',
+      icon: <Icon name="chart" size="1em" className="ic-inline" />,
       color: '#26a69a',
       action: () => onNavigate && onNavigate('admin-statistics')
     },
@@ -147,7 +149,7 @@ const AdminDashboard = ({ onNavigate }) => {
       id: 'doctor-shifts',
       title: 'Ca trực bác sĩ',
       description: 'Lịch trực hằng tuần và theo ngày – quyết định khung giờ đặt khám',
-      icon: '🗓️',
+      icon: <Icon name="calendar" size="1em" className="ic-inline" />,
       color: '#6366f1',
       action: () => onNavigate && onNavigate('doctor-shifts')
     },
@@ -155,7 +157,7 @@ const AdminDashboard = ({ onNavigate }) => {
       id: 'recommendation-settings',
       title: 'Gợi ý lịch khám thông minh',
       description: 'Cấu hình luật gợi ý, từ khoá triệu chứng, chạy thử và đo hiệu quả',
-      icon: '✨',
+      icon: <Icon name="sparkles" size="1em" className="ic-inline" />,
       color: '#5ec9bc',
       action: () => onNavigate && onNavigate('recommendation-settings')
     },
@@ -163,7 +165,7 @@ const AdminDashboard = ({ onNavigate }) => {
       id: 'medicine-management',
       title: 'Danh mục thuốc',
       description: 'Thuốc để bác sĩ kê đơn, giá bán và tồn kho',
-      icon: '💊',
+      icon: <Icon name="pill" size="1em" className="ic-inline" />,
       color: '#a855f7',
       action: () => onNavigate && onNavigate('medicine-management')
     }
@@ -177,19 +179,19 @@ const AdminDashboard = ({ onNavigate }) => {
   // Each counter opens the page that lists what it counts
   const statCards = [
     {
-      icon: '👥', label: 'Tổng người dùng', value: stats.totalUsers, color: '#ef4444',
+      icon: <Icon name="users" size="1em" className="ic-inline" />, label: 'Tổng người dùng', value: stats.totalUsers, color: '#ef4444',
       hint: 'Xem danh sách người dùng', action: () => go('user-management')
     },
     {
-      icon: '📅', label: 'Tổng lịch hẹn', value: stats.totalAppointments, color: '#f59e0b',
+      icon: <Icon name="calendar" size="1em" className="ic-inline" />, label: 'Tổng lịch hẹn', value: stats.totalAppointments, color: '#f59e0b',
       hint: 'Xem tất cả lịch hẹn', action: () => go('appointment-management', { filters: {} })
     },
     {
-      icon: '📋', label: 'Lịch hôm nay', value: stats.todayAppointments, color: '#10b981',
+      icon: <Icon name="clipboard" size="1em" className="ic-inline" />, label: 'Lịch hôm nay', value: stats.todayAppointments, color: '#10b981',
       hint: 'Xem lịch hẹn hôm nay', action: () => go('appointment-management', { filters: { date: today } })
     },
     {
-      icon: '⏳', label: 'Chờ check-in', value: stats.pendingAppointments, color: '#3b82f6',
+      icon: <Icon name="hourglass" size="1em" className="ic-inline" />, label: 'Chờ check-in', value: stats.pendingAppointments, color: '#3b82f6',
       hint: 'Xem lịch hẹn chưa check-in', action: () => go('appointment-management', { filters: { status: 'booked' } })
     }
   ];
@@ -199,7 +201,7 @@ const AdminDashboard = ({ onNavigate }) => {
       {/* Dashboard Header */}
       <div className="dashboard-header">
         <div className="dashboard-welcome">
-          <h1>Xin chào, {user.fullName}! 👨‍💼</h1>
+          <h1>Xin chào, {user.fullName}! <Icon name="doctor" size="1em" className="ic-inline" /></h1>
           <p className="dashboard-subtitle">Bảng điều khiển quản trị hệ thống</p>
         </div>
         <div className="dashboard-user-info">
@@ -267,6 +269,9 @@ const AdminDashboard = ({ onNavigate }) => {
         ))}
       </div>
 
+      {/* Nhắc lịch khám qua email */}
+      <EmailReminderPanel />
+
       {/* System Status */}
       <div className="dashboard-section">
         <h2 className="section-title">Trạng thái hệ thống</h2>
@@ -298,10 +303,10 @@ const AdminDashboard = ({ onNavigate }) => {
           <div className="activity-list">
             {recentAppointments.map((apt, index) => (
               <div key={index} className="activity-item">
-                <div className="activity-icon">📅</div>
+                <div className="activity-icon"><Icon name="calendar" size="1em" className="ic-inline" /></div>
                 <div className="activity-content">
                   <div className="activity-title">
-                    Lịch hẹn #{apt.id} - {apt.patient_name || 'N/A'}
+                    Lịch hẹn {apt.id} - {apt.patient_name || 'N/A'}
                   </div>
                   <div className="activity-description">
                     {apt.doctor_name} - {apt.department_name}

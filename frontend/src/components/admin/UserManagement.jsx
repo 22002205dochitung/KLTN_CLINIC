@@ -4,6 +4,7 @@ import './UserManagement.css';
 
 import { API_BASE } from '../../config/api';
 
+import Icon from '../common/Icon';
 /**
  * UserManagement Component
  * Admin can view all users, add new users, and change user roles
@@ -30,10 +31,10 @@ const UserManagement = ({ onBack }) => {
   });
 
   const roles = [
-    { value: 'patient', label: 'Bệnh nhân', icon: '👤', color: '#10b981' },
-    { value: 'doctor', label: 'Bác sĩ', icon: '👨‍⚕️', color: '#3b82f6' },
-    { value: 'receptionist', label: 'Lễ tân', icon: '💁‍♀️', color: '#f59e0b' },
-    { value: 'admin', label: 'Quản trị viên', icon: '👨‍💼', color: '#ef4444' }
+    { value: 'patient', label: 'Bệnh nhân', icon: <Icon name="user" size="1em" className="ic-inline" />, color: '#10b981' },
+    { value: 'doctor', label: 'Bác sĩ', icon: <Icon name="doctor" size="1em" className="ic-inline" />, color: '#3b82f6' },
+    { value: 'receptionist', label: 'Lễ tân', icon: <Icon name="user" size="1em" className="ic-inline" />, color: '#f59e0b' },
+    { value: 'admin', label: 'Quản trị viên', icon: <Icon name="doctor" size="1em" className="ic-inline" />, color: '#ef4444' }
   ];
 
   useEffect(() => {
@@ -171,7 +172,7 @@ const UserManagement = ({ onBack }) => {
         <div className="search-box">
           <input
             type="text"
-            placeholder="🔍 Tìm kiếm theo tên hoặc email..."
+            placeholder="Tìm kiếm theo tên hoặc email..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
@@ -257,7 +258,7 @@ const UserManagement = ({ onBack }) => {
                           onClick={() => handleDeleteUser(user.id)}
                           title="Xóa người dùng"
                         >
-                          🗑️
+                          <Icon name="trash" size="1em" className="ic-inline" />
                         </button>
                       </div>
                     </td>

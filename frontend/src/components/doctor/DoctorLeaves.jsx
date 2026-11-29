@@ -5,6 +5,7 @@ import CalendarPicker, { formatVietnameseDate } from '../common/CalendarPicker';
 import '../dashboards/Dashboard.css';
 import './DoctorLeaves.css';
 
+import Icon from '../common/Icon';
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('auth_token')}` });
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -103,12 +104,12 @@ const DoctorLeaves = ({ role, onBack }) => {
         <div className="lv-reason">{l.reason || 'Không ghi lý do'}</div>
         {!isPast && l.affected_count > 0 && (
           <div className="lv-affected">
-            <div className="lv-affected-title">⚠️ {l.affected_count} lịch hẹn cần liên hệ đổi lịch:</div>
+            <div className="lv-affected-title"><Icon name="alert" size="1em" className="ic-inline" /> {l.affected_count} lịch hẹn cần liên hệ đổi lịch:</div>
             <ul>
               {l.affected.map((a) => (
                 <li key={a.id}>
                   <span>{a.time_slot} · {a.patient_name}</span>
-                  {a.patient_phone && <a href={`tel:${a.patient_phone}`}>📞 {a.patient_phone}</a>}
+                  {a.patient_phone && <a href={`tel:${a.patient_phone}`}><Icon name="phone" size="1em" className="ic-inline" /> {a.patient_phone}</a>}
                 </li>
               ))}
             </ul>
@@ -134,7 +135,7 @@ const DoctorLeaves = ({ role, onBack }) => {
     <div className="dashboard-container">
       <div className="dashboard-header">
         <div className="dashboard-welcome">
-          <h1>🗓️ {role === 'doctor' ? 'Lịch nghỉ của tôi' : 'Lịch nghỉ bác sĩ'}</h1>
+          <h1><Icon name="calendar" size="1em" className="ic-inline" /> {role === 'doctor' ? 'Lịch nghỉ của tôi' : 'Lịch nghỉ bác sĩ'}</h1>
           <p className="dashboard-subtitle">
             Ngày nghỉ sẽ bị khoá khi bệnh nhân đặt hoặc đổi lịch. Phòng khám nghỉ
             {data?.closed_weekdays?.length
@@ -147,7 +148,7 @@ const DoctorLeaves = ({ role, onBack }) => {
 
       {toCall > 0 && (
         <div className="lv-banner" role="status">
-          ⚠️ Có <strong>{toCall}</strong> lịch hẹn rơi vào ngày bác sĩ nghỉ. Lịch không tự huỷ – hãy gọi bệnh nhân để đổi sang ngày khác.
+          <Icon name="alert" size="1em" className="ic-inline" /> Có <strong>{toCall}</strong> lịch hẹn rơi vào ngày bác sĩ nghỉ. Lịch không tự huỷ – hãy gọi bệnh nhân để đổi sang ngày khác.
         </div>
       )}
 

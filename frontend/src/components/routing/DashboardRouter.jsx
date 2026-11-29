@@ -6,6 +6,7 @@ import ReceptionistDashboard from '../dashboards/ReceptionistDashboard';
 import AdminDashboard from '../dashboards/AdminDashboard';
 import './DashboardRouter.css';
 
+import Icon from '../common/Icon';
 /**
  * DashboardRouter Component - Role-Based Dashboard Routing
  * 
@@ -42,7 +43,7 @@ const DashboardRouter = ({ onNavigate }) => {
   if (!user) {
     return (
       <div className="dashboard-error">
-        <h3>⚠️ Lỗi xác thực</h3>
+        <h3><Icon name="alert" size="1em" className="ic-inline" /> Lỗi xác thực</h3>
         <p>Không tìm thấy thông tin người dùng. Vui lòng đăng nhập lại.</p>
       </div>
     );
@@ -66,7 +67,7 @@ const DashboardRouter = ({ onNavigate }) => {
       default:
         return (
           <div className="dashboard-error">
-            <h3>⚠️ Vai trò không hợp lệ</h3>
+            <h3><Icon name="alert" size="1em" className="ic-inline" /> Vai trò không hợp lệ</h3>
             <p>Vai trò "{user.role}" không được hỗ trợ trong hệ thống.</p>
             <p>Vui lòng liên hệ quản trị viên để được hỗ trợ.</p>
           </div>

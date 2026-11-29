@@ -4,6 +4,7 @@ import { API_BASE } from '../../config/api';
 import '../payment/CashierDesk.css';
 import './RecommendationSettings.css';
 
+import Icon from '../common/Icon';
 const authHeader = () => ({ Authorization: `Bearer ${localStorage.getItem('auth_token')}` });
 const errorText = (err, fallback) => err?.response?.data?.error?.message || fallback;
 
@@ -13,7 +14,7 @@ const GROUPS = [
   { title: 'Luật dựa trên lịch sử khám (rule-based)', keys: ['w_followup', 'w_frequency', 'w_recency', 'recency_days'] },
   { title: 'Dựa trên nội dung & hồ sơ (content-based)', keys: ['w_symptom', 'w_chronic', 'w_profile', 'child_age'] }
 ];
-const ICONS = { followup: '🔁', frequency: '📊', recency: '🕘', symptom: '🩺', similar: '🧩', chronic: '❤️‍🩹', profile: '👤' };
+const ICONS = { followup: <Icon name="refresh" size="1em" className="ic-inline" />, frequency: <Icon name="chart" size="1em" className="ic-inline" />, recency: <Icon name="clock" size="1em" className="ic-inline" />, symptom: <Icon name="stethoscope" size="1em" className="ic-inline" />, similar: <Icon name="puzzle" size="1em" className="ic-inline" />, chronic: <Icon name="heart" size="1em" className="ic-inline" />, profile: <Icon name="user" size="1em" className="ic-inline" /> };
 
 /**
  * RecommendationSettings - admin page for the smart recommendation module:
@@ -68,11 +69,11 @@ const RecommendationSettings = ({ onBack }) => {
     <div className="cashier-container">
       <div className="cashier-header">
         <div>
-          <h1>✨ Gợi ý lịch khám thông minh</h1>
+          <h1><Icon name="sparkles" size="1em" className="ic-inline" /> Gợi ý lịch khám thông minh</h1>
           <p className="cashier-subtitle">Kết hợp luật (rule-based) và nội dung (content-based) – mỗi gợi ý đều có lý do giải thích được</p>
         </div>
         <div className="rs-head-actions">
-          <button className="cashier-btn cashier-btn-primary" onClick={save} disabled={saving}>{saving ? 'Đang lưu…' : '💾 Lưu cấu hình'}</button>
+          <button className="cashier-btn cashier-btn-primary" onClick={save} disabled={saving}>{saving ? 'Đang lưu…' : <><Icon name="save" size="1em" className="ic-inline" /> Lưu cấu hình</>}</button>
           {onBack && <button className="cashier-btn cashier-btn-secondary" onClick={onBack}>← Về Dashboard</button>}
         </div>
       </div>
@@ -84,7 +85,7 @@ const RecommendationSettings = ({ onBack }) => {
           <div><b>{stats.total_bookings}</b><span>Lịch đặt 30 ngày qua</span></div>
           <div><b>{stats.from_suggestion}</b><span>Đặt từ gợi ý</span></div>
           <div className="is-main"><b>{stats.rate}%</b><span>Tỉ lệ chấp nhận gợi ý</span></div>
-          <div><b>{stats.by_type.specialty} / {stats.by_type.slot} / {stats.by_type.followup}</b><span>Chuyên khoa / Khung giờ / Tái khám</span></div>
+          <div><b>{stats.by_type.specialty} / {stats.by_type.slot} / {stats.by_type.followup} / {stats.by_type.ai || 0}</b><span>Chuyên khoa / Khung giờ / Tái khám / Trợ lý AI</span></div>
           <div><b>{stats.attended_from_suggestion}</b><span>Lịch từ gợi ý đã đến khám</span></div>
         </div>
       )}
@@ -164,7 +165,7 @@ const PreviewPanel = () => {
 
   return (
     <section className="rs-card rs-preview">
-      <h2>🧪 Chạy thử gợi ý</h2>
+      <h2><Icon name="testTube" size="1em" className="ic-inline" /> Chạy thử gợi ý</h2>
       <form className="rs-preview-form" onSubmit={run}>
         <input className="cashier-input" placeholder="SĐT bệnh nhân (bỏ trống = khách mới)" value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))} />
         <input className="cashier-input" placeholder="Triệu chứng, VD: ho, đau họng" value={symptoms} onChange={(e) => setSymptoms(e.target.value)} />
@@ -181,12 +182,12 @@ const PreviewPanel = () => {
           {result.specialties.length === 0 && <p>Không có gợi ý nào đạt điểm tối thiểu.</p>}
           {result.specialties.map((s, i) => (
             <div key={s.department_id} className="rs-item">
-              <div className="rs-item-head"><b>#{i + 1} {s.department_name}</b><span className="rs-score">{s.score} điểm</span></div>
+              <div className="rs-item-head"><b>{i + 1}. {s.department_name}</b><span className="rs-score">{s.score} điểm</span></div>
               <ul>
                 {s.reasons.map((r) => <li key={r.type + r.text}>{ICONS[r.type] || '•'} <b>+{r.points}</b> {r.text}</li>)}
               </ul>
-              {s.doctor && <div className="cell-sub">👨‍⚕️ {s.doctor.name} – {s.doctor.reason}</div>}
-              {s.next_slot && <div className="cell-sub">📅 {s.next_slot.date} · {s.next_slot.time_slot} – {s.next_slot.reasons.join(', ')}</div>}
+              {s.doctor && <div className="cell-sub"><Icon name="doctor" size="1em" className="ic-inline" /> {s.doctor.name} – {s.doctor.reason}</div>}
+              {s.next_slot && <div className="cell-sub"><Icon name="calendar" size="1em" className="ic-inline" /> {s.next_slot.date} · {s.next_slot.time_slot} – {s.next_slot.reasons.join(', ')}</div>}
             </div>
           ))}
           {(result.unavailable || []).map((u) => (

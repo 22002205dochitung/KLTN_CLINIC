@@ -3,6 +3,7 @@ import axios from 'axios';
 import { API_BASE } from '../../config/api';
 import './QueueEstimate.css';
 
+import Icon from '../common/Icon';
 /**
  * QueueEstimate - "when will I be seen?" for an appointment today (refreshes every 30s).
  * Checked in: place in the queue and expected time. Booked: people waiting now and
@@ -35,7 +36,7 @@ const QueueEstimate = ({ appointmentId, compact = false }) => {
     const serving = data?.queue_state === 'serving';
     if (serving && !wasServing.current) {
       if (navigator.vibrate) navigator.vibrate([400, 200, 400, 200, 400]);
-      notify(`🔔 Đến lượt bạn – số ${String(data.ticket_number).padStart(2, '0')}`, `Mời vào phòng khám ${data.room} (${data.doctor_name})`);
+      notify(`Đến lượt bạn – số ${String(data.ticket_number).padStart(2, '0')}`, `Mời vào phòng khám ${data.room} (${data.doctor_name})`);
     }
     wasServing.current = serving;
   }, [data]);
@@ -50,7 +51,7 @@ const QueueEstimate = ({ appointmentId, compact = false }) => {
       sessionStorage.setItem(key, '1');
     } catch (e) { /* private mode: may repeat, harmless */ }
     if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
-    notify('⏰ Sắp đến lượt bạn', data.patients_ahead === 0
+    notify('Sắp đến lượt bạn', data.patients_ahead === 0
       ? `Bạn là người tiếp theo – vui lòng ngồi trước phòng khám ${data.room}`
       : `Còn ${data.patients_ahead} người nữa – vui lòng ngồi gần phòng khám ${data.room}`);
   }, [data, appointmentId]);
@@ -90,7 +91,7 @@ const QueueEstimate = ({ appointmentId, compact = false }) => {
           <strong>{num}</strong>
         </div>
         <div className="qe-text">
-          <strong>🔔 ĐẾN LƯỢT BẠN – mời vào phòng khám {data.room}</strong>
+          <strong><Icon name="bell" size="1em" className="ic-inline" /> ĐẾN LƯỢT BẠN – mời vào phòng khám {data.room}</strong>
           <span>{data.doctor_name} đang gọi số {num}{data.call_count > 1 ? ` (lần ${data.call_count})` : ''}. Vui lòng vào phòng ngay.</span>
         </div>
       </div>
@@ -122,9 +123,9 @@ const QueueEstimate = ({ appointmentId, compact = false }) => {
         </div>
         <div className="qe-text">
           {data.patients_ahead === 0 ? (
-            <strong>⏰ Bạn là người tiếp theo – vui lòng ngồi chờ trước phòng khám {data.room}</strong>
+            <strong><Icon name="clock" size="1em" className="ic-inline" /> Bạn là người tiếp theo – vui lòng ngồi chờ trước phòng khám {data.room}</strong>
           ) : near ? (
-            <strong>⏰ Sắp đến lượt – còn {data.patients_ahead} người, vui lòng ngồi gần phòng khám {data.room}</strong>
+            <strong><Icon name="clock" size="1em" className="ic-inline" /> Sắp đến lượt – còn {data.patients_ahead} người, vui lòng ngồi gần phòng khám {data.room}</strong>
           ) : (
             <strong>Dự kiến khám lúc {data.estimated_time} (khoảng {data.estimated_wait_minutes} phút nữa)</strong>
           )}
@@ -132,7 +133,7 @@ const QueueEstimate = ({ appointmentId, compact = false }) => {
             Còn {data.patients_ahead} người trước bạn{data.serving_number ? ` · đang khám số ${String(data.serving_number).padStart(2, '0')}` : ''} · Phòng {data.room} · {data.doctor_name} · {pace}
           </span>
           {permission === 'default' && (
-            <button type="button" className="qe-notify" onClick={askPermission}>🔔 Bật thông báo khi sắp đến lượt</button>
+            <button type="button" className="qe-notify" onClick={askPermission}><Icon name="bell" size="1em" className="ic-inline" /> Bật thông báo khi sắp đến lượt</button>
           )}
         </div>
       </div>

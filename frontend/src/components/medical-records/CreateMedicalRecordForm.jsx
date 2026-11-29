@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { createMedicalRecord, getMinReexaminationDate } from '../../services/medicalRecordsService';
 import './MedicalRecords.css';
 
+import Icon from '../common/Icon';
 /**
  * CreateMedicalRecordForm Component
  * 
@@ -110,7 +111,7 @@ const CreateMedicalRecordForm = ({ patient, onSuccess, onCancel }) => {
       <form onSubmit={handleSubmit} className="medical-record-form">
         {error && (
           <div className="form-error">
-            <span className="error-icon">⚠️</span>
+            <span className="error-icon"><Icon name="alert" size="1em" className="ic-inline" /></span>
             <span>{error}</span>
           </div>
         )}

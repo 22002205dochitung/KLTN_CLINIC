@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import authAPI from '../../services/authAPI';
 import './OtpVerify.css';
 
+import Icon from '../common/Icon';
 /**
  * OtpVerify - step "Nhập mã OTP" of registration (also shown when an unverified account logs in).
  * In demo mode (no SMTP configured on the server) the code is shown on screen.
@@ -58,7 +59,7 @@ const OtpVerify = ({ email, initialOtp = null, intro = null, onVerified, onBack 
 
   return (
     <form className="otp-box" onSubmit={verify}>
-      <div className="otp-icon" aria-hidden="true">✉️</div>
+      <div className="otp-icon" aria-hidden="true"><Icon name="mail" size="1em" className="ic-inline" /></div>
       <h3>Xác thực email</h3>
       <p className="otp-intro">
         {intro || 'Nhập mã gồm 6 chữ số vừa được gửi tới'} <b>{email}</b>
@@ -66,7 +67,7 @@ const OtpVerify = ({ email, initialOtp = null, intro = null, onVerified, onBack 
       </p>
       {info?.devCode && (
         <p className="otp-demo" role="note">
-          🧪 Chế độ thử nghiệm (máy chủ chưa cấu hình gửi email): mã OTP là <b>{info.devCode}</b>
+          <Icon name="testTube" size="1em" className="ic-inline" /> Chế độ thử nghiệm (máy chủ chưa cấu hình gửi email): mã OTP là <b>{info.devCode}</b>
         </p>
       )}
       <input

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import './CalendarPicker.css';
 
+import Icon from './Icon';
 const pad = (n) => String(n).padStart(2, '0');
 const toYMD = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const fromYMD = (s) => {
@@ -80,7 +81,7 @@ const CalendarPicker = ({ value, onChange, min, max, id, placeholder = 'Chọn n
         aria-haspopup="dialog"
         aria-expanded={open}
       >
-        <span className="calp-field-icon" aria-hidden="true">📅</span>
+        <span className="calp-field-icon" aria-hidden="true"><Icon name="calendar" size="1em" className="ic-inline" /></span>
         <span className="calp-field-text">{value ? formatVietnameseDate(value) : placeholder}</span>
         <span className="calp-field-caret" aria-hidden="true">▾</span>
       </button>

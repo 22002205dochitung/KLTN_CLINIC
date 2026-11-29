@@ -22,6 +22,8 @@ const RegisterForm = ({ onSuccess, onSwitchToLogin, adminMode = false, preselect
     password: '',
     confirmPassword: '',
     dateOfBirth: '',
+    insuranceNumber: '', // mã thẻ BHYT – không bắt buộc
+    insuranceExpiry: '',
     role: preselectedRole || (adminMode ? 'patient' : 'patient'),
     agreeToTerms: false,
     agreeToPrivacy: false
@@ -146,24 +148,26 @@ const RegisterForm = ({ onSuccess, onSwitchToLogin, adminMode = false, preselect
         if (value !== formData.password) return 'Mật khẩu không khớp';
         return '';
         
-      case 'dateOfBirth':
-        if (value) {
-          const birthDate = new Date(value);
-          const today = new Date();
-          const age = today.getFullYear() - birthDate.getFullYear();
-          const monthDiff = today.getMonth() - birthDate.getMonth();
-          const dayDiff = today.getDate() - birthDate.getDate();
-          
-          if (monthDiff < 0 || (monthDiff === 0 && dayDiff < 0)) {
-            age--;
-          }
-          
-          if (birthDate > today) return 'Ngày sinh không thể là tương lai';
-          if (age < 13) return 'Phải từ 13 tuổi trở lên';
-          if (age > 120) return 'Tuổi không được vượt quá 120';
-        }
+      case 'dateOfBirth': {
+        // Required: bookings and the BHYT share by age depend on it. No minimum age (parents register children).
+        if (!value) return 'Ngày sinh là bắt buộc';
+        const today = new Date().toISOString().slice(0, 10);
+        if (value > today) return 'Ngày sinh không thể là tương lai';
+        if (Number(value.slice(0, 4)) < new Date().getFullYear() - 120) return 'Tuổi không được vượt quá 120';
         return '';
-        
+      }
+
+      case 'insuranceNumber':
+        // Optional; when typed: 2 letters + benefit level 1-5 + 12 digits (VD: DN4797915396725)
+        if (!value) return '';
+        if (!/^[A-Z]{2}[1-5]\d{12}$/.test(value)) return 'Mã thẻ BHYT gồm 15 ký tự: 2 chữ cái, 1 số (1–5) và 12 chữ số';
+        return '';
+
+      case 'insuranceExpiry':
+        if (!formData.insuranceNumber || !value) return '';
+        if (value < new Date().toISOString().slice(0, 10)) return 'Thẻ BHYT đã hết hạn';
+        return '';
+
       case 'role':
         const validRoles = ['patient', 'doctor', 'receptionist', 'admin'];
         if (!validRoles.includes(value)) return 'Vai trò không hợp lệ';
@@ -180,7 +184,7 @@ const RegisterForm = ({ onSuccess, onSwitchToLogin, adminMode = false, preselect
     switch (step) {
       case 1:
         // Personal Information
-        ['fullName', 'email', 'phone'].forEach(field => {
+        ['fullName', 'email', 'phone', 'dateOfBirth', 'insuranceNumber', 'insuranceExpiry'].forEach(field => {
           const error = validateField(field, formData[field]);
           if (error) stepErrors[field] = error;
         });
@@ -528,7 +532,7 @@ const RegisterForm = ({ onSuccess, onSwitchToLogin, adminMode = false, preselect
             </div>
 
             <div className="form-group">
-              <label htmlFor="dateOfBirth">Ngày sinh</label>
+              <label htmlFor="dateOfBirth">Ngày sinh <span className="required">*</span></label>
               <input
                 type="date"
                 id="dateOfBirth"
@@ -538,11 +542,52 @@ const RegisterForm = ({ onSuccess, onSwitchToLogin, adminMode = false, preselect
                 onBlur={handleBlur}
                 className={errors.dateOfBirth ? 'error' : (validationTouched.dateOfBirth && !errors.dateOfBirth ? 'valid' : '')}
                 disabled={loading}
-                max={new Date(new Date().getFullYear() - 13, new Date().getMonth(), new Date().getDate()).toISOString().split('T')[0]}
+                max={new Date().toISOString().split('T')[0]}
+                required
                 aria-describedby={errors.dateOfBirth ? 'dateOfBirth-error' : undefined}
                 aria-invalid={!!errors.dateOfBirth}
               />
               {errors.dateOfBirth && <span className="error-text" id="dateOfBirth-error" role="alert">{errors.dateOfBirth}</span>}
+            </div>
+
+            <div className="form-row">
+              <div className="form-group">
+                <label htmlFor="insuranceNumber">Mã thẻ BHYT <span className="optional-hint">(không bắt buộc)</span></label>
+                <input
+                  type="text"
+                  id="insuranceNumber"
+                  name="insuranceNumber"
+                  value={formData.insuranceNumber}
+                  onChange={(e) => handleChange({ target: { name: 'insuranceNumber', type: 'text', value: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 15) } })}
+                  onBlur={handleBlur}
+                  className={errors.insuranceNumber ? 'error' : (validationTouched.insuranceNumber && formData.insuranceNumber && !errors.insuranceNumber ? 'valid' : '')}
+                  disabled={loading}
+                  placeholder="VD: DN4797915396725"
+                  autoComplete="off"
+                  aria-describedby={errors.insuranceNumber ? 'insuranceNumber-error' : 'insuranceNumber-hint'}
+                  aria-invalid={!!errors.insuranceNumber}
+                />
+                {errors.insuranceNumber
+                  ? <span className="error-text" id="insuranceNumber-error" role="alert">{errors.insuranceNumber}</span>
+                  : <small className="field-hint" id="insuranceNumber-hint">Có thẻ thì nhập để lần đặt lịch khám BHYT được điền sẵn.</small>}
+              </div>
+              {formData.insuranceNumber && (
+                <div className="form-group">
+                  <label htmlFor="insuranceExpiry">Hạn thẻ BHYT <span className="optional-hint">(không bắt buộc)</span></label>
+                  <input
+                    type="date"
+                    id="insuranceExpiry"
+                    name="insuranceExpiry"
+                    value={formData.insuranceExpiry}
+                    onChange={handleChange}
+                    onBlur={handleBlur}
+                    className={errors.insuranceExpiry ? 'error' : ''}
+                    disabled={loading}
+                    aria-invalid={!!errors.insuranceExpiry}
+                  />
+                  {errors.insuranceExpiry && <span className="error-text" role="alert">{errors.insuranceExpiry}</span>}
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -703,6 +748,12 @@ const RegisterForm = ({ onSuccess, onSwitchToLogin, adminMode = false, preselect
               {formData.dateOfBirth && (
                 <div className="summary-item">
                   <strong>Ngày sinh:</strong> {new Date(formData.dateOfBirth).toLocaleDateString('vi-VN')}
+                </div>
+              )}
+              {formData.insuranceNumber && (
+                <div className="summary-item">
+                  <strong>Thẻ BHYT:</strong> {formData.insuranceNumber}
+                  {formData.insuranceExpiry && ` · hạn ${formData.insuranceExpiry.split('-').reverse().join('/')}`}
                 </div>
               )}
               <div className="summary-item">

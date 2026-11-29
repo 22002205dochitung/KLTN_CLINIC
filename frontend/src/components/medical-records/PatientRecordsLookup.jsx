@@ -2,8 +2,11 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { API_BASE } from '../../config/api';
 import MedicalRecordDetails from './MedicalRecordDetails';
+import PatientProfileCard from './PatientProfileCard';
+import { useAuth } from '../../contexts/AuthContext';
 import '../payment/CashierDesk.css';
 
+import Icon from '../common/Icon';
 const authHeader = () => ({ Authorization: `Bearer ${localStorage.getItem('auth_token')}` });
 const errorText = (err, fallback) =>
   err?.response?.data?.error?.message || err?.response?.data?.message || fallback;
@@ -18,12 +21,16 @@ const formatDate = (value) => (value ? new Date(value).toLocaleDateString('vi-VN
  * Trước đây trang "Hồ sơ y tế" luôn gọi API dành cho bệnh nhân nên nhân viên chỉ thấy lỗi 403.
  */
 const PatientRecordsLookup = ({ initialPatient = null }) => {
+  const { user } = useAuth();
+  const role = user?.role;
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [searching, setSearching] = useState(false);
   const [searched, setSearched] = useState(false);
   const [patient, setPatient] = useState(initialPatient);
   const [records, setRecords] = useState([]);
+  const [prescriptions, setPrescriptions] = useState([]);
+  const [profile, setProfile] = useState(null); // hồ sơ hành chính: ngày sinh, nhóm máu, dị ứng, BHYT…
   const [loadingRecords, setLoadingRecords] = useState(false);
   const [selectedRecordId, setSelectedRecordId] = useState(null);
   const [error, setError] = useState('');
@@ -55,7 +62,11 @@ const PatientRecordsLookup = ({ initialPatient = null }) => {
         setLoadingRecords(true);
         setError('');
         const res = await axios.get(`${API_BASE}/medical-records/patient/${patient.id}`, { headers: authHeader() });
-        if (!cancelled) setRecords(res.data.data?.records || []);
+        if (!cancelled) {
+          setRecords(res.data.data?.records || []);
+          setPrescriptions(res.data.data?.prescriptions || []);
+          setProfile(res.data.data?.patient || null);
+        }
       } catch (err) {
         if (!cancelled) setError(errorText(err, 'Không thể tải hồ sơ bệnh nhân'));
       } finally {
@@ -73,17 +84,23 @@ const PatientRecordsLookup = ({ initialPatient = null }) => {
     <div className="cashier-container">
       <div className="cashier-header">
         <div>
-          <h1>🔍 Tra cứu hồ sơ bệnh nhân</h1>
-          <p className="cashier-subtitle">Tìm theo họ tên, số điện thoại hoặc email</p>
+          <h1><Icon name="search" size="1em" className="ic-inline" /> Tra cứu hồ sơ bệnh nhân</h1>
+          <p className="cashier-subtitle">
+            {role === 'doctor'
+              ? 'Tìm bệnh nhân đã khám hoặc có lịch hẹn với bạn – theo họ tên, số điện thoại hoặc email'
+              : role === 'receptionist'
+                ? 'Lễ tân: tìm bệnh nhân theo họ tên, số điện thoại hoặc email để xem thông tin, lịch sử khám và đơn thuốc'
+                : 'Quản trị viên: tìm mọi bệnh nhân theo họ tên, số điện thoại hoặc email'}
+          </p>
         </div>
         {patient && (
-          <button className="cashier-btn cashier-btn-secondary" onClick={() => { setPatient(null); setRecords([]); }}>
+          <button className="cashier-btn cashier-btn-secondary" onClick={() => { setPatient(null); setRecords([]); setPrescriptions([]); setProfile(null); }}>
             ← Danh sách tìm kiếm
           </button>
         )}
       </div>
 
-      {error && <div className="cashier-alert cashier-alert-error">⚠️ {error}</div>}
+      {error && <div className="cashier-alert cashier-alert-error"><Icon name="alert" size="1em" className="ic-inline" /> {error}</div>}
 
       {!patient && (
         <>
@@ -142,52 +159,13 @@ const PatientRecordsLookup = ({ initialPatient = null }) => {
       )}
 
       {patient && (
-        <>
-          <dl className="cashier-info" style={{ marginBottom: 16 }}>
-            <dt>Bệnh nhân</dt><dd><b>{patient.fullName}</b></dd>
-            <dt>Số điện thoại</dt><dd>{patient.phone}</dd>
-          </dl>
-          {loadingRecords ? (
-            <div className="cashier-empty">Đang tải hồ sơ…</div>
-          ) : records.length === 0 ? (
-            <div className="cashier-empty">Bệnh nhân chưa có hồ sơ khám nào</div>
-          ) : (
-            <div className="cashier-table-wrap">
-              <table className="cashier-table">
-                <thead>
-                  <tr>
-                    <th>Ngày khám</th>
-                    <th>Bác sĩ / Chuyên khoa</th>
-                    <th>Chẩn đoán</th>
-                    <th>Tái khám</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {records.map((r) => (
-                    <tr key={r.medical_record_id}>
-                      <td>
-                        <div className="cell-main">{formatDate(r.appointment_date)}</div>
-                        <div className="cell-sub">{r.time_slot}</div>
-                      </td>
-                      <td>
-                        <div className="cell-main">{r.doctor_fullname}</div>
-                        <div className="cell-sub">{r.department_name || '—'}</div>
-                      </td>
-                      <td>{r.diagnosis}</td>
-                      <td>{formatDate(r.reexamination_date)}</td>
-                      <td className="actions">
-                        <button className="cashier-btn cashier-btn-secondary cashier-btn-sm" onClick={() => setSelectedRecordId(r.medical_record_id)}>
-                          Chi tiết
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </>
+        <PatientProfileCard
+          patient={profile || { id: patient.id, fullname: patient.fullName, phone: patient.phone, date_of_birth: patient.dateOfBirth }}
+          records={records}
+          prescriptions={prescriptions}
+          loading={loadingRecords}
+          onOpenRecord={setSelectedRecordId}
+        />
       )}
     </div>
   );

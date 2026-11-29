@@ -3,6 +3,7 @@ import axios from 'axios';
 import { API_BASE } from '../../config/api';
 import './DoctorDirectory.css';
 
+import Icon from '../common/Icon';
 const pad = (n) => String(n).padStart(2, '0');
 const dm = (ymd) => { const [, m, d] = ymd.split('-'); return `${d}/${m}`; };
 const initials = (name) => String(name || '').replace(/^(ThS\.)?\s*BS\.\s*/i, '').split(/\s+/).slice(-2).map((w) => w[0]).join('').toUpperCase();
@@ -40,10 +41,10 @@ const DoctorDirectory = ({ onBook, initialQuery = '', initialDepartmentId = '' }
   return (
     <div className="dd">
       <header className="dd-head">
-        <h1>👨‍⚕️ Tìm bác sĩ & chuyên khoa</h1>
+        <h1><Icon name="doctor" size="1em" className="ic-inline" /> Tìm bác sĩ & chuyên khoa</h1>
         <p>Xem thông tin bác sĩ, lịch làm việc và chỗ trống trước khi đặt lịch khám.</p>
         <div className="dd-search">
-          <span aria-hidden="true">🔍</span>
+          <span aria-hidden="true"><Icon name="search" size="1em" className="ic-inline" /></span>
           <input
             type="search"
             value={query}
@@ -74,7 +75,7 @@ const DoctorDirectory = ({ onBook, initialQuery = '', initialDepartmentId = '' }
 
       {!error && !loading && doctors.length === 0 && (
         <div className="dd-empty" role="status">
-          <div aria-hidden="true">🔎</div>
+          <div aria-hidden="true"><Icon name="search" size="1em" className="ic-inline" /></div>
           <b>Không tìm thấy kết quả phù hợp</b>
           <span>Thử từ khoá khác, bỏ bớt dấu hoặc chọn "Tất cả" chuyên khoa.</span>
         </div>
@@ -191,7 +192,7 @@ const DoctorProfile = ({ id, onClose, onBook }) => {
               </tbody>
             </table>
             {data.upcoming_leaves.length > 0 && (
-              <p className="dd-leave">📅 Nghỉ phép: {data.upcoming_leaves.map(dm).join(', ')}</p>
+              <p className="dd-leave"><Icon name="calendar" size="1em" className="ic-inline" /> Nghỉ phép: {data.upcoming_leaves.map(dm).join(', ')}</p>
             )}
 
             {data.reviews.length > 0 && (
@@ -206,7 +207,7 @@ const DoctorProfile = ({ id, onClose, onBook }) => {
             )}
 
             <div className="dd-actions">
-              <button type="button" className="dd-btn is-primary is-big" onClick={() => book(undefined)}>📅 Đặt lịch với bác sĩ này</button>
+              <button type="button" className="dd-btn is-primary is-big" onClick={() => book(undefined)}><Icon name="calendar" size="1em" className="ic-inline" /> Đặt lịch với bác sĩ này</button>
             </div>
           </>
         )}

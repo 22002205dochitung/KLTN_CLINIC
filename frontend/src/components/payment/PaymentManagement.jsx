@@ -13,7 +13,9 @@ import {
 } from './paymentUtils';
 import './CashierDesk.css';
 import './PaymentManagement.css';
+import InsuranceDiscountTab from './InsuranceDiscountTab';
 
+import Icon from '../common/Icon';
 /**
  * PaymentManagement - Quản lý thanh toán (Admin)
  * Tabs: Doanh thu · Giao dịch · Bảng giá khám
@@ -25,7 +27,7 @@ const PaymentManagement = ({ onBack }) => {
     <div className="pm-container">
       <div className="cashier-header">
         <div>
-          <h1>📊 Quản lý thanh toán</h1>
+          <h1><Icon name="chart" size="1em" className="ic-inline" /> Quản lý thanh toán</h1>
           <p className="cashier-subtitle">Doanh thu, giao dịch và bảng giá khám</p>
         </div>
         {onBack && (
@@ -37,7 +39,8 @@ const PaymentManagement = ({ onBack }) => {
         {[
           ['revenue', 'Doanh thu'],
           ['transactions', 'Giao dịch'],
-          ['fees', 'Bảng giá khám']
+          ['fees', 'Bảng giá khám'],
+          ['bhyt', 'BHYT theo tuổi']
         ].map(([id, label]) => (
           <button
             key={id}
@@ -54,6 +57,7 @@ const PaymentManagement = ({ onBack }) => {
       {tab === 'revenue' && <RevenueTab />}
       {tab === 'transactions' && <TransactionsTab />}
       {tab === 'fees' && <FeesTab />}
+      {tab === 'bhyt' && <InsuranceDiscountTab />}
     </div>
   );
 };
@@ -159,7 +163,7 @@ const RevenueTab = () => {
   return (
     <>
       <DateRangeFilter range={range} onChange={setRange} />
-      {error && <div className="cashier-alert cashier-alert-error">⚠️ {error}</div>}
+      {error && <div className="cashier-alert cashier-alert-error"><Icon name="alert" size="1em" className="ic-inline" /> {error}</div>}
       {loading && !stats ? (
         <div className="cashier-empty">Đang tải…</div>
       ) : stats && (
@@ -438,7 +442,7 @@ const TransactionsTab = () => {
       setRefundBusy(true);
       setError('');
       await paymentApi.post(`/admin/payments/${tx.id}/refund`, { reason: refundReason.trim() || undefined });
-      setMessage(`Đã hoàn ${formatCurrency(tx.amount)} cho giao dịch #${tx.id}`);
+      setMessage(`Đã hoàn ${formatCurrency(tx.amount)} cho giao dịch ${tx.id}`);
       setRefunding(null);
       setRefundReason('');
       load();
@@ -478,7 +482,7 @@ const TransactionsTab = () => {
       </div>
 
       {message && <div className="cashier-alert cashier-alert-success">✓ {message}</div>}
-      {error && <div className="cashier-alert cashier-alert-error">⚠️ {error}</div>}
+      {error && <div className="cashier-alert cashier-alert-error"><Icon name="alert" size="1em" className="ic-inline" /> {error}</div>}
 
       {pagination && (
         <div className="pm-summary-line">
@@ -488,7 +492,7 @@ const TransactionsTab = () => {
             onClick={exportCsv}
             disabled={exporting || pagination.total === 0}
           >
-            {exporting ? 'Đang xuất…' : '⬇ Xuất Excel (CSV)'}
+            {exporting ? 'Đang xuất…' : <><Icon name="download" size="1em" className="ic-inline" /> Xuất Excel (CSV)</>}
           </button>
         </div>
       )}
@@ -519,7 +523,7 @@ const TransactionsTab = () => {
                 return (
                   <React.Fragment key={tx.id}>
                     <tr>
-                      <td>#{tx.id}</td>
+                      <td>{tx.id}</td>
                       <td>{formatDateTime(tx.paid_at || tx.created_at)}</td>
                       <td>
                         <div className="cell-main">{tx.patient_name || '—'}</div>
@@ -528,7 +532,7 @@ const TransactionsTab = () => {
                       <td>
                         <div className="cell-main">{TRANSACTION_TYPE_LABELS[tx.transaction_type] || tx.transaction_type}</div>
                         <div className="cell-sub">
-                          {tx.transaction_type === 'consultation' ? 'Lịch hẹn' : 'Hồ sơ'} #{tx.reference_id}
+                          {tx.transaction_type === 'consultation' ? 'Lịch hẹn' : 'Hồ sơ'} {tx.reference_id}
                         </div>
                       </td>
                       <td>{PAYMENT_METHOD_LABELS[tx.payment_method] || tx.payment_method}</td>
@@ -646,7 +650,7 @@ const FeesTab = () => {
         Giá mới áp dụng từ hôm nay cho các lịch hẹn đặt sau thời điểm cập nhật. Giá cũ được lưu lại trong lịch sử.
       </p>
       {message && <div className="cashier-alert cashier-alert-success">✓ {message}</div>}
-      {error && <div className="cashier-alert cashier-alert-error">⚠️ {error}</div>}
+      {error && <div className="cashier-alert cashier-alert-error"><Icon name="alert" size="1em" className="ic-inline" /> {error}</div>}
       <div className="cashier-table-wrap">
         <table className="cashier-table">
           <thead>

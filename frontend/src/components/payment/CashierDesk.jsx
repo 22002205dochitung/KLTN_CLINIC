@@ -11,6 +11,7 @@ import {
 } from './paymentUtils';
 import './CashierDesk.css';
 
+import Icon from '../common/Icon';
 /**
  * CashierDesk - Màn hình thu ngân (Lễ tân / Admin)
  *
@@ -65,7 +66,7 @@ const CashierDesk = ({ onBack }) => {
     <div className="cashier-container">
       <div className="cashier-header">
         <div>
-          <h1>💰 Thu ngân</h1>
+          <h1><Icon name="wallet" size="1em" className="ic-inline" /> Thu ngân</h1>
           <p className="cashier-subtitle">Thu phí khám và tiền thuốc tại quầy</p>
         </div>
         {onBack && (
@@ -118,11 +119,11 @@ const CashierDesk = ({ onBack }) => {
         </div>
       </div>
 
-      {error && <div className="cashier-alert cashier-alert-error">⚠️ {error}</div>}
+      {error && <div className="cashier-alert cashier-alert-error"><Icon name="alert" size="1em" className="ic-inline" /> {error}</div>}
 
       {data.consultations.some((c) => c.transfer_reported_at) && (
         <div className="cashier-alert cashier-alert-transfer" role="status">
-          🔔 <strong>{data.consultations.filter((c) => c.transfer_reported_at).length}</strong> bệnh nhân báo đã chuyển khoản
+          <Icon name="bell" size="1em" className="ic-inline" /> <strong>{data.consultations.filter((c) => c.transfer_reported_at).length}</strong> bệnh nhân báo đã chuyển khoản
           (đưa lên đầu danh sách). Mở app ngân hàng kiểm tra tiền về với đúng nội dung <strong>THCT…</strong> rồi bấm
           <strong> Xác nhận đã nhận</strong>.
         </div>
@@ -151,7 +152,7 @@ const CashierDesk = ({ onBack }) => {
 
 const ConsultationTable = ({ items, onCollect }) => {
   if (items.length === 0) {
-    return <div className="cashier-empty">🎉 Không có lịch hẹn nào chờ thu phí khám</div>;
+    return <div className="cashier-empty"><Icon name="sparkles" size="1em" className="ic-inline" /> Không có lịch hẹn nào chờ thu phí khám</div>;
   }
   return (
     <div className="cashier-table-wrap">
@@ -170,7 +171,7 @@ const ConsultationTable = ({ items, onCollect }) => {
         <tbody>
           {items.map((c) => (
             <tr key={c.appointment_id} className={c.transfer_reported_at ? 'row-reported' : undefined}>
-              <td data-label="Mã LH">#{c.appointment_id}</td>
+              <td data-label="Mã LH">{c.appointment_id}</td>
               <td data-label="Bệnh nhân">
                 <div className="cell-main">{c.patient_name || '—'}</div>
                 <div className="cell-sub">{c.patient_phone}</div>
@@ -189,12 +190,12 @@ const ConsultationTable = ({ items, onCollect }) => {
                 </span>
                 {c.payment_method === 'bank_transfer' && (
                   <div className="cell-sub" title="Đối chiếu nội dung này trên sao kê ngân hàng trước khi xác nhận">
-                    🏦 Chuyển khoản · ND: <strong>{c.transfer_content}</strong>
+                    <Icon name="bank" size="1em" className="ic-inline" /> Chuyển khoản · ND: <strong>{c.transfer_content}</strong>
                   </div>
                 )}
                 {c.transfer_reported_at && (
                   <div className="cashier-reported">
-                    🔔 BN báo đã chuyển lúc {new Date(c.transfer_reported_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                    <Icon name="bell" size="1em" className="ic-inline" /> BN báo đã chuyển lúc {new Date(c.transfer_reported_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
                   </div>
                 )}
               </td>
@@ -214,7 +215,7 @@ const ConsultationTable = ({ items, onCollect }) => {
 
 const MedicationTable = ({ items, onCollect }) => {
   if (items.length === 0) {
-    return <div className="cashier-empty">🎉 Không có đơn thuốc nào chờ thanh toán</div>;
+    return <div className="cashier-empty"><Icon name="sparkles" size="1em" className="ic-inline" /> Không có đơn thuốc nào chờ thanh toán</div>;
   }
   return (
     <div className="cashier-table-wrap">
@@ -233,7 +234,7 @@ const MedicationTable = ({ items, onCollect }) => {
         <tbody>
           {items.map((m) => (
             <tr key={m.medical_record_id}>
-              <td data-label="Mã HS">#{m.medical_record_id}</td>
+              <td data-label="Mã HS">{m.medical_record_id}</td>
               <td data-label="Bệnh nhân">
                 <div className="cell-main">{m.patient_name || '—'}</div>
                 <div className="cell-sub">{m.patient_phone}</div>
@@ -323,7 +324,7 @@ const ConsultationCheckout = ({ item, onClose, onPaid }) => {
 
   return (
     <Modal
-      title={`Thu phí khám · Lịch hẹn #${item.appointment_id}`}
+      title={`Thu phí khám · Lịch hẹn ${item.appointment_id}`}
       onClose={onClose}
       footer={
         <>
@@ -370,7 +371,7 @@ const ConsultationCheckout = ({ item, onClose, onPaid }) => {
         onChange={(e) => setNotes(e.target.value)}
       />
 
-      {error && <div className="cashier-alert cashier-alert-error">⚠️ {error}</div>}
+      {error && <div className="cashier-alert cashier-alert-error"><Icon name="alert" size="1em" className="ic-inline" /> {error}</div>}
     </Modal>
   );
 };
@@ -440,7 +441,7 @@ const MedicationCheckout = ({ recordId, onClose, onPaid }) => {
         amount: res.data.amount,
         method,
         patientName: bill.patient_name,
-        detail: `Hồ sơ #${bill.id} · ${takenCount}/${bill.items.length} loại thuốc`,
+        detail: `Hồ sơ ${bill.id} · ${takenCount}/${bill.items.length} loại thuốc`,
         items: bill.items.filter((i) => taken[i.id]).map((i) => ({ name: i.medicine_name, quantity: i.quantity, price: Number(prices[i.id]) }))
       });
     } catch (err) {
@@ -452,7 +453,7 @@ const MedicationCheckout = ({ recordId, onClose, onPaid }) => {
 
   return (
     <Modal
-      title={`Thu tiền thuốc · Hồ sơ #${recordId}`}
+      title={`Thu tiền thuốc · Hồ sơ ${recordId}`}
       onClose={onClose}
       footer={
         <>
@@ -500,7 +501,7 @@ const MedicationCheckout = ({ recordId, onClose, onPaid }) => {
                       <div className={`cell-sub ${i.enough_stock === false ? 'cashier-stock-short' : ''}`}>
                         {i.in_catalogue
                           ? (i.enough_stock === false
-                            ? `⚠️ Kho chỉ còn ${i.stock} ${i.unit || ''} – bỏ chọn nếu bệnh nhân mua ngoài`
+                            ? `Kho chỉ còn ${i.stock} ${i.unit || ''} – bỏ chọn nếu bệnh nhân mua ngoài`
                             : `Kho còn ${i.stock} ${i.unit || ''}`)
                           : 'Ngoài danh mục – nhập giá nếu nhà thuốc có bán'}
                       </div>
@@ -545,7 +546,7 @@ const MedicationCheckout = ({ recordId, onClose, onPaid }) => {
           />
         </>
       )}
-      {error && <div className="cashier-alert cashier-alert-error">⚠️ {error}</div>}
+      {error && <div className="cashier-alert cashier-alert-error"><Icon name="alert" size="1em" className="ic-inline" /> {error}</div>}
     </Modal>
   );
 };
@@ -556,7 +557,7 @@ const ReceiptModal = ({ receipt, onClose }) => (
     onClose={onClose}
     footer={
       <>
-        <button className="cashier-btn cashier-btn-secondary" onClick={() => window.print()}>🖨 In biên lai</button>
+        <button className="cashier-btn cashier-btn-secondary" onClick={() => window.print()}><Icon name="printer" size="1em" className="ic-inline" /> In biên lai</button>
         <button className="cashier-btn cashier-btn-primary" onClick={onClose}>Xong</button>
       </>
     }
@@ -565,7 +566,7 @@ const ReceiptModal = ({ receipt, onClose }) => (
       <div className="receipt-check">✓</div>
       <div className="receipt-amount">{formatCurrency(receipt.amount)}</div>
       <dl className="cashier-info">
-        <dt>Mã giao dịch</dt><dd>#{receipt.transactionId}</dd>
+        <dt>Mã giao dịch</dt><dd>{receipt.transactionId}</dd>
         <dt>Loại</dt><dd>{receipt.type}</dd>
         <dt>Bệnh nhân</dt><dd>{receipt.patientName}</dd>
         <dt>Chi tiết</dt><dd>{receipt.detail}</dd>

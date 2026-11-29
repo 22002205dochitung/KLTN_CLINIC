@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import './SecurityDashboard.css';
 import { API_BASE } from '../../config/api';
 
+import Icon from '../common/Icon';
 /**
  * SecurityDashboard Component
  * Admin security monitoring dashboard for authentication system
@@ -127,19 +128,19 @@ const SecurityDashboard = () => {
 
   const getActionIcon = (action) => {
     const icons = {
-      'login': '✅',
-      'login_failed': '❌',
-      'logout': '👋',
-      'register': '📝',
-      'register_failed': '⚠️',
-      'password_change': '🔑',
-      'password_reset_request': '🔐',
-      'password_reset': '🔓',
-      'profile_update': '✏️',
-      'role_change': '👑',
-      'suspicious_activity': '🚨'
+      'login': <Icon name="checkCircle" size="1em" className="ic-inline" />,
+      'login_failed': <Icon name="xCircle" size="1em" className="ic-inline" />,
+      'logout': <Icon name="hand" size="1em" className="ic-inline" />,
+      'register': <Icon name="note" size="1em" className="ic-inline" />,
+      'register_failed': <Icon name="alert" size="1em" className="ic-inline" />,
+      'password_change': <Icon name="key" size="1em" className="ic-inline" />,
+      'password_reset_request': <Icon name="lock" size="1em" className="ic-inline" />,
+      'password_reset': <Icon name="unlock" size="1em" className="ic-inline" />,
+      'profile_update': <Icon name="edit" size="1em" className="ic-inline" />,
+      'role_change': <Icon name="crown" size="1em" className="ic-inline" />,
+      'suspicious_activity': <Icon name="alert" size="1em" className="ic-inline" />
     };
-    return icons[action] || '📊';
+    return icons[action] || <Icon name="chart" size="1em" className="ic-inline" />;
   };
 
   const getActionLabel = (action) => {
@@ -167,7 +168,7 @@ const SecurityDashboard = () => {
     return (
       <div className="security-dashboard">
         <div className="dashboard-header">
-          <h2>🔒 Giám sát bảo mật</h2>
+          <h2><Icon name="lock" size="1em" className="ic-inline" /> Giám sát bảo mật</h2>
         </div>
         <div className="loading-container">
           <div className="loading-spinner"></div>
@@ -181,10 +182,10 @@ const SecurityDashboard = () => {
     return (
       <div className="security-dashboard">
         <div className="dashboard-header">
-          <h2>🔒 Giám sát bảo mật</h2>
+          <h2><Icon name="lock" size="1em" className="ic-inline" /> Giám sát bảo mật</h2>
         </div>
         <div className="error-container">
-          <div className="error-icon">⚠️</div>
+          <div className="error-icon"><Icon name="alert" size="1em" className="ic-inline" /></div>
           <p>{error}</p>
           <button onClick={fetchSecurityData} className="btn-retry">
             Thử lại
@@ -199,7 +200,7 @@ const SecurityDashboard = () => {
       {/* Dashboard Header */}
       <div className="dashboard-header">
         <div>
-          <h2>🔒 Giám sát bảo mật</h2>
+          <h2><Icon name="lock" size="1em" className="ic-inline" /> Giám sát bảo mật</h2>
           <p>Theo dõi hoạt động đăng nhập và bảo mật hệ thống</p>
         </div>
         <div className="header-actions">
@@ -213,7 +214,7 @@ const SecurityDashboard = () => {
             <option value="30d">30 ngày qua</option>
           </select>
           <button onClick={fetchSecurityData} className="btn-refresh">
-            🔄 Làm mới
+            <Icon name="refresh" size="1em" className="ic-inline" /> Làm mới
           </button>
         </div>
       </div>
@@ -221,7 +222,7 @@ const SecurityDashboard = () => {
       {/* Statistics Cards */}
       <div className="security-stats">
         <div className="stat-card">
-          <div className="stat-icon success">✅</div>
+          <div className="stat-icon success"><Icon name="checkCircle" size="1em" className="ic-inline" /></div>
           <div className="stat-content">
             <div className="stat-value">{statistics.todayLogins}</div>
             <div className="stat-label">Đăng nhập hôm nay</div>
@@ -229,7 +230,7 @@ const SecurityDashboard = () => {
         </div>
 
         <div className="stat-card">
-          <div className="stat-icon danger">❌</div>
+          <div className="stat-icon danger"><Icon name="xCircle" size="1em" className="ic-inline" /></div>
           <div className="stat-content">
             <div className="stat-value">{statistics.failedAttempts}</div>
             <div className="stat-label">Lần đăng nhập thất bại</div>
@@ -237,7 +238,7 @@ const SecurityDashboard = () => {
         </div>
 
         <div className="stat-card">
-          <div className="stat-icon warning">🔒</div>
+          <div className="stat-icon warning"><Icon name="lock" size="1em" className="ic-inline" /></div>
           <div className="stat-content">
             <div className="stat-value">{statistics.lockedAccounts}</div>
             <div className="stat-label">Tài khoản bị khóa</div>
@@ -245,7 +246,7 @@ const SecurityDashboard = () => {
         </div>
 
         <div className="stat-card">
-          <div className="stat-icon alert">🚨</div>
+          <div className="stat-icon alert"><Icon name="alert" size="1em" className="ic-inline" /></div>
           <div className="stat-content">
             <div className="stat-value">{statistics.suspiciousActivities}</div>
             <div className="stat-label">Hoạt động đáng ngờ</div>
@@ -255,7 +256,7 @@ const SecurityDashboard = () => {
 
       {/* Locked accounts */}
       <div className="audit-logs-section">
-        <h3>🔒 Tài khoản đang bị khoá</h3>
+        <h3><Icon name="lock" size="1em" className="ic-inline" /> Tài khoản đang bị khoá</h3>
         {notice && (
           <div
             role="status"
@@ -301,7 +302,7 @@ const SecurityDashboard = () => {
                         onClick={() => handleUnlock(acc)}
                         disabled={unlockingId === acc.user_id}
                       >
-                        {unlockingId === acc.user_id ? 'Đang mở…' : '🔓 Mở khoá'}
+                        {unlockingId === acc.user_id ? 'Đang mở…' : <><Icon name="unlock" size="1em" className="ic-inline" /> Mở khoá</>}
                       </button>
                     </td>
                   </tr>
@@ -314,11 +315,11 @@ const SecurityDashboard = () => {
 
       {/* Audit Logs Table */}
       <div className="audit-logs-section">
-        <h3>📋 Nhật ký kiểm toán</h3>
+        <h3><Icon name="clipboard" size="1em" className="ic-inline" /> Nhật ký kiểm toán</h3>
         
         {auditLogs.length === 0 ? (
           <div className="no-data">
-            <div className="no-data-icon">📭</div>
+            <div className="no-data-icon"><Icon name="inbox" size="1em" className="ic-inline" /></div>
             <p>Không có dữ liệu nhật ký trong khoảng thời gian này</p>
           </div>
         ) : (
@@ -345,7 +346,7 @@ const SecurityDashboard = () => {
                       <span className="action-label">{getActionLabel(log.action)}</span>
                     </td>
                     <td className="user-cell">
-                      {log.user_id ? `User #${log.user_id}` : 'N/A'}
+                      {log.user_id ? `User ${log.user_id}` : 'N/A'}
                     </td>
                     <td className="ip-cell">
                       <code>{log.ip_address}</code>
@@ -375,11 +376,11 @@ const SecurityDashboard = () => {
 
       {/* Security Alerts */}
       <div className="security-alerts">
-        <h3>🚨 Cảnh báo bảo mật</h3>
+        <h3><Icon name="alert" size="1em" className="ic-inline" /> Cảnh báo bảo mật</h3>
         <div className="alerts-list">
           {statistics.failedAttempts > 10 && (
             <div className="alert alert-danger">
-              <span className="alert-icon">⚠️</span>
+              <span className="alert-icon"><Icon name="alert" size="1em" className="ic-inline" /></span>
               <div className="alert-content">
                 <div className="alert-title">Nhiều lần đăng nhập thất bại</div>
                 <div className="alert-message">
@@ -391,7 +392,7 @@ const SecurityDashboard = () => {
 
           {statistics.lockedAccounts > 0 && (
             <div className="alert alert-warning">
-              <span className="alert-icon">🔒</span>
+              <span className="alert-icon"><Icon name="lock" size="1em" className="ic-inline" /></span>
               <div className="alert-content">
                 <div className="alert-title">Tài khoản bị khóa</div>
                 <div className="alert-message">
@@ -403,7 +404,7 @@ const SecurityDashboard = () => {
 
           {statistics.suspiciousActivities > 0 && (
             <div className="alert alert-critical">
-              <span className="alert-icon">🚨</span>
+              <span className="alert-icon"><Icon name="alert" size="1em" className="ic-inline" /></span>
               <div className="alert-content">
                 <div className="alert-title">Hoạt động đáng ngờ</div>
                 <div className="alert-message">
@@ -417,7 +418,7 @@ const SecurityDashboard = () => {
            statistics.lockedAccounts === 0 && 
            statistics.suspiciousActivities === 0 && (
             <div className="alert alert-success">
-              <span className="alert-icon">✅</span>
+              <span className="alert-icon"><Icon name="checkCircle" size="1em" className="ic-inline" /></span>
               <div className="alert-content">
                 <div className="alert-title">Hệ thống an toàn</div>
                 <div className="alert-message">

@@ -1,6 +1,7 @@
 import React from 'react';
 import './PaymentMethodSelector.css';
 
+import Icon from '../common/Icon';
 /**
  * PaymentMethodSelector Component
  * Allows users to select payment method
@@ -17,33 +18,33 @@ const PaymentMethodSelector = ({ selectedMethod, onSelect, disabled = false }) =
     {
       value: 'cash',
       label: 'Tiền mặt',
-      icon: '💵',
+      icon: <Icon name="money" size="1em" className="ic-inline" />,
       description: 'Thanh toán tại quầy lễ tân',
       popular: true
     },
     {
       value: 'bank_transfer',
       label: 'Chuyển khoản',
-      icon: '🏦',
+      icon: <Icon name="bank" size="1em" className="ic-inline" />,
       description: 'Chuyển khoản ngân hàng'
     },
     {
       value: 'momo',
       label: 'Ví MoMo',
-      icon: '📱',
+      icon: <Icon name="phone" size="1em" className="ic-inline" />,
       description: 'Thanh toán qua ví MoMo',
       popular: true
     },
     {
       value: 'card',
       label: 'Thẻ',
-      icon: '💳',
+      icon: <Icon name="card" size="1em" className="ic-inline" />,
       description: 'Thẻ tín dụng/ghi nợ'
     },
     {
       value: 'vnpay',
       label: 'VNPay',
-      icon: '🔷',
+      icon: <Icon name="diamond" size="1em" className="ic-inline" />,
       description: 'Cổng thanh toán VNPay'
     }
   ];

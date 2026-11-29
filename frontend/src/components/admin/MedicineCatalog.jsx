@@ -5,6 +5,7 @@ import { formatCurrency } from '../payment/paymentUtils';
 import '../payment/CashierDesk.css';
 import './MedicineCatalog.css';
 
+import Icon from '../common/Icon';
 const authHeader = () => ({ Authorization: `Bearer ${localStorage.getItem('auth_token')}` });
 const errorText = (err, fallback) =>
   err?.response?.data?.error?.message || err?.response?.data?.message || fallback;
@@ -110,7 +111,7 @@ const MedicineCatalog = ({ onBack }) => {
     <div className="cashier-container">
       <div className="cashier-header">
         <div>
-          <h1>💊 Kho thuốc</h1>
+          <h1><Icon name="pill" size="1em" className="ic-inline" /> Kho thuốc</h1>
           <p className="cashier-subtitle">Danh mục thuốc để bác sĩ kê đơn · tồn kho tự trừ khi thu ngân thu tiền thuốc</p>
         </div>
         <div className="med-head-actions">
@@ -129,7 +130,7 @@ const MedicineCatalog = ({ onBack }) => {
       <div className="cashier-filters">
         <input
           className="cashier-input cashier-search"
-          placeholder="🔍 Tìm tên thuốc…"
+          placeholder="Tìm tên thuốc…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           aria-label="Tìm thuốc"
