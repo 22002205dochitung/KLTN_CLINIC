@@ -22,7 +22,7 @@ node -e "const fs=require('fs');for(const f of ['deploy/setup-vps.sh','deploy/ng
 if errorlevel 1 (echo Khong chuyen duoc xuong dong & pause & exit /b 1)
 if exist deploy\thct-clinic-deploy.zip del deploy\thct-clinic-deploy.zip
 REM tar.exe cua Windows can duong dan dung dau "/"
-tar -a -c -f deploy/thct-clinic-deploy.zip --exclude=node_modules --exclude=.env --exclude=coverage --exclude=storage --exclude=logs backend frontend/build frontend/package.json frontend/package-lock.json database deploy/setup-vps.sh deploy/ecosystem.config.js deploy/nginx-thctclinic.conf deploy/env.production.example deploy/thct_clinic_full.sql deploy/HUONG_DAN_DEPLOY.md README.md
+tar -a -c -f deploy/thct-clinic-deploy.zip --exclude=node_modules --exclude=.env --exclude=coverage --exclude=storage --exclude=logs backend frontend/build frontend/package.json frontend/package-lock.json database deploy/setup-vps.sh deploy/ecosystem.config.js deploy/nginx-thctclinic.conf deploy/env.production.example deploy/thct_clinic_full.sql
 if errorlevel 1 (echo Nen that bai & pause & exit /b 1)
 
 echo.

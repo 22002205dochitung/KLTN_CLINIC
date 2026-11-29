@@ -96,3 +96,11 @@ deploy/thct_clinic_full.sql
 # Personal files / unrelated PHP upload script – kept on disk, not part of the project
 uploadfile.php
 uploads/
+
+# Không đưa lên GitHub: tài liệu / hướng dẫn, cấu hình test, script dev (vẫn giữ trên máy)
+*.md
+frontend/src/setupTests.js
+backend/jest.config.js
+backend/jest.setup.js
+backend/test-db.js
+backend/reset-all-rate-limits.js
