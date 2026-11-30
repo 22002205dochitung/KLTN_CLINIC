@@ -39,9 +39,10 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -y
 apt-get install -y curl ca-certificates gnupg nginx mariadb-server certbot python3-certbot-nginx unzip ufw
 
-step "3/9 Cài Node.js 20 LTS và PM2"
-if ! command -v node >/dev/null || [[ "$(node -v | cut -d. -f1 | tr -d v)" -lt 18 ]]; then
-  curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
+step "3/9 Cài Node.js 24 LTS và PM2"
+# Node 24 LTS – cùng phiên bản đã dùng khi phát triển và kiểm thử
+if ! command -v node >/dev/null || [[ "$(node -v | cut -d. -f1 | tr -d v)" -lt 22 ]]; then
+  curl -fsSL https://deb.nodesource.com/setup_24.x | bash -
   apt-get install -y nodejs
 fi
 command -v pm2 >/dev/null || npm install -g pm2
@@ -62,29 +63,14 @@ GRANT ALL PRIVILEGES ON \`$DB_NAME\`.* TO '$DB_USER'@'localhost';
 FLUSH PRIVILEGES;
 SQL
 TABLES="$(mysql -u root -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$DB_NAME'")"
-MIGRATION_LIST="$APP_DIR/database/migrations.txt"
-mysql -u root "$DB_NAME" -e "CREATE TABLE IF NOT EXISTS schema_migrations (filename VARCHAR(255) PRIMARY KEY, applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)"
+SQL_FILE="$APP_DIR/database/kltn_clinic.sql"   # 1 file duy nhất: cấu trúc + dữ liệu
 if [[ "$TABLES" == "0" ]]; then
-  mysql -u root --default-character-set=utf8mb4 "$DB_NAME" < "$APP_DIR/deploy/thct_clinic_full.sql"
-  echo "Đã nhập dữ liệu từ deploy/thct_clinic_full.sql"
-  # the dump already contains every migration listed so far -> mark them as applied
-  while IFS= read -r f; do
-    f="${f%$'\r'}"; f="${f%%#*}"; f="$(echo "$f" | xargs)"; [[ -z "$f" ]] && continue
-    mysql -u root "$DB_NAME" -e "INSERT IGNORE INTO schema_migrations (filename) VALUES ('$f')"
-  done < "$MIGRATION_LIST"
+  mysql -u root --default-character-set=utf8mb4 < "$SQL_FILE"
+  echo "Đã nhập database từ database/kltn_clinic.sql"
 else
-  echo "Database đã có $TABLES bảng – giữ nguyên dữ liệu, chỉ chạy các migration mới (nếu có)"
-  # Bản cập nhật: chạy các file trong database/migrations.txt chưa từng chạy trên host này
-  mysqldump -u root --single-transaction "$DB_NAME" > "/root/backup-truoc-cap-nhat-$(date +%F-%H%M).sql" && echo "Đã sao lưu database vào /root"
-  while IFS= read -r f; do
-    f="${f%$'\r'}"; f="${f%%#*}"; f="$(echo "$f" | xargs)"; [[ -z "$f" ]] && continue
-    DONE="$(mysql -u root -N "$DB_NAME" -e "SELECT COUNT(*) FROM schema_migrations WHERE filename='$f'")"
-    if [[ "$DONE" == "0" ]]; then
-      echo "  → chạy migration $f"
-      mysql -u root --default-character-set=utf8mb4 "$DB_NAME" < "$APP_DIR/database/$f"
-      mysql -u root "$DB_NAME" -e "INSERT INTO schema_migrations (filename) VALUES ('$f')"
-    fi
-  done < "$MIGRATION_LIST"
+  echo "Database đã có $TABLES bảng – giữ nguyên dữ liệu đang chạy (không nhập lại)"
+  mysqldump -u root --single-transaction "$DB_NAME" > "/root/backup-$(date +%F-%H%M).sql" && echo "Đã sao lưu database vào /root"
+  echo "Muốn cài lại từ đầu bằng database/kltn_clinic.sql: mysql -u root -e 'DROP DATABASE $DB_NAME' rồi chạy lại script (MẤT dữ liệu đang có)."
 fi
 
 step "5/9 Tạo file cấu hình backend/.env"
@@ -96,11 +82,32 @@ if [[ ! -f "$ENV_FILE" ]]; then
   sed -i "s#^DB_PASSWORD=.*#DB_PASSWORD=$DB_PASS#" "$ENV_FILE"
   sed -i "s#^JWT_SECRET=.*#JWT_SECRET=$JWT#" "$ENV_FILE"
   sed -i "s#https://<ten-mien>#https://$DOMAIN#g" "$ENV_FILE"
-  echo "Đã tạo $ENV_FILE (mở file này để điền SMTP, SePay, FPT nếu có)"
+  [[ $IS_IP -eq 1 ]] && sed -i "s#^APP_URL=.*#APP_URL=http://$DOMAIN#" "$ENV_FILE"
+  echo "Đã tạo $ENV_FILE (mở file này để điền SMTP, Claude AI, SePay, FPT nếu có)"
 else
-  echo "Giữ nguyên $ENV_FILE đã có"
+  echo "Giữ nguyên $ENV_FILE đã có – chỉ bổ sung các cấu hình mới còn thiếu"
+  sed -i "s/\r$//" "$ENV_FILE"
+  # Bản cập nhật thêm biến mới (APP_URL, ANTHROPIC_API_KEY, LATE_GRACE_MINUTES, ...): chép từ file mẫu nếu .env chưa có
+  while IFS= read -r line; do
+    line="${line%$'\r'}"
+    [[ "$line" =~ ^([A-Z0-9_]+)= ]] || continue
+    key="${BASH_REMATCH[1]}"
+    if ! grep -q "^$key=" "$ENV_FILE"; then
+      if [[ "$key" == "APP_URL" ]]; then
+        if [[ $IS_IP -eq 1 ]]; then line="APP_URL=http://$DOMAIN"; else line="APP_URL=https://$DOMAIN"; fi
+      fi
+      line="${line//<ten-mien>/$DOMAIN}"
+      echo "$line" >> "$ENV_FILE"
+      echo "  + thêm $key"
+    fi
+  done < "$APP_DIR/deploy/env.production.example"
 fi
 sed -i "s/\r$//" "$ENV_FILE"   # file tạo trên Windows có thể còn ký tự \r
+# Chế độ test mở lịch 24/7 không bao giờ dùng trên host
+if grep -q '^CLINIC_OPEN_24H=' "$ENV_FILE"; then
+  sed -i '/^CLINIC_OPEN_24H=/d' "$ENV_FILE"
+  echo "  - đã gỡ CLINIC_OPEN_24H (chế độ test) khỏi .env"
+fi
 chmod 600 "$ENV_FILE"
 
 step "6/9 Cài thư viện backend"
@@ -147,3 +154,8 @@ else
   echo "   Tạm thời mở: http://$DOMAIN"
 fi
 echo "Tài khoản admin demo: admin@clinic.com / Password123!  – hãy đổi mật khẩu ngay sau khi đăng nhập."
+echo ""
+echo "Việc còn lại (sửa file $ENV_FILE rồi chạy: pm2 restart thct-clinic --update-env):"
+grep -q '^SMTP_PASS=.\+' "$ENV_FILE" || echo "  • SMTP_USER / SMTP_PASS (Gmail + mật khẩu ứng dụng): gửi mã OTP đăng ký, mail nhắc lịch"
+grep -q '^ANTHROPIC_API_KEY=.\+' "$ENV_FILE" || echo "  • ANTHROPIC_API_KEY: bật AI thật cho Trợ lý Khỉ (để trống vẫn chạy chế độ cơ bản)"
+grep -q '^SEPAY_PG_MERCHANT_ID=.\+' "$ENV_FILE" || echo "  • SEPAY_PG_*: cổng thanh toán SePay; IPN URL khai báo trong SePay: https://$DOMAIN/api/payments/sepay/ipn"

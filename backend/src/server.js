@@ -285,6 +285,12 @@ const shutdown = (signal) => {
             process.exit(0);
         });
 };
+// Lưới an toàn: một lỗi bất đồng bộ bị bỏ sót (VD database mất kết nối giữa chừng) chỉ được ghi log,
+// không làm sập cả máy chủ – các yêu cầu khác vẫn được phục vụ
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled promise rejection:', reason && reason.message ? reason.message : reason);
+});
+
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
 
@@ -299,4 +305,6 @@ app.listen(PORT, () => {
     require('./jobs/paymentHoldJob').startPaymentHoldJob();
     // e-mail reminders: day before, a few hours before, follow-up visit not booked yet (every 5 minutes)
     require('./jobs/reminderJob').startReminderJob();
+    // bank transfers: ask SePay for new incoming money (works on localhost, needs SEPAY_API_TOKEN)
+    require('./jobs/sepayPollJob').startSepayPollJob();
 });

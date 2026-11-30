@@ -31,7 +31,7 @@ const reportHtml = (title, rows) => {
 <style>
   @page { size: A4 landscape; margin: 12mm; }
   body { font-family: "Segoe UI", Arial, sans-serif; color: #0f172a; font-size: 11px; }
-  .brand { display: flex; justify-content: space-between; border-bottom: 2px solid #108578; padding-bottom: 6px; margin-bottom: 10px; }
+  .brand { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #108578; padding-bottom: 6px; margin-bottom: 10px; }
   .brand b { font-size: 16px; color: #108578; }
   h1 { font-size: 18px; margin: 6px 0 2px; text-align: center; }
   h2 { font-size: 13px; margin: 14px 0 6px; color: #108578; }
@@ -43,7 +43,7 @@ const reportHtml = (title, rows) => {
   td.num { text-align: right; white-space: nowrap; }
   .sign { display: flex; justify-content: flex-end; margin-top: 24px; text-align: center; }
 </style></head><body>
-<div class="brand"><b>THCT CLINIC</b><span>Hệ thống đặt lịch khám &amp; quản lý hồ sơ y tế điện tử</span></div>
+<div class="brand"><b><img src="${window.location.origin}/icons/icon-192.png" alt="" width="30" height="30" style="vertical-align:middle;border-radius:50%;margin-right:8px">THCT CLINIC</b><span>Hệ thống đặt lịch khám &amp; quản lý hồ sơ y tế điện tử</span></div>
 ${parts.join('\n')}
 <div class="sign"><div>Người lập báo cáo<br><br><br><br>(Ký, ghi rõ họ tên)</div></div>
 </body></html>`;

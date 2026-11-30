@@ -12,6 +12,7 @@ import {
 import './CashierDesk.css';
 
 import Icon from '../common/Icon';
+import ModalBrand from '../common/ModalBrand';
 /**
  * CashierDesk - Màn hình thu ngân (Lễ tân / Admin)
  *
@@ -28,25 +29,26 @@ const CashierDesk = ({ onBack }) => {
   const [checkout, setCheckout] = useState(null); // { type, item }
   const [receipt, setReceipt] = useState(null);
 
-  const load = useCallback(async (params) => {
+  // quiet = background refresh: no spinner, keep the list on screen if it fails
+  const load = useCallback(async (params, quiet = false) => {
     try {
-      setLoading(true);
-      setError('');
+      if (!quiet) { setLoading(true); setError(''); }
       const res = await paymentApi.get('/cashier/pending', { params });
       setData(res.data.data || { consultations: [], medications: [] });
     } catch (err) {
-      setError(getErrorMessage(err, 'Không thể tải danh sách chờ thanh toán'));
+      if (!quiet) setError(getErrorMessage(err, 'Không thể tải danh sách chờ thanh toán'));
     } finally {
-      setLoading(false);
+      if (!quiet) setLoading(false);
     }
   }, []);
 
-  // Debounced reload on filter change
+  // Debounced reload on filter change, then every 5 s so a booking paid by bank transfer
+  // (confirmed automatically through SePay) leaves the list without a manual refresh
   useEffect(() => {
-    const timer = setTimeout(() => {
-      load({ search: search.trim() || undefined, date: date || undefined });
-    }, 300);
-    return () => clearTimeout(timer);
+    const params = { search: search.trim() || undefined, date: date || undefined };
+    const timer = setTimeout(() => load(params), 300);
+    const poll = setInterval(() => { if (!document.hidden) load(params, true); }, 5000);
+    return () => { clearTimeout(timer); clearInterval(poll); };
   }, [search, date, load]);
 
   const reload = () => load({ search: search.trim() || undefined, date: date || undefined });
@@ -273,9 +275,10 @@ const Modal = ({ title, onClose, children, footer }) => {
   return (
     <div className="cashier-modal-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="cashier-modal" role="dialog" aria-modal="true" aria-label={title}>
+        <ModalBrand />
         <div className="cashier-modal-header">
           <h2>{title}</h2>
-          <button className="cashier-modal-close" onClick={onClose} aria-label="Đóng">×</button>
+          <button className="cashier-modal-close btn-close-text" onClick={onClose} aria-label="Đóng">Đóng</button>
         </div>
         <div className="cashier-modal-body">{children}</div>
         {footer && <div className="cashier-modal-footer">{footer}</div>}

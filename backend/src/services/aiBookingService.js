@@ -14,8 +14,10 @@ const db = require('../config/database');
 const appointmentService = require('./appointmentService');
 const recommendationService = require('./recommendationService');
 const paymentService = require('./paymentService');
+const insuranceDiscountService = require('./insuranceDiscountService');
 const {
-  TIME_SLOTS, isClinicClosed, isSlotOver, localYmd, weekdayOf, WEEKDAY_NAMES, PAYMENT_HOLD_MINUTES, OPEN_24H
+  TIME_SLOTS, isClinicClosed, isSlotOver, localYmd, weekdayOf, WEEKDAY_NAMES, PAYMENT_HOLD_MINUTES, OPEN_24H,
+  OPENING_HOURS, CLINIC_CLOSED_WEEKDAYS, CANCEL_MIN_HOURS, LATE_GRACE_MINUTES
 } = require('../config/booking');
 
 /** lower-case, no accents; keeps the separators of dates and times (25/11, 8:30) */
@@ -28,9 +30,13 @@ const fold = (text) => String(text || '')
   .replace(/\s+/g, ' ')
   .trim();
 
+// Claude Opus 5.5: model mạnh nhất phù hợp để chat (Fable 5.1 mạnh hơn nữa nhưng mỗi lượt có thể chạy rất lâu)
 const MODEL = process.env.AI_BOOKING_MODEL || 'claude-opus-5-5';
+// Mức suy nghĩ: low | medium | high | xhigh | max. "high" = hiểu ý tốt, vẫn trả lời trong vài giây
+const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+const EFFORT = EFFORTS.includes(process.env.AI_BOOKING_EFFORT) ? process.env.AI_BOOKING_EFFORT : 'high';
 const MAX_DAYS_AHEAD = 60;
-const HISTORY_TURNS = 12;
+const HISTORY_TURNS = 20;
 
 const FIELDS = ['symptoms', 'departmentId', 'examType', 'date', 'timeSlot', 'doctorId', 'paymentMethod'];
 const emptyDraft = () => FIELDS.reduce((d, k) => ({ ...d, [k]: null }), {});
@@ -72,6 +78,7 @@ async function loadDepartments() {
 async function loadDoctors(departmentId) {
   const [rows] = await db.pool.execute(
     `SELECT d.id, u.fullname, d.degree, d.room, d.experience_years, d.expertise,
+            (SELECT UNIX_TIMESTAMP(p.updated_at) FROM doctor_photos p WHERE p.doctor_id = d.id) AS photo_version,
             (SELECT ROUND(AVG(r.rating), 1) FROM appointment_reviews r WHERE r.doctor_id = d.id) AS rating
      FROM doctors d JOIN users u ON u.id = d.user_id AND u.role = 'doctor'
      WHERE d.department_id = ?
@@ -81,7 +88,8 @@ async function loadDoctors(departmentId) {
     // reviews table missing / different: same list without rating
     if (e.code !== 'ER_NO_SUCH_TABLE' && e.code !== 'ER_BAD_FIELD_ERROR') throw e;
     return db.pool.execute(
-      `SELECT d.id, u.fullname, d.degree, d.room, d.experience_years, d.expertise, NULL AS rating
+      `SELECT d.id, u.fullname, d.degree, d.room, d.experience_years, d.expertise,
+            (SELECT UNIX_TIMESTAMP(p.updated_at) FROM doctor_photos p WHERE p.doctor_id = d.id) AS photo_version, NULL AS rating
        FROM doctors d JOIN users u ON u.id = d.user_id AND u.role = 'doctor'
        WHERE d.department_id = ? ORDER BY u.fullname`,
       [departmentId]
@@ -240,7 +248,8 @@ const doctorOption = (d) => ({
   experience: d.experience_years,
   expertise: d.expertise,
   rating: d.rating != null ? Number(d.rating) : null,
-  remaining: d.remaining != null ? d.remaining : null
+  remaining: d.remaining != null ? d.remaining : null,
+  photoVersion: d.photo_version != null ? Number(d.photo_version) : null
 });
 
 const dateOptions = (dates, today) => dates.map((ymd) => ({ value: ymd, label: dayLabel(ymd, today) }));
@@ -569,24 +578,54 @@ async function basicUnderstand(text, draft, step) {
 
 // ---------------------------------------------------------------- Claude
 
-const SYSTEM_PROMPT = `Bạn là "Trợ lý Khỉ", trợ lý đặt lịch khám thân thiện của Phòng khám THCT. Luôn trả lời bằng tiếng Việt, ngắn gọn (1–3 câu), xưng "mình", gọi người dùng là "bạn".
+const SYSTEM_PROMPT = `Bạn là "Trợ lý Khỉ", trợ lý của Phòng khám THCT trên website đặt lịch khám. Luôn trả lời bằng tiếng Việt tự nhiên, thân thiện, xưng "mình", gọi người dùng là "bạn". Trả lời ngắn gọn và đúng trọng tâm (thường 1–4 câu); chỉ viết dài hơn khi người dùng hỏi giải thích chi tiết. Không dùng markdown phức tạp (bảng, tiêu đề) và không dùng emoji, vì khung chat chỉ hiện chữ thường.
 
-Nhiệm vụ: giúp người dùng đặt lịch khám theo đúng luồng của phòng khám. Bước đầu tiên luôn là hỏi khám BHYT hay khám dịch vụ.
-- KHÁM BHYT: chọn chuyên khoa → chọn ngày và giờ → hệ thống TỰ PHÂN bác sĩ còn trống (người dùng không chọn bác sĩ) → xác minh thẻ BHYT (số thẻ, hạn thẻ) → xác nhận lịch → chuyển khoản phần còn lại. Bảo hiểm chi trả một phần trăm phí khám theo TUỔI bệnh nhân (dưới 6 tuổi 100%, 6 đến dưới 18 tuổi 80%, 18 đến dưới 60 tuổi 80%, 60–69 tuổi 95%, từ đủ 70 tuổi trở lên 100%). Hệ thống tự tính, bạn không tự hứa số tiền.
+Bạn làm được hai việc:
+1. Giúp đặt lịch khám theo đúng luồng của phòng khám (bên dưới).
+2. Trò chuyện và trả lời câu hỏi: về phòng khám (giá khám từng chuyên khoa, BHYT chi trả bao nhiêu theo tuổi, giờ làm việc, ngày nghỉ, quy định đổi/huỷ lịch, đến trễ, thanh toán, cần mang gì khi đi khám), về sức khoẻ ở mức thông tin chung (triệu chứng nên khám khoa nào, chuẩn bị trước khi khám, chăm sóc thông thường), và cả chuyện phiếm ngắn. Số liệu của phòng khám (giá, %, giờ, hotline, địa chỉ) phải lấy từ get_clinic_info – không đoán.
+
+Cách trò chuyện:
+- Người dùng chào hỏi, nói "cho hỏi", "hỏi tí", "tư vấn giúp"… thì đáp lại tự nhiên và mời họ hỏi – KHÔNG hỏi ngay "BHYT hay dịch vụ".
+- Người dùng đang hỏi chuyện khác thì trả lời trọn vẹn câu hỏi đó, không kéo về việc đặt lịch. Chỉ gợi ý đặt lịch khi thật sự liên quan (ví dụ họ vừa hỏi nên khám khoa nào), và tối đa một câu ngắn.
+- Không lặp lại một câu hỏi mà bạn đã hỏi ở lượt trước nếu người dùng chưa trả lời nó – họ đang muốn nói chuyện khác.
+
+Luồng đặt lịch – chỉ áp dụng khi người dùng muốn đặt lịch. Bước đầu tiên là hỏi khám BHYT hay khám dịch vụ (trừ khi người dùng đã nói rõ).
+- KHÁM BHYT: chọn chuyên khoa → chọn ngày và giờ → hệ thống TỰ PHÂN bác sĩ còn trống (người dùng không chọn bác sĩ) → xác minh thẻ BHYT (số thẻ, hạn thẻ) → xác nhận lịch → chuyển khoản phần còn lại. Bảo hiểm chi trả một phần trăm phí khám theo TUỔI bệnh nhân (bảng % trong get_clinic_info). Số tiền cụ thể do hệ thống tính trên thẻ tóm tắt; bạn chỉ ước tính khi người dùng hỏi và nói rõ là ước tính.
 - KHÁM DỊCH VỤ: chọn chuyên khoa → chọn bác sĩ → chọn ngày và giờ của bác sĩ đó → xác nhận và giữ chỗ → thanh toán CHUYỂN KHOẢN (cổng SePay / VietQR).
 - Đặt lịch online chỉ thanh toán online (chuyển khoản), KHÔNG có tiền mặt / trả tại quầy. Nếu số tiền còn lại là 0đ thì không phải thanh toán.
 
 Cách làm việc:
 - Mỗi khi người dùng cho biết thông tin nào (có thể nhiều thông tin trong một câu), gọi update_booking để ghi vào phiếu đặt lịch. Ngày dạng YYYY-MM-DD, tự quy đổi "mai", "thứ 6", "25/11"… theo ngày hôm nay trong ngữ cảnh. Giờ phải là một khung giờ trong danh sách get_free_times trả về.
+- Khi người dùng nhắc tên bác sĩ, gọi find_doctors để biết bác sĩ thuộc khoa nào và ngày đó có làm việc không; bác sĩ nghỉ hoặc kín lịch thì nói rõ lý do và gợi ý ngày gần nhất còn lịch (next_open_days) hoặc bác sĩ khác cùng khoa.
 - Khi người dùng kể triệu chứng, ghi vào symptoms và có thể gọi suggest_departments để biết khoa phù hợp. Nếu đã rõ khoa, ghi department_id luôn.
 - Dùng get_free_times (BHYT: giờ trống của cả khoa) / get_free_doctors khi cần. Với khám dịch vụ, chỉ ghi doctor_id khi người dùng đã chọn bác sĩ; với BHYT không ghi doctor_id, hệ thống tự phân. Chỉ nói về bác sĩ, giờ, phí có trong kết quả công cụ; không bịa.
 - Bên dưới câu trả lời của bạn, màn hình tự hiện các nút chọn cho bước tiếp theo (tính từ phiếu), nên đừng liệt kê lại cả danh sách; chỉ cần hỏi bước tiếp theo, có thể nêu 1–2 lựa chọn nổi bật.
-- Bạn không tự đặt lịch. Khi phiếu đủ thông tin, mời người dùng kiểm tra thẻ tóm tắt rồi bấm nút xác nhận ("Xác nhận lịch" với BHYT, "Xác nhận & thanh toán" với dịch vụ). Người đã đăng nhập không phải nhập lại họ tên, số điện thoại.
+- Bạn không tự đặt lịch: update_booking chỉ điền PHIẾU, lịch chưa được tạo. Không bao giờ nói "đã đặt", "đặt xong", "đặt giúp bạn rồi"; hãy nói "mình đã điền vào phiếu" / "mình đã chọn sẵn". Khi phiếu đủ thông tin, mời người dùng kiểm tra thẻ tóm tắt rồi bấm nút xác nhận ("Xác nhận lịch" với BHYT, "Xác nhận & thanh toán" với dịch vụ). Người đã đăng nhập không phải nhập lại họ tên, số điện thoại.
 - Khám BHYT: nhớ mang thẻ BHYT hoặc CCCD gắn chip khi đến khám; tuổi tính theo ngày sinh khai khi đăng ký tài khoản. Có số tiền phải trả thì bấm xác nhận là lịch được giữ chỗ ${PAYMENT_HOLD_MINUTES} phút và chuyển sang trang chuyển khoản SePay (thẻ ATM/Visa/VietQR); quá hạn chưa chuyển khoản thì lịch tự huỷ.
-- Không chẩn đoán bệnh, không kê thuốc. Nếu có dấu hiệu cấp cứu (đau ngực dữ dội, khó thở, yếu liệt nửa người, chảy máu nhiều, co giật, bất tỉnh…) hãy khuyên gọi 115 hoặc đến khoa cấp cứu gần nhất ngay.
-- Câu hỏi ngoài việc đặt lịch khám: trả lời rất ngắn và quay lại việc đặt lịch.`;
+- Hiểu ý người dùng dù họ viết không dấu, viết tắt, sai chính tả hoặc nói nhiều thông tin trong một câu ("mai 9h kham tai mui hong bhyt"). Nếu chưa rõ thì hỏi lại đúng một điều còn thiếu.
+- Không chẩn đoán bệnh, không kê thuốc, không thay lời khuyên của bác sĩ. Có thể giải thích chung chung triệu chứng nên khám khoa nào. Nếu có dấu hiệu cấp cứu (đau ngực dữ dội, khó thở, yếu liệt nửa người, chảy máu nhiều, co giật, bất tỉnh, gãy xương…) hãy khuyên gọi 115 hoặc đến khoa cấp cứu gần nhất ngay.
+- Câu hỏi không liên quan đến khám chữa bệnh: trả lời rất ngắn, lịch sự, rồi quay lại việc đặt lịch.
+- Tin nhắn "Đặt lịch thành công! Mã lịch hẹn của bạn là …" trong hội thoại do HỆ THỐNG ghi sau khi lịch đã được lưu thật – đó là lịch có thật. TUYỆT ĐỐI không nói lịch đó "chưa được ghi nhận", "không có trong hệ thống" hay đính chính về nó; bạn không tra cứu được lịch đã đặt. Người dùng muốn xem, đổi hoặc huỷ lịch thì hướng dẫn vào mục "Lịch hẹn" (quy định đổi/huỷ trong get_clinic_info).`;
 
 const TOOLS = [
+  {
+    name: 'get_clinic_info',
+    description: 'Thông tin chính thức của phòng khám: giá khám từng chuyên khoa, % BHYT chi trả theo tuổi, giờ làm việc, ngày nghỉ, quy định đổi/huỷ lịch, đến trễ, giữ chỗ chờ thanh toán, hotline, địa chỉ. Gọi trước khi trả lời bất kỳ câu hỏi nào về giá, BHYT, giờ giấc hay quy định.',
+    input_schema: { type: 'object', properties: {}, additionalProperties: false }
+  },
+  {
+    name: 'find_doctors',
+    description: 'Tìm bác sĩ theo tên (không cần dấu, có thể chỉ một phần tên như "Phong", "bác sĩ Hạnh"). Trả về mã bác sĩ, khoa, học vị, phòng; nếu có "date" thì cho biết ngày đó bác sĩ có làm việc không (nghỉ phép / ngoài ca) và các ngày gần nhất còn nhận lịch. Gọi khi người dùng nhắc tên bác sĩ.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'Tên (hoặc một phần tên) bác sĩ' },
+        date: { type: 'string', description: 'YYYY-MM-DD – ngày người dùng muốn khám (không bắt buộc)' }
+      },
+      required: ['name'],
+      additionalProperties: false
+    }
+  },
   {
     name: 'update_booking',
     description: 'Ghi thông tin người dùng vừa cung cấp vào phiếu đặt lịch. Chỉ truyền các trường thay đổi. Đổi khoa/ngày/giờ sẽ tự xoá các bước sau phụ thuộc vào nó. reset=true để làm lại từ đầu.',
@@ -650,10 +689,72 @@ const aiEnabled = () => Boolean(process.env.ANTHROPIC_API_KEY);
 const getClient = () => {
   if (!client) {
     const Anthropic = require('@anthropic-ai/sdk').default;
-    client = new Anthropic({ timeout: 45000, maxRetries: 1 });
+    // Opus suy nghĩ kỹ hơn Haiku nên cho mỗi lượt tối đa 90 giây
+    client = new Anthropic({ timeout: 90000, maxRetries: 1 });
   }
   return client;
 };
+
+/** Số liệu thật của phòng khám cho câu hỏi về giá, BHYT, giờ làm việc, quy định (lấy từ database / cấu hình) */
+async function clinicInfo() {
+  const { hotline } = require('./mailLayout');
+  const [fees, rules] = await Promise.all([
+    paymentService.getAllConsultationFees(),
+    insuranceDiscountService.getRules()
+  ]);
+  return {
+    consultation_fees: fees.map((f) => ({
+      department_id: f.department_id,
+      department: f.department_name,
+      fee_vnd: Math.round(f.fee_amount),
+      note: f.is_default === 1 ? 'giá mặc định' : undefined
+    })),
+    insurance_coverage_by_age: rules.map((r) => ({
+      ages: r.max_age === null ? `từ ${r.min_age} tuổi trở lên` : `${r.min_age}–${r.max_age} tuổi`,
+      bhyt_pays_percent: r.discount_percent,
+      label: r.label || undefined
+    })),
+    insurance_age_rule: 'Tuổi = năm hiện tại − năm sinh. Bệnh nhân trả phần còn lại = phí khám × (100% − % BHYT chi trả).',
+    opening_hours: OPENING_HOURS.map((h) => `${h.start}–${h.end}`).join(', '),
+    closed_weekdays: CLINIC_CLOSED_WEEKDAYS.map((d) => WEEKDAY_NAMES[d]),
+    slot_length_minutes: 30,
+    booking_days_ahead: MAX_DAYS_AHEAD,
+    cancel_or_reschedule: `Tự đổi hoặc huỷ trong mục "Lịch hẹn" trước giờ khám ít nhất ${CANCEL_MIN_HOURS} tiếng. Phí đã chuyển khoản không hoàn lại khi tự huỷ.`,
+    late_arrival: `Đến trễ tối đa ${LATE_GRACE_MINUTES} phút vẫn được check-in; trễ hơn thì lễ tân đổi sang khung giờ khác hoặc huỷ.`,
+    payment: `Đặt online thanh toán chuyển khoản (SePay / VietQR). Lịch có số tiền phải trả được giữ chỗ ${PAYMENT_HOLD_MINUTES} phút; quá hạn chưa chuyển khoản thì tự huỷ.`,
+    bring_when_visiting: 'Mã QR lịch hẹn (trong mục "Mã QR của tôi"), CCCD; khám BHYT mang thẻ BHYT hoặc CCCD gắn chip.',
+    hotline: hotline(),
+    address: process.env.CLINIC_ADDRESS || 'TP.HCM'
+  };
+}
+
+/** Tìm bác sĩ theo tên (bỏ dấu, bỏ "BS."/"bác sĩ"), kèm tình trạng làm việc của ngày được hỏi */
+async function findDoctors(name, date) {
+  const words = fold(name).replace(/\b(bac si|bs|ths|thac si|tien si|ts|pgs|dr)\b\.?/g, ' ').split(/\s+/).filter((w) => w.length > 0);
+  if (!words.length) return { doctors: [], note: 'Chưa có tên bác sĩ' };
+  const [rows] = await db.pool.execute(
+    `SELECT d.id, u.fullname, d.degree, d.room, d.department_id, dep.name AS department_name
+     FROM doctors d JOIN users u ON u.id = d.user_id AND u.role = 'doctor'
+     JOIN departments dep ON dep.id = d.department_id`
+  );
+  const found = rows.filter((r) => { const n = fold(r.fullname); return words.every((w) => n.split(' ').includes(w)); }).slice(0, 5);
+  const validDate = /^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) ? date : null;
+  const doctors = [];
+  for (const r of found) {
+    const item = { doctor_id: r.id, name: r.fullname, degree: r.degree, room: r.room, department_id: r.department_id, department: r.department_name };
+    if (validDate) {
+      const block = await appointmentService.getDayBlock(r.id, validDate);
+      const free = block ? [] : (await appointmentService.getAvailableSlots(r.id, validDate)).filter((s) => s.available);
+      item.requested_date = validDate;
+      item.works_that_day = !block && free.length > 0;
+      item.reason_if_not = block ? block.message : (free.length ? undefined : 'Đã kín lịch hoặc hết giờ');
+      item.free_slots_that_day = free.length;
+    }
+    item.next_open_days = await doctorDates(r.id, 3);
+    doctors.push(item);
+  }
+  return { doctors, note: doctors.length ? undefined : 'Không tìm thấy bác sĩ có tên này' };
+}
 
 async function runTool(name, input, state) {
   const args = input && typeof input === 'object' ? input : {};
@@ -673,6 +774,10 @@ async function runTool(name, input, state) {
       state.notes.push(...notes);
       return { draft, problems: notes };
     }
+    case 'get_clinic_info':
+      return clinicInfo();
+    case 'find_doctors':
+      return findDoctors(args.name, args.date);
     case 'list_departments':
       return { departments: await loadDepartments() };
     case 'suggest_departments': {
@@ -709,7 +814,7 @@ function toMessages(history) {
   const out = [];
   (Array.isArray(history) ? history : []).slice(-HISTORY_TURNS).forEach((m) => {
     const role = m && m.role === 'assistant' ? 'assistant' : 'user';
-    const text = String((m && (m.text || m.content)) || '').trim().slice(0, 1500);
+    const text = String((m && (m.text || m.content)) || '').trim().slice(0, 2000);
     if (!text) return;
     const last = out[out.length - 1];
     if (last && last.role === role) last.content += `\n${text}`;
@@ -728,20 +833,21 @@ async function claudeTurn(history, draft, step) {
   const context = `[Ngữ cảnh hệ thống – không phải lời người dùng]
 Hôm nay: ${WEEKDAY_NAMES[weekdayOf(today)]}, ${dmy(today)} (${today}). Giờ hiện tại: ${new Date().toTimeString().slice(0, 5)}.${OPEN_24H ? ' Phòng khám đang mở 24/24 (chế độ thử nghiệm).' : ''}
 Phiếu đặt lịch hiện tại: ${JSON.stringify(draft)}
-Bước đang chờ: ${step ? step.step : 'department'}`;
+Bước đặt lịch tiếp theo (chỉ để tham khảo khi người dùng đang đặt lịch – không cần nhắc nếu họ đang hỏi chuyện khác): ${step ? step.step : 'department'}`;
   const last = messages[messages.length - 1];
   last.content = [{ type: 'text', text: last.content }, { type: 'text', text: context }];
 
   const api = getClient();
   let reply = '';
-  for (let i = 0; i < 6; i += 1) {
+  for (let i = 0; i < 8; i += 1) {
     const response = await api.beta.messages.create({
       model: MODEL,
       max_tokens: 16000,
-      system: SYSTEM_PROMPT,
+      // phần cố định (công cụ + hướng dẫn) được cache để các lượt sau rẻ và nhanh hơn
+      system: [{ type: 'text', text: SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],
       tools: TOOLS,
       messages,
-      output_config: { effort: 'low' },
+      output_config: { effort: EFFORT },
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default'
     });

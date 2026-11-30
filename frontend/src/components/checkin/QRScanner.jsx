@@ -246,7 +246,7 @@ const QRScanner = () => {
         } else if (name === 'NotReadableError' || /in use|could not start|notreadable/i.test(text)) {
           message = 'Camera đang được ứng dụng khác sử dụng (Zoom, Meet, Camera...). Đóng ứng dụng đó rồi thử lại.';
         } else if (!window.isSecureContext) {
-          message = 'Camera chỉ hoạt động trên localhost hoặc https. Hãy mở bằng http://localhost:3000.';
+          message = 'Camera chỉ hoạt động khi trang mở bằng https (trên máy chạy thử: localhost). Hãy mở trang bằng địa chỉ https://… của phòng khám.';
         }
         setError(message);
         setScanning(false);

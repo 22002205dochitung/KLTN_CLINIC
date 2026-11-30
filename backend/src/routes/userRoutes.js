@@ -87,6 +87,14 @@ router.put('/profile',
  * - 5.5: Require old password verification for password changes
  * - 5.3: Hash new password before storage
  */
+/**
+ * Xác minh email từ trang Hồ sơ (tài khoản đã đăng nhập, email chưa xác minh)
+ * POST /api/users/profile/verify-email/send      gửi mã 6 số tới email của tài khoản
+ * POST /api/users/profile/verify-email/confirm   { code }
+ */
+router.post('/profile/verify-email/send', verifyToken, authRateLimit, userController.sendEmailVerification);
+router.post('/profile/verify-email/confirm', verifyToken, authRateLimit, userController.confirmEmailVerification);
+
 router.put('/change-password',
     verifyToken, // Validates Requirements 8.1, 8.3, 8.4
     authRateLimit, // Strict rate limit for password changes

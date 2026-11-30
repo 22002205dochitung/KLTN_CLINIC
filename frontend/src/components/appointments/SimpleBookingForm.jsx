@@ -400,7 +400,7 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
   if (!user) {
     return (
       <div className={`simple-booking-form ${isModal ? 'modal-style' : ''}`}>
-        {isModal && <button className="btn-close-modal" onClick={onClose}>✕</button>}
+        {isModal && <button type="button" className="btn-close-modal btn-close-text" onClick={onClose} aria-label="Đóng">Đóng</button>}
         <div className="booking-login-gate">
           <div className="booking-login-icon" aria-hidden="true"><Icon name="lock" size="1em" className="ic-inline" /></div>
           <h2>Đăng nhập để đặt lịch khám</h2>
@@ -535,7 +535,7 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
   return (
     <div className={`simple-booking-form ${isModal ? 'modal-style' : ''}`}>
       {isModal && (
-        <button className="btn-close-modal" onClick={onClose}>✕</button>
+        <button type="button" className="btn-close-modal btn-close-text" onClick={onClose} aria-label="Đóng">Đóng</button>
       )}
 
       <div className="booking-container">

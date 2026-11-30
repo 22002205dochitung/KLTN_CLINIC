@@ -55,6 +55,9 @@ router.put('/:id/reexamination', doctorOnly, medicalRecordsController.updateReex
  */
 router.get('/patient/history', patientOnly, medicalRecordsController.getPatientMedicalHistory);
 
+/** GET /api/medical-records/patient/me – hồ sơ y tế điện tử của chính bệnh nhân (thông tin, lịch sử khám, đơn thuốc) */
+router.get('/patient/me', patientOnly, medicalRecordsController.getPatientRecordsByReceptionist);
+
 // ============================================
 // Shared Endpoints (Multiple Roles)
 // ============================================

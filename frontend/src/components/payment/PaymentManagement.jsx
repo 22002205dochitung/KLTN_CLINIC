@@ -16,6 +16,7 @@ import './PaymentManagement.css';
 import InsuranceDiscountTab from './InsuranceDiscountTab';
 
 import Icon from '../common/Icon';
+import ModalBrand from '../common/ModalBrand';
 /**
  * PaymentManagement - Quản lý thanh toán (Admin)
  * Tabs: Doanh thu · Giao dịch · Bảng giá khám
@@ -134,22 +135,24 @@ const RevenueTab = () => {
 
   useEffect(() => {
     let cancelled = false;
-    (async () => {
+    const fetchStats = async (quiet) => {
       try {
-        setLoading(true);
-        setError('');
+        if (!quiet) { setLoading(true); setError(''); }
         const [start_date, end_date] = range.value;
         const res = await paymentApi.get('/admin/payments/revenue', {
           params: { start_date: start_date || undefined, end_date: end_date || undefined }
         });
         if (!cancelled) setStats(res.data);
       } catch (err) {
-        if (!cancelled) setError(getErrorMessage(err, 'Không thể tải thống kê doanh thu'));
+        if (!cancelled && !quiet) setError(getErrorMessage(err, 'Không thể tải thống kê doanh thu'));
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled && !quiet) setLoading(false);
       }
-    })();
-    return () => { cancelled = true; };
+    };
+    fetchStats(false);
+    // revenue goes up by itself when a bank transfer is confirmed through SePay
+    const poll = setInterval(() => { if (!document.hidden) fetchStats(true); }, 10000);
+    return () => { cancelled = true; clearInterval(poll); };
   }, [range]);
 
   const byType = useMemo(() => {
@@ -363,16 +366,16 @@ const TransactionsTab = () => {
     return params;
   }, [range, filters]);
 
-  const load = useCallback(async () => {
+  // quiet = background refresh: no spinner, keep the list on screen if it fails
+  const load = useCallback(async (quiet = false) => {
     try {
-      setLoading(true);
-      setError('');
+      if (!quiet) { setLoading(true); setError(''); }
       const res = await paymentApi.get('/admin/payments', { params: buildParams({ page, limit: 20 }) });
       setResult(res.data);
     } catch (err) {
-      setError(getErrorMessage(err, 'Không thể tải danh sách giao dịch'));
+      if (!quiet) setError(getErrorMessage(err, 'Không thể tải danh sách giao dịch'));
     } finally {
-      setLoading(false);
+      if (!quiet) setLoading(false);
     }
   }, [buildParams, page]);
 
@@ -428,8 +431,10 @@ const TransactionsTab = () => {
   };
 
   useEffect(() => {
-    const timer = setTimeout(load, 250);
-    return () => clearTimeout(timer);
+    const timer = setTimeout(() => load(), 250);
+    // new transfers confirmed automatically through SePay show up without a manual refresh
+    const poll = setInterval(() => { if (!document.hidden) load(true); }, 5000);
+    return () => { clearTimeout(timer); clearInterval(poll); };
   }, [load]);
 
   const setFilter = (key, value) => {
@@ -600,11 +605,12 @@ const TransactionsTab = () => {
 
 const FeesTab = () => {
   const [fees, setFees] = useState([]);
-  const [drafts, setDrafts] = useState({});
-  const [saving, setSaving] = useState(null);
+  const [defaultFee, setDefaultFee] = useState(150000);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [dialog, setDialog] = useState(null); // { mode: 'add' | 'edit', fee? }
+  const [deleting, setDeleting] = useState(null);
 
   const load = useCallback(async () => {
     try {
@@ -612,7 +618,7 @@ const FeesTab = () => {
       setError('');
       const res = await paymentApi.get('/consultation-fees');
       setFees(res.data.data || []);
-      setDrafts({});
+      if (res.data.default_fee) setDefaultFee(Number(res.data.default_fee));
     } catch (err) {
       setError(getErrorMessage(err, 'Không thể tải bảng giá khám'));
     } finally {
@@ -622,23 +628,22 @@ const FeesTab = () => {
 
   useEffect(() => { load(); }, [load]);
 
-  const save = async (fee) => {
-    const value = Number(drafts[fee.department_id]);
-    if (!value || value <= 0) {
-      setError('Giá khám phải lớn hơn 0');
-      return;
-    }
+  const configured = fees.filter((f) => f.is_default !== 1);
+  const missing = fees.filter((f) => f.is_default === 1);
+
+  const remove = async (fee) => {
+    if (!window.confirm(`Xoá giá khám của ${fee.department_name}?\nChuyên khoa này sẽ dùng giá mặc định ${formatCurrency(defaultFee)} cho tới khi bạn đặt giá mới.`)) return;
     try {
-      setSaving(fee.department_id);
+      setDeleting(fee.department_id);
       setError('');
       setMessage('');
-      await paymentApi.put(`/consultation-fees/${fee.department_id}`, { fee_amount: value });
-      setMessage(`Đã cập nhật giá khám ${fee.department_name}: ${formatCurrency(value)}`);
+      await paymentApi.delete(`/consultation-fees/${fee.department_id}`);
+      setMessage(`Đã xoá giá khám ${fee.department_name} – đang dùng giá mặc định ${formatCurrency(defaultFee)}`);
       await load();
     } catch (err) {
-      setError(getErrorMessage(err, 'Không thể cập nhật giá khám'));
+      setError(getErrorMessage(err, 'Không thể xoá giá khám'));
     } finally {
-      setSaving(null);
+      setDeleting(null);
     }
   };
 
@@ -646,9 +651,16 @@ const FeesTab = () => {
 
   return (
     <>
-      <p className="cashier-subtitle pm-fees-note">
-        Giá mới áp dụng từ hôm nay cho các lịch hẹn đặt sau thời điểm cập nhật. Giá cũ được lưu lại trong lịch sử.
-      </p>
+      <div className="pm-fees-bar">
+        <p className="cashier-subtitle pm-fees-note">
+          Giá mới áp dụng từ hôm nay cho các lịch hẹn đặt sau thời điểm cập nhật. Giá cũ được lưu lại trong lịch sử.
+          Chuyên khoa chưa có giá riêng dùng giá mặc định {formatCurrency(defaultFee)}.
+        </p>
+        <button type="button" className="cashier-btn cashier-btn-primary" onClick={() => setDialog({ mode: 'add' })} disabled={missing.length === 0}
+          title={missing.length === 0 ? 'Mọi chuyên khoa đã có giá khám' : 'Đặt giá khám cho chuyên khoa chưa có giá'}>
+          + Thêm giá khám
+        </button>
+      </div>
       {message && <div className="cashier-alert cashier-alert-success">✓ {message}</div>}
       {error && <div className="cashier-alert cashier-alert-error"><Icon name="alert" size="1em" className="ic-inline" /> {error}</div>}
       <div className="cashier-table-wrap">
@@ -656,53 +668,127 @@ const FeesTab = () => {
           <thead>
             <tr>
               <th>Chuyên khoa</th>
+              <th>Mô tả</th>
               <th>Áp dụng từ</th>
-              <th className="num">Giá hiện tại</th>
-              <th className="num">Giá mới (VNĐ)</th>
+              <th className="num">Giá khám</th>
               <th />
             </tr>
           </thead>
           <tbody>
-            {fees.map((fee) => {
-              const draft = drafts[fee.department_id];
-              const changed = draft !== undefined && draft !== '' && Number(draft) !== Number(fee.fee_amount);
-              return (
-                <tr key={fee.department_id}>
-                  <td>
-                    <div className="cell-main">{fee.department_name}</div>
-                    {fee.is_default === 1 && <div className="cell-sub">Chưa cấu hình – đang dùng giá mặc định</div>}
-                  </td>
-                  <td>{fee.effective_from ? formatDate(fee.effective_from) : '—'}</td>
-                  <td className="num strong">{formatCurrency(fee.fee_amount)}</td>
-                  <td className="num">
-                    <input
-                      type="number"
-                      min="0"
-                      step="10000"
-                      className="cashier-input cashier-price"
-                      placeholder={String(Math.round(fee.fee_amount))}
-                      value={draft ?? ''}
-                      onChange={(e) => setDrafts((d) => ({ ...d, [fee.department_id]: e.target.value }))}
-                      onKeyDown={(e) => e.key === 'Enter' && changed && save(fee)}
-                      aria-label={`Giá mới ${fee.department_name}`}
-                    />
-                  </td>
-                  <td className="actions">
-                    <button
-                      className="cashier-btn cashier-btn-primary cashier-btn-sm"
-                      disabled={!changed || saving !== null}
-                      onClick={() => save(fee)}
-                    >
-                      {saving === fee.department_id ? 'Đang lưu…' : 'Lưu'}
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
+            {configured.map((fee) => (
+              <tr key={fee.department_id}>
+                <td><div className="cell-main">{fee.department_name}</div></td>
+                <td className="cell-sub">{fee.description || '—'}</td>
+                <td>{fee.effective_from ? formatDate(fee.effective_from) : '—'}</td>
+                <td className="num strong">{formatCurrency(fee.fee_amount)}</td>
+                <td className="actions">
+                  <button type="button" className="cashier-btn cashier-btn-secondary cashier-btn-sm" onClick={() => setDialog({ mode: 'edit', fee })}>Sửa</button>{' '}
+                  <button type="button" className="cashier-btn cashier-btn-danger cashier-btn-sm" disabled={deleting !== null} onClick={() => remove(fee)}>
+                    {deleting === fee.department_id ? 'Đang xoá…' : 'Xoá'}
+                  </button>
+                </td>
+              </tr>
+            ))}
+            {missing.map((fee) => (
+              <tr key={fee.department_id} className="pm-fee-missing">
+                <td><div className="cell-main">{fee.department_name}</div></td>
+                <td className="cell-sub">Chưa có giá riêng – đang dùng giá mặc định</td>
+                <td>—</td>
+                <td className="num">{formatCurrency(defaultFee)}</td>
+                <td className="actions">
+                  <button type="button" className="cashier-btn cashier-btn-primary cashier-btn-sm" onClick={() => setDialog({ mode: 'add', fee })}>Thêm giá</button>
+                </td>
+              </tr>
+            ))}
+            {fees.length === 0 && (
+              <tr><td colSpan="5" className="cashier-empty">Chưa có chuyên khoa nào</td></tr>
+            )}
           </tbody>
         </table>
       </div>
+      {dialog && (
+        <FeeDialog
+          mode={dialog.mode}
+          fee={dialog.fee}
+          choices={missing}
+          onClose={() => setDialog(null)}
+          onSaved={(text) => { setDialog(null); setMessage(text); setError(''); load(); }}
+        />
+      )}
     </>
+  );
+};
+
+/** Thêm giá (chọn chuyên khoa chưa có giá) hoặc sửa giá đang áp dụng */
+const FeeDialog = ({ mode, fee, choices, onClose, onSaved }) => {
+  const adding = mode === 'add';
+  const [departmentId, setDepartmentId] = useState(fee ? String(fee.department_id) : (choices[0] ? String(choices[0].department_id) : ''));
+  const [amount, setAmount] = useState(adding ? '' : String(Math.round(fee.fee_amount)));
+  const [description, setDescription] = useState(adding ? '' : (fee.description || ''));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const deptName = (fee && fee.department_name) || (choices.find((c) => String(c.department_id) === departmentId) || {}).department_name || '';
+
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    const value = Number(amount);
+    if (!departmentId) { setError('Hãy chọn chuyên khoa'); return; }
+    if (!Number.isFinite(value) || value <= 0) { setError('Giá khám phải lớn hơn 0'); return; }
+    if (value % 1000 !== 0) { setError('Giá khám nên là bội số của 1.000đ'); return; }
+    try {
+      setSaving(true);
+      setError('');
+      await paymentApi.put(`/consultation-fees/${departmentId}`, { fee_amount: value, description: description.trim() || undefined });
+      onSaved(`${adding ? 'Đã thêm' : 'Đã cập nhật'} giá khám ${deptName}: ${formatCurrency(value)}`);
+    } catch (err) {
+      setError(getErrorMessage(err, 'Không thể lưu giá khám'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="cashier-modal-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <form className="cashier-modal" role="dialog" aria-modal="true" aria-label={adding ? 'Thêm giá khám' : `Sửa giá khám ${deptName}`} onSubmit={submit}>
+        <ModalBrand />
+        <div className="cashier-modal-header">
+          <h2>{adding ? 'Thêm giá khám' : `Sửa giá khám: ${deptName}`}</h2>
+          <button type="button" className="cashier-modal-close btn-close-text" onClick={onClose} aria-label="Đóng">Đóng</button>
+        </div>
+        <div className="cashier-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {adding && !fee ? (
+            <label className="cashier-label">Chuyên khoa
+              <select className="cashier-input" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} required>
+                {choices.map((c) => <option key={c.department_id} value={c.department_id}>{c.department_name}</option>)}
+              </select>
+            </label>
+          ) : (
+            <div className="cashier-label">Chuyên khoa <b style={{ fontSize: 15 }}>{deptName}</b></div>
+          )}
+          <label className="cashier-label">Giá khám (VNĐ)
+            <input className="cashier-input" type="number" min="1000" step="1000" required autoFocus value={amount}
+              onChange={(e) => setAmount(e.target.value)} placeholder="VD: 200000" />
+            {Number(amount) > 0 && <small style={{ color: '#0f766e' }}>= {formatCurrency(Number(amount))}</small>}
+          </label>
+          <label className="cashier-label">Mô tả (không bắt buộc)
+            <input className="cashier-input" maxLength={255} value={description} onChange={(e) => setDescription(e.target.value)}
+              placeholder={deptName ? `Phí khám ${deptName}` : 'Phí khám chuyên khoa'} />
+          </label>
+          {!adding && <small className="cashier-subtitle">Giá mới áp dụng từ hôm nay; lịch đã đặt trước đó giữ giá cũ.</small>}
+          {error && <div className="cashier-alert cashier-alert-error">{error}</div>}
+        </div>
+        <div className="cashier-modal-footer">
+          <button type="button" className="cashier-btn cashier-btn-secondary" onClick={onClose} disabled={saving}>Huỷ</button>
+          <button type="submit" className="cashier-btn cashier-btn-primary" disabled={saving}>{saving ? 'Đang lưu…' : adding ? 'Thêm giá' : 'Lưu thay đổi'}</button>
+        </div>
+      </form>
+    </div>
   );
 };
 

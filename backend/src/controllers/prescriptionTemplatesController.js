@@ -82,7 +82,7 @@ const withDoctor = (handler) => async (req, res) => {
       return fail(res, 409, 'TEMPLATE_EXISTS', 'Bạn đã có đơn mẫu cùng tên');
     }
     if (error.code === 'ER_NO_SUCH_TABLE') {
-      return fail(res, 500, 'MIGRATION_MISSING', 'Chưa chạy database/prescription_templates.sql');
+      return fail(res, 500, 'MIGRATION_MISSING', 'Database chưa có bảng đơn thuốc mẫu – hãy nhập database/kltn_clinic.sql');
     }
     console.error('Prescription template error:', error);
     return fail(res, 500, 'INTERNAL_ERROR', 'Lỗi server khi xử lý đơn thuốc mẫu');

@@ -27,7 +27,8 @@ const otpError = (code, message, status = 400, extra = {}) => Object.assign(new 
 
 const MAIL_TEXT = {
   register: { subject: 'THCT Clinic – Mã xác thực đăng ký tài khoản', what: 'xác thực đăng ký tài khoản' },
-  reset: { subject: 'THCT Clinic – Mã đặt lại mật khẩu', what: 'đặt lại mật khẩu' }
+  reset: { subject: 'THCT Clinic – Mã đặt lại mật khẩu', what: 'đặt lại mật khẩu' },
+  verify: { subject: 'THCT Clinic – Mã xác minh email', what: 'xác minh email', label: 'Xác minh email', screen: 'trang Hồ sơ' }
 };
 
 /** Create a code for the user and send it. Returns { delivery: 'email' | 'demo', devCode? } */
@@ -61,13 +62,13 @@ const issue = async (user, purpose = 'register') => {
     subject: mail.subject,
     text: `Xin chào ${user.fullname || ''},\n\nMã ${mail.what} THCT Clinic của bạn là: ${code}\n\nMã có hiệu lực ${OTP_TTL_MINUTES} phút. Không chia sẻ mã này cho bất kỳ ai, kể cả nhân viên phòng khám.\nNếu bạn không thực hiện yêu cầu này, hãy bỏ qua email.\n\nTHCT Clinic`,
     html: layout({
-      label: purpose === 'reset' ? 'Đặt lại mật khẩu' : 'Xác nhận email đăng ký',
+      label: mail.label || (purpose === 'reset' ? 'Đặt lại mật khẩu' : 'Xác nhận email đăng ký'),
       bodyHtml: `<p style="margin:0 0 6px">Xin chào <b>${esc(user.fullname || '')}</b>,</p>
         <p style="margin:0 0 14px">Mã ${esc(mail.what)} THCT Clinic của bạn là:</p>
         <div style="text-align:center;margin:0 0 14px">
           <span style="display:inline-block;padding:12px 22px;background:#ecfaf7;border:1px dashed #108578;border-radius:12px;font-size:30px;font-weight:bold;letter-spacing:8px;color:#0b5f57">${code}</span>
         </div>
-        <p style="margin:0 0 6px">Mã có hiệu lực <b>${OTP_TTL_MINUTES} phút</b>. Nhập mã này vào màn hình ${purpose === 'reset' ? 'đặt lại mật khẩu' : 'đăng ký'} để tiếp tục.</p>
+        <p style="margin:0 0 6px">Mã có hiệu lực <b>${OTP_TTL_MINUTES} phút</b>. Nhập mã này vào ${mail.screen || `màn hình ${purpose === 'reset' ? 'đặt lại mật khẩu' : 'đăng ký'}`} để tiếp tục.</p>
         <p style="margin:0;color:#b91c1c;font-size:13.5px">Không chia sẻ mã này cho bất kỳ ai, kể cả nhân viên phòng khám. Nếu bạn không thực hiện yêu cầu này, hãy bỏ qua email.</p>`
     })
   });
@@ -122,4 +123,15 @@ const verifyReset = async (email, code) => {
   return user;
 };
 
-module.exports = { isEnabled, issue, verify, verifyReset, OTP_TTL_MINUTES };
+/** Người dùng đã đăng nhập xác minh email của mình từ trang Hồ sơ (mã gửi với purpose 'verify') */
+const verifyProfileEmail = async (userId, code) => {
+  if (!/^\d{6}$/.test(String(code || '').trim())) throw otpError('OTP_INVALID', 'Mã xác minh gồm 6 chữ số');
+  const [[user]] = await pool.execute('SELECT id, email, fullname, email_verified FROM users WHERE id = ?', [userId]);
+  if (!user) throw otpError('OTP_INVALID', 'Không tìm thấy tài khoản', 404);
+  if (Number(user.email_verified) === 1) return { alreadyVerified: true };
+  await consume(user, code, 'verify');
+  await pool.execute('UPDATE users SET email_verified = 1 WHERE id = ?', [user.id]);
+  return { verified: true };
+};
+
+module.exports = { isEnabled, issue, verify, verifyReset, verifyProfileEmail, OTP_TTL_MINUTES };

@@ -22,9 +22,9 @@ const patientCode = (id) => `BN${String(id).padStart(6, '0')}`;
  *   Đơn thuốc   – medicines grouped by visit
  * Props: patient, records, prescriptions, loading, onOpenRecord(id)
  */
-const PatientProfileCard = ({ patient, records = [], prescriptions = [], loading = false, onOpenRecord }) => {
+const PatientProfileCard = ({ patient, records = [], prescriptions = [], loading = false, onOpenRecord, self = false }) => {
   const [tab, setTab] = useState('info');
-  const [showPhone, setShowPhone] = useState(false);
+  const [showPhone, setShowPhone] = useState(self); // bệnh nhân xem hồ sơ của mình: hiện đủ số
   if (!patient) return null;
 
   const age = ageOf(patient.date_of_birth);
@@ -99,7 +99,7 @@ const PatientProfileCard = ({ patient, records = [], prescriptions = [], loading
       {tab === 'history' && (
         <div role="tabpanel">
           {loading ? <p className="ppc-empty">Đang tải…</p> : records.length === 0 ? (
-            <p className="ppc-empty">Bệnh nhân chưa có lần khám nào.</p>
+            <p className="ppc-empty">{self ? 'Bạn chưa có lần khám nào.' : 'Bệnh nhân chưa có lần khám nào.'}</p>
           ) : (
             <div className="ppc-table-wrap">
               <table className="ppc-table">
@@ -128,7 +128,7 @@ const PatientProfileCard = ({ patient, records = [], prescriptions = [], loading
       {tab === 'rx' && (
         <div role="tabpanel">
           {loading ? <p className="ppc-empty">Đang tải…</p> : visits.length === 0 ? (
-            <p className="ppc-empty">Bệnh nhân chưa có đơn thuốc nào.</p>
+            <p className="ppc-empty">{self ? 'Bạn chưa có đơn thuốc nào.' : 'Bệnh nhân chưa có đơn thuốc nào.'}</p>
           ) : visits.map((v) => (
             <div className="ppc-rx" key={v.id}>
               <div className="ppc-rx-head">

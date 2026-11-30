@@ -22,6 +22,7 @@ const { globalRateLimit } = require('../middleware/rateLimitMiddleware');
  *   GET  /admin/payments
  * Admin:
  *   PUT  /consultation-fees/:departmentId
+ *   DELETE /consultation-fees/:departmentId
  *   GET  /admin/payments/revenue
  *   POST /admin/payments/:id/refund
  */
@@ -64,6 +65,7 @@ router.get('/admin/payments', ...cashier, paymentController.getAllTransactions);
 
 // ============ ADMIN ============
 router.put('/consultation-fees/:departmentId', ...adminOnly, paymentController.updateConsultationFee);
+router.delete('/consultation-fees/:departmentId', ...adminOnly, paymentController.deleteConsultationFee);
 router.get('/admin/payments/revenue', ...adminOnly, paymentController.getRevenueStatistics);
 router.post('/admin/payments/:id/refund', ...adminOnly, paymentController.refundTransaction);
 

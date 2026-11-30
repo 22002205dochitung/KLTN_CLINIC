@@ -27,6 +27,45 @@ class UserController {
      * - 9.1: WHEN người dùng đã đăng nhập truy cập profile, 
      *   THE Authentication_System SHALL hiển thị thông tin cá nhân (trừ mật khẩu)
      */
+    /** POST /api/users/profile/verify-email/send – gửi mã xác minh tới email của tài khoản đang đăng nhập */
+    async sendEmailVerification(req, res) {
+        try {
+            const otpService = require('../services/otpService');
+            const user = await queryFirst('SELECT id, email, fullname, email_verified FROM users WHERE id = ?', [req.user.id]);
+            if (!user) return res.status(404).json({ success: false, error: { code: 'USER_NOT_FOUND', message: 'Không tìm thấy tài khoản' } });
+            if (Number(user.email_verified) === 1) {
+                return res.json({ success: true, alreadyVerified: true, message: 'Email đã được xác minh' });
+            }
+            const otp = await otpService.issue(user, 'verify');
+            res.json({
+                success: true,
+                message: `Đã gửi mã xác minh 6 số tới ${user.email}. Mã có hiệu lực ${otp.ttlMinutes} phút.`,
+                otp
+            });
+        } catch (error) {
+            if (error.status) {
+                return res.status(error.status).json({ success: false, error: { code: error.code, message: error.message, retryAfter: error.retryAfter } });
+            }
+            console.error('Send email verification error:', error);
+            res.status(500).json({ success: false, error: { code: 'INTERNAL_ERROR', message: 'Không thể gửi email xác minh' } });
+        }
+    }
+
+    /** POST /api/users/profile/verify-email/confirm { code } */
+    async confirmEmailVerification(req, res) {
+        try {
+            const otpService = require('../services/otpService');
+            const result = await otpService.verifyProfileEmail(req.user.id, req.body?.code);
+            res.json({ success: true, message: result.alreadyVerified ? 'Email đã được xác minh trước đó' : 'Xác minh email thành công' });
+        } catch (error) {
+            if (error.status) {
+                return res.status(error.status).json({ success: false, error: { code: error.code, message: error.message } });
+            }
+            console.error('Confirm email verification error:', error);
+            res.status(500).json({ success: false, error: { code: 'INTERNAL_ERROR', message: 'Không thể xác minh email' } });
+        }
+    }
+
     async getProfile(req, res) {
         try {
             const user = req.user; // Set by authMiddleware

@@ -490,3 +490,14 @@
   color: #475569;
   font-size: 13px;
 }
+
+/* Thẻ chức năng trên dashboard: tối giản – một màu thương hiệu, viền trên không màu */
+.app .dashboard-card,
+.app .dashboard-card:hover { border-top: 1px solid var(--line); }
+.app .dashboard-card:hover { border-color: var(--brand-600); }
+.app .dashboard-card .card-icon {
+  display: grid; place-items: center;
+  background: #f1f7f6; color: #0f766e;
+  border: 1px solid #e1eeec;
+}
+.app .dashboard-card:hover .card-icon { background: #0f766e; color: #fff; border-color: #0f766e; }

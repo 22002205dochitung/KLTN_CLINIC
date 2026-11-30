@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { API_BASE } from '../../config/api';
 import Icon from '../common/Icon';
+import ModalBrand from '../common/ModalBrand';
 
 const auth = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem('auth_token')}` } });
 const dmy = (ymd) => (ymd ? String(ymd).slice(0, 10).split('-').reverse().join('/') : '');
@@ -95,6 +96,7 @@ const CheckinActionPanel = ({ issue, onCheckIn, onClose }) => {
   return (
     <div className="ck-action" role="dialog" aria-modal="true" aria-labelledby="ck-action-title">
       <div className="ck-action-box">
+        <ModalBrand />
         <h2 id="ck-action-title">
           <Icon name={late ? 'clock' : 'idCard'} size="1em" className="ic-inline" />
           {late ? ' Bệnh nhân đến trễ' : ' Xác minh thông tin BHYT'}

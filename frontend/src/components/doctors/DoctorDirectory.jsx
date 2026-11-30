@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
+import DoctorAvatar from '../common/DoctorAvatar';
 import { API_BASE } from '../../config/api';
 import './DoctorDirectory.css';
 
 import Icon from '../common/Icon';
+import ModalBrand from '../common/ModalBrand';
 const pad = (n) => String(n).padStart(2, '0');
 const dm = (ymd) => { const [, m, d] = ymd.split('-'); return `${d}/${m}`; };
 const initials = (name) => String(name || '').replace(/^(ThS\.)?\s*BS\.\s*/i, '').split(/\s+/).slice(-2).map((w) => w[0]).join('').toUpperCase();
@@ -85,7 +87,7 @@ const DoctorDirectory = ({ onBook, initialQuery = '', initialDepartmentId = '' }
         {doctors.map((d) => (
           <article key={d.id} className="dd-card">
             <div className="dd-card-top">
-              <div className="dd-avatar" aria-hidden="true">{initials(d.name)}</div>
+              <DoctorAvatar className="dd-avatar" doctorId={d.id} version={d.photo_version} name={d.name} fallback={initials(d.name)} />
               <div>
                 <h2>{d.name}</h2>
                 <div className="dd-sub">{d.degree}</div>
@@ -136,13 +138,14 @@ const DoctorProfile = ({ id, onClose, onBook }) => {
   return (
     <div className="dd-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="dd-modal" role="dialog" aria-modal="true" aria-label={d ? d.name : 'Thông tin bác sĩ'}>
-        <button type="button" className="dd-close" onClick={onClose} aria-label="Đóng">×</button>
+        <ModalBrand />
+        <button type="button" className="dd-close btn-close-text" onClick={onClose} aria-label="Đóng">Đóng</button>
         {error && <div className="dd-error">{error}</div>}
         {!data && !error && <div className="dd-muted">Đang tải…</div>}
         {d && (
           <>
             <div className="dd-card-top">
-              <div className="dd-avatar is-big" aria-hidden="true">{initials(d.name)}</div>
+              <DoctorAvatar className="dd-avatar is-big" doctorId={d.id} version={d.photo_version} name={d.name} fallback={initials(d.name)} />
               <div>
                 <h2>{d.name}</h2>
                 <div className="dd-sub">{d.degree}{d.experience_years !== null ? ` · ${d.experience_years} năm kinh nghiệm` : ''}</div>

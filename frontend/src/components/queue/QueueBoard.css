@@ -549,3 +549,50 @@ body.is-queue-board .install-banner {
     max-width: 170px;
   }
 }
+
+/* ===== Bố cục hàng ngang: mỗi bác sĩ 1 dòng, tiết kiệm diện tích ===== */
+.qb-grid {
+  grid-template-columns: 1fr;
+  gap: 10px;
+  padding: 16px 20px;
+}
+.qb-card {
+  display: grid;
+  grid-template-columns: minmax(320px, 1.4fr) minmax(220px, 1fr) minmax(260px, 2.2fr) auto;
+  align-items: stretch;
+  border-radius: 14px;
+}
+.qb-doctor { padding: 10px 14px; }
+.qb-room { min-width: 64px; padding: 3px 8px; font-size: 10px; }
+.qb-room b { font-size: 26px; }
+.qb-doctor-name { font-size: 19px; line-height: 1.2; }
+.qb-dept { font-size: 13px; }
+
+.qb-serving {
+  display: flex; flex-direction: column; justify-content: center; align-items: center;
+  padding: 6px 14px; background: linear-gradient(90deg, #1f8f84 0%, #2b7fb8 100%);
+}
+.qb-serving .qb-label { font-size: 11px; letter-spacing: 1.5px; }
+.qb-number { font-size: 52px; }
+.qb-name { font-size: 18px; line-height: 1.2; }
+.qb-idle { padding: 6px 0; font-size: 16px; text-align: center; }
+
+.qb-next { display: flex; flex-direction: column; justify-content: center; padding: 8px 14px; min-width: 0; }
+.qb-next .qb-label { font-size: 11px; letter-spacing: 1.5px; }
+.qb-next ol { flex-direction: row; flex-wrap: wrap; margin-top: 6px; gap: 6px; }
+.qb-next li { padding: 4px 10px; font-size: 16px; gap: 8px; }
+.qb-next li b { min-width: 0; font-size: 19px; }
+.qb-none { padding: 2px 0; font-size: 16px; }
+.qb-missed { margin-top: 6px; }
+
+.qb-stats {
+  flex-direction: column; justify-content: center; gap: 4px;
+  padding: 8px 16px; border-top: 0; border-left: 1px solid #6ba3d9;
+  font-size: 14px; white-space: nowrap;
+}
+
+/* màn hình hẹp (điện thoại): quay về dạng thẻ dọc */
+@media (max-width: 900px) {
+  .qb-card { grid-template-columns: 1fr; }
+  .qb-stats { flex-direction: row; justify-content: space-between; border-left: 0; border-top: 1px solid #6ba3d9; }
+}

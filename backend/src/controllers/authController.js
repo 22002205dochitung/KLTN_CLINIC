@@ -561,9 +561,12 @@ class AuthController {
             // Log logout event for audit purposes
             console.log(`User logout: ${user.email} (ID: ${user.userId}) at ${new Date().toISOString()}`);
 
-            // Optional: Add token to blacklist table for enhanced security
-            // This would require storing the JTI (JWT ID) in a blacklist table
-            // For MVP implementation, client-side token removal is sufficient
+            // Thu hồi token hiện tại: dùng lại sau khi đăng xuất sẽ bị từ chối (TOKEN_REVOKED)
+            await require('../services/tokenRevocation').revoke({
+                jti: user.jti,
+                userId: user.userId,
+                exp: req.tokenExp
+            });
 
             res.json({
                 success: true,
@@ -834,7 +837,7 @@ class AuthController {
 
             // Get complete user information from database
             const userProfile = await queryFirst(
-                'SELECT id as user_id, fullname as full_name, email, phone, date_of_birth, role, created_at, last_login FROM users WHERE id = ?',
+                'SELECT id as user_id, fullname as full_name, email, phone, date_of_birth, role, created_at, last_login, email_verified, updated_at FROM users WHERE id = ?',
                 [user.userId]
             );
 
@@ -858,7 +861,9 @@ class AuthController {
                     dateOfBirth: userProfile.date_of_birth,
                     role: userProfile.role,
                     createdAt: userProfile.created_at,
-                    lastLogin: userProfile.last_login
+                    lastLogin: userProfile.last_login,
+                    updatedAt: userProfile.updated_at,
+                    emailVerified: Number(userProfile.email_verified) === 1
                 }
             });
 

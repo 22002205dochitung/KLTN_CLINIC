@@ -12,17 +12,17 @@ echo [1/3] Build giao dien...
 call npm --prefix frontend run build
 if errorlevel 1 (echo Build that bai & pause & exit /b 1)
 
-echo [2/3] Xuat database...
-"C:\xampp\mysql\bin\mysqldump.exe" -u root -P 3307 -h 127.0.0.1 --single-transaction --default-character-set=utf8mb4 --skip-triggers --no-tablespaces kltn_clinic > deploy\thct_clinic_full.sql
+echo [2/3] Xuat database thanh 1 file database\kltn_clinic.sql...
+node deploy/xuat-database.js
 if errorlevel 1 (echo Xuat database that bai - hay bat MySQL trong XAMPP & pause & exit /b 1)
 
 echo [3/3] Nen file...
 REM File chay tren Linux phai co xuong dong kieu Linux (LF), khong phai CRLF cua Windows
-node -e "const fs=require('fs');for(const f of ['deploy/setup-vps.sh','deploy/nginx-thctclinic.conf','deploy/env.production.example','deploy/ecosystem.config.js','database/migrations.txt'])fs.writeFileSync(f,fs.readFileSync(f,'utf8').replace(/\r\n/g,'\n'))"
+node -e "const fs=require('fs');for(const f of ['deploy/setup-vps.sh','deploy/nginx-thctclinic.conf','deploy/env.production.example','deploy/ecosystem.config.js','database/kltn_clinic.sql'])fs.writeFileSync(f,fs.readFileSync(f,'utf8').replace(/\r\n/g,'\n'))"
 if errorlevel 1 (echo Khong chuyen duoc xuong dong & pause & exit /b 1)
 if exist deploy\thct-clinic-deploy.zip del deploy\thct-clinic-deploy.zip
 REM tar.exe cua Windows can duong dan dung dau "/"
-tar -a -c -f deploy/thct-clinic-deploy.zip --exclude=node_modules --exclude=.env --exclude=coverage --exclude=storage --exclude=logs backend frontend/build frontend/package.json frontend/package-lock.json database deploy/setup-vps.sh deploy/ecosystem.config.js deploy/nginx-thctclinic.conf deploy/env.production.example deploy/thct_clinic_full.sql
+tar -a -c -f deploy/thct-clinic-deploy.zip --exclude=node_modules --exclude=.env --exclude=coverage --exclude=storage --exclude=logs backend frontend/build frontend/package.json frontend/package-lock.json database deploy/setup-vps.sh deploy/ecosystem.config.js deploy/nginx-thctclinic.conf deploy/env.production.example
 if errorlevel 1 (echo Nen that bai & pause & exit /b 1)
 
 echo.

@@ -68,7 +68,16 @@ class AdminController {
                     }
                 });
             }
-            
+
+            // Use case "Quản lý danh mục khoa/phòng" – luồng 6.1: không cho trùng tên khoa
+            const dup = await executeQuery('SELECT id FROM departments WHERE LOWER(TRIM(name)) = LOWER(?) LIMIT 1', [name.trim()]);
+            if (dup && dup.length) {
+                return res.status(409).json({
+                    success: false,
+                    error: { code: 'DUPLICATE_DEPARTMENT', message: `Khoa "${name.trim()}" đã tồn tại` }
+                });
+            }
+
             // Insert department
             const result = await executeQuery(
                 'INSERT INTO departments (name, description) VALUES (?, ?)',
@@ -134,7 +143,15 @@ class AdminController {
                     }
                 });
             }
-            
+
+            const dup = await executeQuery('SELECT id FROM departments WHERE LOWER(TRIM(name)) = LOWER(?) AND id <> ? LIMIT 1', [name.trim(), id]);
+            if (dup && dup.length) {
+                return res.status(409).json({
+                    success: false,
+                    error: { code: 'DUPLICATE_DEPARTMENT', message: `Khoa "${name.trim()}" đã tồn tại` }
+                });
+            }
+
             // Update department
             await executeQuery(
                 'UPDATE departments SET name = ?, description = ? WHERE id = ?',
@@ -247,7 +264,8 @@ class AdminController {
                     u.email,
                     u.phone,
                     u.role,
-                    dept.name as department_name
+                    dept.name as department_name,
+                    (SELECT UNIX_TIMESTAMP(p.updated_at) FROM doctor_photos p WHERE p.doctor_id = d.id) AS photo_version
                 FROM doctors d
                 JOIN users u ON d.user_id = u.id
                 LEFT JOIN departments dept ON d.department_id = dept.id

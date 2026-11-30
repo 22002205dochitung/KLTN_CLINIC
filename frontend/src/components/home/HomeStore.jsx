@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
+import DoctorAvatar from '../common/DoctorAvatar';
 import { API_BASE } from '../../config/api';
 import './HomeStore.css';
 import Icon from '../common/Icon';
@@ -150,7 +151,7 @@ const HomeStore = ({ user, onNavigate, onBook }) => {
           <div className="hs-doctors">
             {featured.map((d) => (
               <article key={d.id} className="hs-doc">
-                <div className="hs-doc-avatar" aria-hidden="true">{initials(d.name)}</div>
+                <DoctorAvatar className="hs-doc-avatar" doctorId={d.id} version={d.photo_version} name={d.name} fallback={initials(d.name)} />
                 <h3>{d.name}</h3>
                 <div className="hs-doc-dept">{shortDept(d.department_name)}</div>
                 <div className="hs-doc-meta">

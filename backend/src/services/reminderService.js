@@ -20,7 +20,7 @@ const settings = () => ({
   followupDays: num(process.env.REMINDER_FOLLOWUP_DAYS, 2),
   fromHour: num(process.env.REMINDER_SEND_FROM_HOUR, 7),
   untilHour: num(process.env.REMINDER_SEND_UNTIL_HOUR, 21),
-  appUrl: (process.env.APP_URL || process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/$/, ''),
+  appUrl: require('./mailLayout').appUrl(),
   address: process.env.CLINIC_ADDRESS || 'THCT Clinic, TP. Hồ Chí Minh',
   hotline: process.env.CLINIC_HOTLINE || '1900-1234'
 });

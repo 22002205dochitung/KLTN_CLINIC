@@ -58,7 +58,7 @@ const assignBookingCode = async (conn, appointmentId, doctorId, appointmentDate)
     return code;
   } catch (error) {
     if (['ER_NO_SUCH_TABLE', 'ER_BAD_FIELD_ERROR'].includes(error.code)) {
-      console.warn('⚠️  Booking code skipped – run database/booking_code.sql');
+      console.warn('⚠️  Booking code skipped – database chưa có bảng booking_counters (nhập database/kltn_clinic.sql)');
       return null;
     }
     throw error;

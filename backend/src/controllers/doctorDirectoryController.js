@@ -26,7 +26,8 @@ const listDoctors = async () => {
             dep.id AS department_id, dep.name AS department_name, dep.description AS department_description, dep.keywords AS department_keywords,
             (SELECT ROUND(AVG(r.rating), 1) FROM appointment_reviews r JOIN appointments a ON a.id = r.appointment_id WHERE a.doctor_id = d.id) AS avg_rating,
             (SELECT COUNT(*) FROM appointment_reviews r JOIN appointments a ON a.id = r.appointment_id WHERE a.doctor_id = d.id) AS review_count,
-            (SELECT COUNT(*) FROM appointments a WHERE a.doctor_id = d.id AND a.status = 'completed') AS patients_seen
+            (SELECT COUNT(*) FROM appointments a WHERE a.doctor_id = d.id AND a.status = 'completed') AS patients_seen,
+            (SELECT UNIX_TIMESTAMP(p.updated_at) FROM doctor_photos p WHERE p.doctor_id = d.id) AS photo_version
      FROM doctors d
      JOIN users u ON u.id = d.user_id
      JOIN departments dep ON dep.id = d.department_id
@@ -47,7 +48,8 @@ const listDoctors = async () => {
     department_keywords: r.department_keywords || '',
     avg_rating: r.avg_rating === null ? null : Number(r.avg_rating),
     review_count: Number(r.review_count),
-    patients_seen: Number(r.patients_seen)
+    patients_seen: Number(r.patients_seen),
+    photo_version: r.photo_version === null ? null : Number(r.photo_version)
   }));
 };
 

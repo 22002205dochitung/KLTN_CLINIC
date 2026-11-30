@@ -1,4 +1,5 @@
 const jwtService = require('../services/jwtService');
+const tokenRevocation = require('../services/tokenRevocation');
 
 /**
  * JWT Authentication Middleware
@@ -70,10 +71,16 @@ const verifyToken = async (req, res, next) => {
 
     // Verify token signature and expiration
     const decoded = jwtService.verifyToken(token);
-    
+
+    // Token đã đăng xuất (bị thu hồi) thì không dùng lại được
+    if (await tokenRevocation.isRevoked(decoded.jti)) {
+      return sendAuthError(res, 401, 'TOKEN_REVOKED', 'Phiên đăng nhập đã kết thúc, vui lòng đăng nhập lại');
+    }
+
     // Set user context in request object
     setUserContext(req, decoded);
-    
+    req.tokenExp = decoded.exp; // dùng khi đăng xuất để thu hồi token đến đúng hạn của nó
+
     next();
   } catch (error) {
     // Handle specific JWT errors

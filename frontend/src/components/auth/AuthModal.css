@@ -74,3 +74,14 @@
     right: 15px;
   }
 }
+/* Bo góc cả khi có thanh cuộn: cắt theo khung bo tròn + thanh cuộn mảnh nằm trong khung */
+.auth-modal-content {
+  clip-path: inset(0 round 20px);
+  scrollbar-width: thin;
+  scrollbar-color: #b8d8d3 transparent;
+}
+.auth-modal-content::-webkit-scrollbar { width: 8px; }
+.auth-modal-content::-webkit-scrollbar-track { background: transparent; margin: 18px 0; }
+.auth-modal-content::-webkit-scrollbar-thumb { background: #b8d8d3; border-radius: 8px; border: 2px solid #fff; }
+.auth-modal-content::-webkit-scrollbar-thumb:hover { background: #8cc4bb; }
+.auth-modal-content::-webkit-scrollbar-button { display: none; height: 0; }

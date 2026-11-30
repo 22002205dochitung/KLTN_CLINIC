@@ -29,7 +29,7 @@ const loadDeskInfo = async (appointmentId) => {
     `SELECT a.id, a.patient_id, a.doctor_id, a.status, a.exam_type, a.time_slot, a.booking_code,
             DATE_FORMAT(a.appointment_date, '%Y-%m-%d') AS appointment_date,
             a.insurance_number, DATE_FORMAT(a.insurance_expiry, '%Y-%m-%d') AS insurance_expiry,
-            a.insurance_verify_status, a.insurance_verify_note,
+            a.insurance_verify_status, a.insurance_verify_note, a.payment_status, a.consultation_fee,
             u.fullname AS patient_name, u.phone AS patient_phone,
             DATE_FORMAT(u.date_of_birth, '%Y-%m-%d') AS date_of_birth, u.citizen_id,
             du.fullname AS doctor_name, dep.name AS department_name
@@ -66,6 +66,16 @@ const checkInGate = async (appointmentId, now = new Date()) => {
       message: `Bệnh nhân đến trễ quá ${LATE_GRACE_MINUTES} phút so với giờ hẹn ${String(a.time_slot).slice(0, 5)}. `
         + 'Vui lòng đổi sang khung giờ trống khác hoặc hủy lịch.',
       details: { ...a, late_grace_minutes: LATE_GRACE_MINUTES }
+    };
+  }
+  // Use case "Check-in": chỉ lịch "đã đặt" mới vào hàng đợi – lịch khám dịch vụ phải thanh toán xong trước
+  if (a.exam_type !== 'insurance' && a.payment_status !== 'paid' && Number(a.consultation_fee) > 0) {
+    return {
+      status: 409,
+      code: 'PAYMENT_REQUIRED',
+      message: `Lịch khám dịch vụ chưa thanh toán (${Number(a.consultation_fee).toLocaleString('vi-VN')}đ). `
+        + 'Mời bệnh nhân hoàn tất chuyển khoản hoặc thanh toán tại quầy thu ngân trước khi check-in.',
+      details: a
     };
   }
   if (a.exam_type === 'insurance' && a.insurance_verify_status !== 'verified') {

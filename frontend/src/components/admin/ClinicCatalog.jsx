@@ -4,6 +4,9 @@ import { API_BASE } from '../../config/api';
 import '../payment/CashierDesk.css';
 
 import Icon from '../common/Icon';
+import DoctorAvatar from '../common/DoctorAvatar';
+import DoctorPhotoUploader from '../common/DoctorPhotoUploader';
+import ModalBrand from '../common/ModalBrand';
 const authHeader = () => ({ Authorization: `Bearer ${localStorage.getItem('auth_token')}` });
 const errorText = (err, fallback) =>
   err?.response?.data?.error?.message || err?.response?.data?.message || fallback;
@@ -280,8 +283,14 @@ const DoctorsTab = ({ onNavigate }) => {
                 return (
                   <tr key={doc.doctor_id}>
                     <td>
-                      <div className="cell-main">{doc.fullname}</div>
-                      <div className="cell-sub">{doc.email} · {doc.phone}{doc.role !== 'doctor' ? ' · (không còn vai trò bác sĩ)' : ''}</div>
+                      <div className="cc-doc-name">
+                        <DoctorAvatar className="cc-doc-thumb" doctorId={doc.doctor_id} version={doc.photo_version} name={doc.fullname}
+                          fallback={<Icon name="user" size="55%" />} />
+                        <div>
+                          <div className="cell-main">{doc.fullname}</div>
+                          <div className="cell-sub">{doc.email} · {doc.phone}{doc.role !== 'doctor' ? ' · (không còn vai trò bác sĩ)' : ''}</div>
+                        </div>
+                      </div>
                     </td>
                     <td>
                       <select
@@ -308,8 +317,8 @@ const DoctorsTab = ({ onNavigate }) => {
                         {saving === doc.doctor_id ? 'Đang lưu…' : 'Lưu'}
                       </button>{' '}
                       <button className="cashier-btn cashier-btn-ghost cashier-btn-sm" disabled={!doc.department_id} onClick={() => setProfileOf(doc)}
-                        title={doc.department_id ? 'Giới thiệu, kinh nghiệm, phòng khám – hiện ở trang "Bác sĩ"' : 'Gán chuyên khoa trước'}>
-                        Hồ sơ
+                        title={doc.department_id ? 'Ảnh, giới thiệu, kinh nghiệm, phòng khám – hiện ở trang "Bác sĩ"' : 'Gán chuyên khoa trước'}>
+                        Hồ sơ & ảnh
                       </button>
                     </td>
                   </tr>
@@ -324,6 +333,10 @@ const DoctorsTab = ({ onNavigate }) => {
           doc={profileOf}
           onClose={() => setProfileOf(null)}
           onSaved={(text) => { setProfileOf(null); setMessage(text); load(); }}
+          onPhoto={(v) => {
+            setDoctors((list) => list.map((x) => (x.doctor_id === profileOf.doctor_id ? { ...x, photo_version: v } : x)));
+            setMessage(v ? `Đã cập nhật ảnh ${profileOf.fullname}` : `Đã xoá ảnh ${profileOf.fullname}`);
+          }}
         />
       )}
     </>
@@ -331,7 +344,7 @@ const DoctorsTab = ({ onNavigate }) => {
 };
 
 /** Public profile of a doctor (shown on the "Bác sĩ" page): room, bio, experience, expertise */
-const DoctorProfileDialog = ({ doc, onClose, onSaved }) => {
+const DoctorProfileDialog = ({ doc, onClose, onSaved, onPhoto }) => {
   const [form, setForm] = useState({
     room: doc.room || '',
     experience_years: doc.experience_years ?? '',
@@ -372,11 +385,13 @@ const DoctorProfileDialog = ({ doc, onClose, onSaved }) => {
   return (
     <div className="cashier-modal-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <form className="cashier-modal" role="dialog" aria-modal="true" aria-label={`Hồ sơ ${doc.fullname}`} onSubmit={submit}>
+        <ModalBrand />
         <div className="cashier-modal-header">
           <h2>Hồ sơ: {doc.fullname}</h2>
-          <button type="button" className="cashier-modal-close" onClick={onClose} aria-label="Đóng">×</button>
+          <button type="button" className="cashier-modal-close btn-close-text" onClick={onClose} aria-label="Đóng">Đóng</button>
         </div>
         <div className="cashier-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <DoctorPhotoUploader doctorId={doc.doctor_id} version={doc.photo_version} name={doc.fullname} onChanged={onPhoto} />
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             <label className="cashier-label">Phòng khám
               <input className="cashier-input" value={form.room} maxLength={20} onChange={(e) => set('room', e.target.value)} placeholder="VD: 101" />

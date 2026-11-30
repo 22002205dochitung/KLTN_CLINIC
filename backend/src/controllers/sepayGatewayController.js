@@ -15,7 +15,21 @@ const returnBase = (req) => {
   if (appUrl) return appUrl;
   const origin = String(req.get('origin') || '').replace(/\/+$/, '');
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return origin;
+  // On a host without APP_URL: the site the browser is on (behind Nginx: TRUST_PROXY gives https + domain)
+  if (/^https?:\/\/[^/]+$/.test(origin)) return origin;
+  const host = req.get('host');
+  if (host && !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host)) return `${req.protocol}://${host}`;
   return 'http://localhost:3000';
+};
+
+// The sandbox gateway takes no real money. Once real transfers are confirmed automatically
+// (SePay polling or webhook), its test button would only confuse patients, so it is hidden.
+const gatewayShown = () => {
+  if (!gateway.isEnabled()) return false;
+  if (gateway.ENV !== 'sandbox') return true;
+  const bank = require('../config/bank');
+  const sepayPoll = require('../jobs/sepayPollJob');
+  return !(bank.isWebhookEnabled() || sepayPoll.isEnabled());
 };
 
 const sendError = (res, error, context) => {
@@ -28,7 +42,7 @@ const sendError = (res, error, context) => {
 
 module.exports = {
   status(req, res) {
-    res.json({ success: true, data: { enabled: gateway.isEnabled(), env: gateway.ENV } });
+    res.json({ success: true, data: { enabled: gatewayShown(), env: gateway.ENV } });
   },
 
   async checkout(req, res) {

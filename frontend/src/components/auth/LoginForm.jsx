@@ -116,7 +116,7 @@ const LoginForm = ({ onSuccess, onSwitchToRegister }) => {
   return (
     <form className="lg" onSubmit={submit} noValidate aria-labelledby="lg-title">
       <div className="lg-head">
-        <img src={`${process.env.PUBLIC_URL}/img/logo.png`} alt="" className="lg-logo" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+        <img src={`${process.env.PUBLIC_URL}/icons/icon-192.png`} alt="" className="lg-logo" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
         <h2 id="lg-title">Đăng nhập</h2>
         <p>Chào mừng bạn quay lại THCT Clinic</p>
       </div>

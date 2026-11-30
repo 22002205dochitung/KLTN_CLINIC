@@ -167,6 +167,33 @@ class PaymentService {
         }
     }
 
+    /**
+     * Xoá giá khám đang áp dụng của một chuyên khoa (admin).
+     * Không xoá hẳn dòng – chỉ ngừng áp dụng từ hôm nay để giữ lịch sử giá;
+     * chuyên khoa đó quay về giá mặc định cho tới khi được đặt giá mới.
+     */
+    async removeConsultationFee({ departmentId, userId = null, ipAddress, userAgent }) {
+        const [dept] = await db.pool.execute('SELECT id, name FROM departments WHERE id = ?', [departmentId]);
+        if (dept.length === 0) {
+            throw new PaymentError('DEPARTMENT_NOT_FOUND', 'Không tìm thấy chuyên khoa', 404);
+        }
+        const [result] = await db.pool.execute(
+            `UPDATE consultation_fees
+             SET is_active = FALSE, effective_to = DATE_SUB(CURDATE(), INTERVAL 1 DAY)
+             WHERE department_id = ? AND is_active = TRUE`,
+            [departmentId]
+        );
+        if (result.affectedRows === 0) {
+            throw new PaymentError('FEE_NOT_FOUND', 'Chuyên khoa này chưa có giá khám riêng để xoá', 404);
+        }
+        audit(userId, 'consultation_fee_delete', ipAddress, userAgent, { departmentId: Number(departmentId) });
+        return { department_id: Number(departmentId), department_name: dept[0].name, fee_amount: DEFAULT_CONSULTATION_FEE };
+    }
+
+    get defaultConsultationFee() {
+        return DEFAULT_CONSULTATION_FEE;
+    }
+
     // ===================== TRANSACTIONS =====================
 
     /**

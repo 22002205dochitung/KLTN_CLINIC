@@ -3,6 +3,7 @@ import { updateReexaminationDate, completeAppointment, getMinReexaminationDate }
 import './MedicalRecords.css';
 
 import Icon from '../common/Icon';
+import ModalBrand from '../common/ModalBrand';
 /**
  * MedicalRecordActions Component
  * 
@@ -104,6 +105,7 @@ const MedicalRecordActions = ({ medicalRecordId, appointmentId, currentReexamina
       {showReexaminationModal && (
         <div className="modal-overlay" onClick={() => !loading && setShowReexaminationModal(false)}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+            <ModalBrand />
             <div className="modal-header">
               <h3>Cập nhật ngày tái khám</h3>
               <button
@@ -177,6 +179,7 @@ const MedicalRecordActions = ({ medicalRecordId, appointmentId, currentReexamina
       {showCompleteModal && (
         <div className="modal-overlay" onClick={() => !loading && setShowCompleteModal(false)}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+            <ModalBrand />
             <div className="modal-header">
               <h3>Hoàn thành khám bệnh</h3>
               <button

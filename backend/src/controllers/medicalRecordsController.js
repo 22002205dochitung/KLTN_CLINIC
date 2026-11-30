@@ -120,7 +120,17 @@ const createMedicalRecord = async (req, res) => {
                 }
             });
         }
-        
+        // Use case "Nhập kết quả khám" – luồng 4.1: chẩn đoán là thông tin bắt buộc
+        if (!diagnosis || !String(diagnosis).trim()) {
+            return res.status(400).json({
+                success: false,
+                error: {
+                    code: 'MISSING_DIAGNOSIS',
+                    message: 'Vui lòng nhập chẩn đoán trước khi lưu kết quả khám'
+                }
+            });
+        }
+
         // Get doctor.id from user_id
         const [doctorRecord] = await db.query(
             'SELECT id FROM doctors WHERE user_id = ?',
@@ -275,13 +285,31 @@ const createMedicalRecord = async (req, res) => {
  * Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 10.3
  */
 const createPrescriptions = async (req, res) => {
-    const connection = await db.getConnection();
-    
+    let connection;
+    try {
+        connection = await db.getConnection();
+    } catch (error) {
+        // database không kết nối được: báo lỗi thay vì làm sập máy chủ
+        console.error('Create prescriptions error (no DB connection):', error.message);
+        return res.status(500).json({
+            success: false,
+            error: { code: 'DATABASE_ERROR', message: 'Lỗi server khi kê đơn thuốc. Vui lòng thử lại sau.' }
+        });
+    }
+
     try {
         const medical_record_id = parseInt(req.params.id);
         const { prescriptions } = req.body;
         const doctorUserId = req.user.id;
-        
+
+        if (!Number.isInteger(medical_record_id) || medical_record_id <= 0) {
+            connection.release();
+            return res.status(404).json({
+                success: false,
+                error: { code: 'RECORD_NOT_FOUND', message: 'Không tìm thấy hồ sơ khám để kê đơn' }
+            });
+        }
+
         // Validation: Check prescriptions array exists
         if (!prescriptions || !Array.isArray(prescriptions) || prescriptions.length === 0) {
             connection.release();
@@ -444,9 +472,9 @@ const createPrescriptions = async (req, res) => {
         });
         
     } catch (error) {
-        await connection.rollback();
+        await connection.rollback().catch(() => undefined);
         connection.release();
-        
+
         console.error('Create prescriptions error:', error);
         res.status(500).json({
             success: false,
@@ -989,12 +1017,15 @@ const getPrescriptions = async (req, res) => {
  */
 const getPatientRecordsByReceptionist = async (req, res) => {
     try {
-        const patient_id = parseInt(req.params.patientId);
+        // bệnh nhân xem hồ sơ của chính mình: /patient/me
+        const self = req.user && req.user.role === 'patient';
+        const patient_id = self ? req.user.id : parseInt(req.params.patientId);
         
         // Check if patient exists (+ the administrative part of the e-health record)
         const [patients] = await db.query(
             `SELECT id, fullname, gender, DATE_FORMAT(date_of_birth, '%Y-%m-%d') AS date_of_birth,
-                    phone, email, citizen_id, blood_type, allergies, chronic_conditions, created_at
+                    phone, email, citizen_id, blood_type, allergies, chronic_conditions, created_at,
+                    insurance_number, DATE_FORMAT(insurance_expiry, '%Y-%m-%d') AS insurance_expiry
              FROM users WHERE id = ? AND role = ?`,
             [patient_id, 'patient']
         );
@@ -1071,7 +1102,7 @@ const getPatientRecordsByReceptionist = async (req, res) => {
         `, [patient_id]);
 
         // Staff opening a patient's medical record is logged (who looked at whose record)
-        require('../services/auditLogService').logActivity({
+        if (!self) require('../services/auditLogService').logActivity({
             userId: req.user && req.user.id,
             eventType: 'patient_record_viewed',
             eventDetails: { patientId: patient_id, by: req.user && req.user.role },
@@ -1083,7 +1114,11 @@ const getPatientRecordsByReceptionist = async (req, res) => {
             success: true,
             data: {
                 patientId: patient_id,
-                patient: { ...patients[0], insurance: card || null },
+                patient: (({ insurance_number, insurance_expiry, ...rest }) => ({
+                    ...rest,
+                    // thẻ đã dùng khi đặt lịch BHYT gần nhất, không có thì thẻ khai trong hồ sơ tài khoản
+                    insurance: card || (insurance_number ? { insurance_number, insurance_expiry } : null)
+                }))(patients[0]),
                 records,
                 count: records.length,
                 prescriptions

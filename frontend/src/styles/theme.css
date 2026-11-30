@@ -1092,12 +1092,19 @@ body {
   width: 54px !important;
   height: 54px !important;
   border-radius: 16px !important;
-  color: var(--dept);
-  background: color-mix(in srgb, var(--dept) 12%, #fff) !important;
-  border: 1px solid color-mix(in srgb, var(--dept) 22%, #fff);
-  transition: transform 0.2s ease, background 0.2s ease, color 0.2s ease;
+  /* plain grey at rest, the specialty colour only on hover / keyboard focus */
+  color: #64748b;
+  background: #f1f5f9 !important;
+  border: 1px solid #e2e8f0;
+  transition: transform 0.2s ease, background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
-.hs-dept:hover:not(:disabled) .hs-dept-icon { background: var(--dept) !important; color: #fff; transform: translateY(-2px); }
+.hs-dept:hover:not(:disabled) .hs-dept-icon,
+.hs-dept:focus-visible .hs-dept-icon {
+  background: var(--dept) !important;
+  border-color: var(--dept);
+  color: #fff;
+  transform: translateY(-2px);
+}
 
 .hs-promo-icon { color: #0b6b60; }
 .hs-promo-list li.is-on .hs-promo-icon { color: #c2410c; }
@@ -1108,3 +1115,48 @@ body {
 .stat-icon .ic-inline, .card-icon .ic-inline, .activity-icon .ic-inline, .method-icon .ic-inline,
 .payment-option-icon .ic-inline, .nb-icon .ic-inline { vertical-align: middle; }
 button .ic-inline + *, .ic-inline + span { margin-left: 0.1em; }
+
+/* ===== Ảnh thật của bác sĩ (DoctorAvatar / DoctorPhotoUploader) ===== */
+.has-photo { overflow: hidden; background: #e6f4f1 !important; padding: 0 !important; }
+.doc-photo-img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; border-radius: inherit; display: block; }
+.doc-photo-uploader { display: flex; gap: 14px; align-items: center; padding: 12px; border: 1px dashed #b7e1d9; border-radius: 12px; background: #f7fcfb; }
+.doc-photo-preview { width: 88px; height: 88px; border-radius: 50%; flex: none; display: grid; place-items: center; background: #e6f4f1; color: #108578; }
+.doc-photo-actions { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.doc-photo-actions small { color: #5b6b6a; font-size: 12px; }
+.doc-photo-buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.doc-photo-error { color: #c53030 !important; }
+.cc-doc-name { display: flex; align-items: center; gap: 10px; }
+.cc-doc-thumb { width: 40px; height: 40px; border-radius: 50%; flex: none; display: grid; place-items: center; background: #e6f4f1; color: #108578; }
+.doc-photo-btn { padding: 7px 14px; border-radius: 8px; border: 1px solid #0f766e; background: #fff; color: #0f766e; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.doc-photo-btn.is-primary { background: #0f766e; color: #fff; }
+.doc-photo-btn:hover:not(:disabled) { filter: brightness(0.95); }
+.doc-photo-btn.is-primary:hover:not(:disabled) { background: #0b5f58; }
+.doc-photo-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.profile-header .profile-avatar.has-photo { padding: 0; }
+
+/* ===== Logo ở đầu các modal (ModalBrand) ===== */
+.modal-brand { display: flex; align-items: center; gap: 9px; padding-bottom: 10px; margin-bottom: 12px; border-bottom: 1px solid #e3efed; text-align: left; }
+.modal-brand img { width: 28px; height: 28px; border-radius: 50%; flex: none; box-shadow: 0 1px 3px rgba(15, 118, 110, 0.25); background: #fff; }
+.modal-brand-text { display: flex; flex-direction: column; line-height: 1.15; }
+.modal-brand-text b { color: #0f766e; font-size: 14px; font-weight: 800; letter-spacing: 0.3px; }
+.modal-brand-text small { color: #6b7f7d; font-size: 11px; }
+/* modal có phần đầu tự dàn sát mép: chừa lề cho dải logo */
+.cashier-modal > .modal-brand, .modal-content > .modal-brand { margin: 0; padding: 12px 20px 10px; }
+.dd-modal > .modal-brand { padding-right: 40px; }
+.sgw-modal > .modal-brand { justify-content: center; }
+.clinic-logo-img { width: 56px; height: 56px; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(15, 118, 110, 0.25); display: block; margin: 0 auto; }
+.brand-logo-sm { width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(15, 118, 110, 0.25); flex: none; }
+.nb-title { display: inline-flex; align-items: center; gap: 8px; }
+.aib-head-logo { width: 28px; height: 28px; border-radius: 50%; background: #fff; flex: none; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2); margin-left: auto; }
+
+/* ===== Nút "Đóng" dạng chữ thay cho dấu × ở các modal ===== */
+.btn-close-text {
+  width: auto !important; height: auto !important; min-width: 0 !important;
+  padding: 6px 14px !important; border-radius: 999px !important;
+  border: 1px solid #cfe3e0 !important; background: #f3faf9 !important; color: #0f766e !important;
+  font: inherit; font-size: 13px !important; font-weight: 600 !important; line-height: 1.2 !important;
+  cursor: pointer; display: inline-flex !important; align-items: center; justify-content: center;
+  box-shadow: none !important; opacity: 1 !important;
+}
+.btn-close-text:hover { background: #0f766e !important; color: #fff !important; border-color: #0f766e !important; }
+.btn-close-text:focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }

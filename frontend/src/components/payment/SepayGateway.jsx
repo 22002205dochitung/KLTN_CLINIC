@@ -4,6 +4,7 @@ import { API_BASE } from '../../config/api';
 import './SepayGateway.css';
 
 import Icon from '../common/Icon';
+import ModalBrand from '../common/ModalBrand';
 let statusPromise = null;
 export const gatewayStatus = () => {
   if (!statusPromise) {
@@ -125,6 +126,7 @@ export const SepayReturn = () => {
   return (
     <div className="sgw-overlay" role="dialog" aria-modal="true" aria-label={title}>
       <div className="sgw-modal">
+        <ModalBrand />
         <div className="sgw-icon" aria-hidden="true">{state === 'checking' ? <span className="sgw-spin" /> : icon}</div>
         <h2>{state === 'checking' ? 'Đang kiểm tra thanh toán…' : title}</h2>
         <p>{state === 'checking' ? 'Hệ thống đang xác nhận giao dịch với SePay.' : text}</p>

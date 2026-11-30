@@ -302,12 +302,6 @@ const QueueBoard = ({ onExit }) => {
           <Icon name="volume" size="1em" className="ic-inline" /> Loa gọi số đang bật – chạm hoặc bấm phím bất kỳ một lần để trình duyệt cho phát âm thanh.
         </div>
       )}
-      {serverVoice !== 'fpt' && voices.length > 0 && !hasFemaleVoice() && (
-        <div className="qb-voice-note" role="note">
-          Máy này chỉ có giọng đọc nam tiếng Việt. Muốn giọng nữ: mở màn hình bằng Chrome hoặc Edge,
-          hoặc thêm khoá FPT.AI (FPT_TTS_API_KEY) để mọi thiết bị dùng cùng giọng nữ.
-        </div>
-      )}
 
       <div className="qb-body">
         {doctors.length === 0 ? (

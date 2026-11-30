@@ -7,17 +7,35 @@ import { SepayPayButton } from './SepayGateway';
 import Icon from '../common/Icon';
 const formatCurrency = (v) => `${Number(v || 0).toLocaleString('vi-VN')} đ`;
 
-// Banking apps supported by VietQR deeplinks (https://api.vietqr.io/v2/android-app-deeplinks)
+// Banking apps supported by VietQR deeplinks (https://api.vietqr.io/v2/android-app-deeplinks).
+// autofill: the app opens the transfer screen with account, amount and description filled in;
+// the others only open the app, so the description is copied for the patient to paste.
 const BANK_APPS = [
-  { id: 'mb', name: 'MB Bank' },
-  { id: 'vcb', name: 'Vietcombank' },
-  { id: 'tcb', name: 'Techcombank' },
-  { id: 'bidv', name: 'BIDV' },
-  { id: 'icb', name: 'VietinBank' },
-  { id: 'vba', name: 'Agribank' },
-  { id: 'acb', name: 'ACB' },
-  { id: 'tpb', name: 'TPBank' }
+  { id: 'mb', name: 'MB Bank', autofill: true },
+  { id: 'icb', name: 'VietinBank', autofill: true },
+  { id: 'bidv', name: 'BIDV', autofill: true },
+  { id: 'acb', name: 'ACB', autofill: true },
+  { id: 'vcb', name: 'Vietcombank', autofill: false },
+  { id: 'tcb', name: 'Techcombank', autofill: false },
+  { id: 'vba', name: 'Agribank', autofill: false },
+  { id: 'tpb', name: 'TPBank', autofill: false }
 ];
+
+/**
+ * Phone or tablet? There the QR on screen cannot be scanned by the same device, so the
+ * banking-app buttons come first; on a computer only the QR is shown (scan it with the phone).
+ * iPadOS reports itself as a Mac, hence the touch-points check.
+ */
+const IS_MOBILE = typeof navigator !== 'undefined' && (
+  /Android|iPhone|iPad|iPod|Mobile|Opera Mini|IEMobile/i.test(navigator.userAgent || '') ||
+  (/Macintosh/.test(navigator.userAgent || '') && navigator.maxTouchPoints > 1)
+);
+
+/** Apps without autofill: put the description on the clipboard before leaving the page */
+const copyForApp = (app, info) => {
+  if (app.autofill) return;
+  try { navigator.clipboard.writeText(info.content); } catch (e) { /* clipboard blocked: the value stays visible */ }
+};
 
 /** Deeplink that opens a banking app with account, amount and description pre-filled */
 const bankAppLink = (appId, info) => {
@@ -62,7 +80,7 @@ const formatTime = (value) => {
   return `${pad(d.getHours())}:${pad(d.getMinutes())} ${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
 };
 
-const BankTransferQR = ({ appointmentId }) => {
+const BankTransferQR = ({ appointmentId, onPaid }) => {
   const [info, setInfo] = useState(null);
   const [error, setError] = useState('');
   const [reporting, setReporting] = useState(false);
@@ -72,18 +90,29 @@ const BankTransferQR = ({ appointmentId }) => {
 
   useEffect(() => {
     let cancelled = false;
+    let timer = null;
     const load = () => {
       axios.get(`${API_BASE}/payments/bank-transfer/${appointmentId}`)
-        .then((res) => { if (!cancelled) { setInfo(res.data.data); setError(''); } })
+        .then((res) => {
+          if (cancelled) return;
+          const data = res.data.data;
+          setInfo(data);
+          setError('');
+          // nothing left to wait for
+          if (data.payment_status === 'paid' || data.appointment_status === 'cancelled') clearInterval(timer);
+        })
         .catch((err) => {
           if (!cancelled) setError(err.response?.data?.error?.message || 'Không thể tải thông tin chuyển khoản');
         });
     };
     load();
-    // Check more often once the patient says they paid, so "Đã thanh toán" shows up quickly
-    const timer = setInterval(load, reported ? 8000 : 15000);
+    // the server checks the bank every few seconds, so "Đã thanh toán" shows up soon after the money arrives
+    timer = setInterval(load, 4000);
     return () => { cancelled = true; clearInterval(timer); };
-  }, [appointmentId, reported]);
+  }, [appointmentId]);
+
+  const isPaid = info?.payment_status === 'paid';
+  useEffect(() => { if (isPaid && onPaid) onPaid(); }, [isPaid, onPaid]);
 
   const reportTransfer = async () => {
     try {
@@ -144,33 +173,51 @@ const BankTransferQR = ({ appointmentId }) => {
       <SepayPayButton appointmentId={appointmentId} />
 
       {/* Phones: open the banking app directly (QR can't be scanned on the same screen) */}
+      {IS_MOBILE && (
       <div className="btqr-apps">
-        <div className="btqr-apps-title"><Icon name="phone" size="1em" className="ic-inline" /> Đang dùng điện thoại? Bấm để mở app ngân hàng, thông tin đã điền sẵn:</div>
+        <div className="btqr-apps-title"><Icon name="phone" size="1em" className="ic-inline" /> Bấm vào app ngân hàng của bạn để chuyển {formatCurrency(info.amount)}:</div>
         <div className="btqr-apps-grid">
           {BANK_APPS.map((app) => (
-            <a key={app.id} className="btqr-app" href={bankAppLink(app.id, info)} rel="noopener noreferrer">
+            <a
+              key={app.id}
+              className={`btqr-app ${app.autofill ? 'is-autofill' : ''}`}
+              href={bankAppLink(app.id, info)}
+              rel="noopener noreferrer"
+              onClick={() => copyForApp(app, info)}
+            >
               {app.name}
+              <small>{app.autofill ? 'Tự điền số tiền' : 'Chỉ mở app'}</small>
             </a>
           ))}
         </div>
         <div className="btqr-apps-hint">
-          App không tự điền? Bấm <strong>Mở ảnh mã QR</strong> bên dưới, lưu ảnh rồi chọn “Quét QR từ ảnh” trong app ngân hàng.
+          <strong>MB, VietinBank, BIDV, ACB</strong> mở sẵn màn hình chuyển khoản với đúng số tiền và nội dung, bạn chỉ cần xác nhận.
+          App khác chỉ mở lên: nội dung <strong>{info.content}</strong> đã được chép sẵn, bạn chọn chuyển tiền tới STK {info.bank.account_no} và dán vào ô nội dung.
+          Hoặc bấm <strong>Lưu ảnh mã QR</strong> bên dưới, rồi chọn “Quét QR từ ảnh” trong app.
         </div>
       </div>
+      )}
 
-      <div className="btqr-body">
-        <figure className="btqr-qr">
-          <img
-            src={info.qr_url}
-            alt={`Mã VietQR chuyển ${formatCurrency(info.amount)} với nội dung ${info.content}`}
-            width="240"
-            height="240"
-          />
-          <figcaption>Quét bằng app ngân hàng hoặc ví hỗ trợ VietQR</figcaption>
+      <div className={`btqr-body ${IS_MOBILE ? 'is-mobile' : ''}`}>
+        {IS_MOBILE ? (
+          // the phone cannot scan its own screen: only offer to save the QR image
           <a className="btqr-download" href={info.qr_url} target="_blank" rel="noopener noreferrer">
-            Mở ảnh mã QR <Icon name="external" size="1em" className="ic-inline" />
+            Lưu ảnh mã QR <Icon name="external" size="1em" className="ic-inline" />
           </a>
-        </figure>
+        ) : (
+          <figure className="btqr-qr">
+            <img
+              src={info.qr_url}
+              alt={`Mã VietQR chuyển ${formatCurrency(info.amount)} với nội dung ${info.content}`}
+              width="240"
+              height="240"
+            />
+            <figcaption>Mở app ngân hàng trên điện thoại và quét mã này</figcaption>
+            <a className="btqr-download" href={info.qr_url} target="_blank" rel="noopener noreferrer">
+              Mở ảnh mã QR <Icon name="external" size="1em" className="ic-inline" />
+            </a>
+          </figure>
+        )}
 
         <div className="btqr-details">
           <div className="btqr-row">
@@ -198,15 +245,28 @@ const BankTransferQR = ({ appointmentId }) => {
           </div>
 
           <ol className="btqr-steps">
-            <li>Mở app ngân hàng, chọn <strong>Quét QR</strong>.</li>
+            {IS_MOBILE
+              ? <li>Bấm vào app ngân hàng của bạn ở phía trên.</li>
+              : <li>Mở app ngân hàng trên điện thoại, chọn <strong>Quét QR</strong> và quét mã bên trái.</li>}
             <li>Kiểm tra tên <strong>{info.bank.account_name}</strong> và số tiền, giữ nguyên nội dung <strong>{info.content}</strong>.</li>
-            <li>Chuyển xong, bấm <strong>Tôi đã chuyển khoản</strong> bên dưới.</li>
+            {info.auto_confirm
+              ? <li>Chuyển xong, trang này tự báo <strong>Đã thanh toán</strong> sau vài giây.</li>
+              : <li>Chuyển xong, bấm <strong>Tôi đã chuyển khoản</strong> bên dưới.</li>}
           </ol>
         </div>
       </div>
 
       <footer className="btqr-footer">
-        {reported ? (
+        {info.auto_confirm ? (
+          // money is detected automatically: no button to press, just show that we are watching
+          <div className="btqr-reported" role="status">
+            <span className="btqr-spinner" aria-hidden="true" />
+            <div>
+              <strong>Đang chờ tiền về tài khoản…</strong>
+              <div>Hệ thống tự xác nhận khi nhận được tiền, bạn không cần bấm gì thêm.</div>
+            </div>
+          </div>
+        ) : reported ? (
           <div className="btqr-reported" role="status">
             <span className="btqr-spinner" aria-hidden="true" />
             <div>

@@ -3,8 +3,9 @@ import axios from 'axios';
 import { API_BASE } from '../../config/api';
 import { useAuth } from '../../contexts/AuthContext';
 import MonkeyMascot, { MonkeySvg } from './MonkeyMascot';
+import DoctorAvatar from '../common/DoctorAvatar';
 import BankTransferQR from '../payment/BankTransferQR';
-import { gatewayStatus, submitToSepay, SepayPayButton } from '../payment/SepayGateway';
+import { gatewayStatus, submitToSepay } from '../payment/SepayGateway';
 import QRCode from 'qrcode';
 import HoldCountdown from '../appointments/HoldCountdown';
 import { bookingCodeOf } from '../appointments/bookingCode';
@@ -65,7 +66,8 @@ const DoctorList = ({ options, onPick }) => (
   <div className="aib-doctors">
     {options.map((d) => (
       <button type="button" key={d.value} className="aib-doctor" onClick={() => onPick(d)}>
-        <span className="aib-doctor-avatar" aria-hidden="true"><Icon name="stethoscope" size="1em" className="ic-inline" /></span>
+        <DoctorAvatar as="span" className="aib-doctor-avatar" doctorId={d.value} version={d.photoVersion} name={d.label}
+          fallback={<Icon name="stethoscope" size="1em" className="ic-inline" />} />
         <span className="aib-doctor-info">
           <strong>{d.label}</strong>
           <small>
@@ -229,12 +231,12 @@ const ConfirmCard = ({ summary, user, onBooked, onEdit }) => {
       }, token && !forOther ? { headers: { Authorization: `Bearer ${token}` } } : {});
       const appointment = res.data.appointment;
       const mustPay = appointment.payment_method === 'bank_transfer' && appointment.payment_status !== 'paid';
-      onBooked(appointment, { redirecting: mustPay });
-      if (!mustPay) return;
-      // online payment: go straight to the SePay checkout page (the chat is kept and shows the result on return)
+      // card gateway off: pay right in the chat with the VietQR box (confirmed automatically)
+      const gw = mustPay ? await gatewayStatus() : { enabled: false };
+      onBooked(appointment, { redirecting: mustPay && gw.enabled });
+      if (!mustPay || !gw.enabled) return;
+      // card gateway on: go straight to the SePay checkout page (the chat is kept and shows the result on return)
       try {
-        const gw = await gatewayStatus();
-        if (!gw.enabled) throw new Error('disabled');
         const pay = await axios.post(`${API_BASE}/payments/sepay/checkout/${appointment.id}`);
         submitToSepay(pay.data.data);
       } catch (payErr) {
@@ -399,6 +401,7 @@ const ChatQR = ({ appointment }) => {
 };
 
 const ResultCard = ({ appointment, redirecting = false, payError = '' }) => {
+  const [paid, setPaid] = useState(appointment.payment_status === 'paid');
   const online = (appointment.payment_method || appointment.paymentMethod) === 'bank_transfer';
   const insurance = appointment.exam_type === 'insurance';
   const fee = Number(appointment.consultation_fee ?? appointment.consultationFee ?? 0);
@@ -432,12 +435,9 @@ const ResultCard = ({ appointment, redirecting = false, payError = '' }) => {
       ) : (
         <>
           {payError && <p className="aib-error">{payError}</p>}
-          {appointment.hold_seconds_left > 0 && <HoldCountdown seconds={appointment.hold_seconds_left} />}
-          <SepayPayButton appointmentId={appointment.id} />
-          <details className="aib-more">
-            <summary>Hoặc chuyển khoản VietQR / mở app ngân hàng</summary>
-            <BankTransferQR appointmentId={appointment.id} />
-          </details>
+          {!paid && appointment.hold_seconds_left > 0 && <HoldCountdown seconds={appointment.hold_seconds_left} />}
+          {/* same box as the booking page: VietQR + bank apps (+ card gateway button when enabled) */}
+          <BankTransferQR appointmentId={appointment.id} onPaid={() => setPaid(true)} />
         </>
       ))}
       {!online && insurance && <p className="aib-note">Nhớ mang thẻ BHYT hoặc CCCD gắn chip.</p>}
@@ -456,6 +456,8 @@ const AIBookingAssistant = () => {
     .map((m) => (m.redirecting ? { ...m, redirecting: false } : m)));
   const [draft, setDraft] = useState(saved.current?.draft || {});
   const [mode, setMode] = useState(saved.current?.mode || null);
+  // "Quay lại": ảnh chụp hội thoại + lựa chọn trước mỗi bước người dùng chọn/nhắn
+  const [past, setPast] = useState(() => (Array.isArray(saved.current?.past) ? saved.current.past : []));
   // Is Claude configured on the server? (button presses never call the AI, so the last reply's mode is not enough)
   const [aiReady, setAiReady] = useState(null);
   useEffect(() => {
@@ -470,7 +472,7 @@ const AIBookingAssistant = () => {
   const listRef = useRef(null);
   const inputRef = useRef(null);
 
-  useEffect(() => { save({ open, messages: messages.slice(-40), draft, mode }); }, [open, messages, draft, mode]);
+  useEffect(() => { save({ open, messages: messages.slice(-40), draft, mode, past: past.slice(-8) }); }, [open, messages, draft, mode, past]);
 
   useEffect(() => {
     const onPage = (e) => setPage(e.detail || '');
@@ -485,6 +487,8 @@ const AIBookingAssistant = () => {
 
   const send = useCallback(async ({ text = null, action = null, label = null }) => {
     const shown = text || label;
+    // nhớ trạng thái trước bước này để bấm "Quay lại" (lời chào / reset ban đầu thì không cần)
+    if (shown) setPast((list) => [...list, { messages, draft }].slice(-15));
     const history = shown ? [...messages, { id: newId(), role: 'user', text: shown }] : messages;
     if (shown) setMessages(history);
     setBusy(true);
@@ -527,10 +531,20 @@ const AIBookingAssistant = () => {
   const restart = () => {
     setMessages([]);
     setDraft({});
+    setPast([]);
     setTimeout(() => {
       start();
       send({ action: { field: 'reset' } });
     }, 0);
+  };
+
+  /** Quay lại bước trước: khôi phục câu hỏi và các lựa chọn của bước đó để chọn lại */
+  const goBack = () => {
+    if (busy || past.length === 0) return;
+    const prev = past[past.length - 1];
+    setPast((list) => list.slice(0, -1));
+    setMessages(prev.messages);
+    setDraft(prev.draft || {});
   };
 
   const submitText = (e) => {
@@ -553,6 +567,7 @@ const AIBookingAssistant = () => {
       ];
     });
     setDraft({});
+    setPast([]); // lịch đã đặt xong: không quay lại các bước trước nữa
   };
 
   const lastBot = [...messages].reverse().find((m) => m.role === 'assistant');
@@ -611,6 +626,11 @@ const AIBookingAssistant = () => {
               <strong>Trợ lý Khỉ</strong>
               <small>Trợ lý {aiOn ? 'AI ' : ''}đặt lịch khám{aiOn ? '' : ' · chế độ cơ bản'}</small>
             </span>
+            <img className="aib-head-logo" src={`${process.env.PUBLIC_URL}/icons/icon-192.png`} alt="THCT Clinic" title="THCT Clinic" width="28" height="28" />
+            <button type="button" className="aib-icon" onClick={goBack} disabled={busy || past.length === 0}
+              title="Quay lại bước trước để chọn lại" aria-label="Quay lại bước trước">
+              <Icon name="arrowLeft" size="18" />
+            </button>
             <button type="button" className="aib-icon" onClick={restart} title="Đặt lịch mới" aria-label="Đặt lịch mới">↻</button>
             <button type="button" className="aib-icon" onClick={() => setOpen(false)} title="Thu nhỏ" aria-label="Đóng trợ lý">✕</button>
           </header>

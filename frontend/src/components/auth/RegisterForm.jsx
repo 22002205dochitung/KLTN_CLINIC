@@ -120,7 +120,7 @@ const RegisterForm = ({ onSuccess, onSwitchToLogin, adminMode = false, preselect
         if (!value) return 'Họ và tên là bắt buộc';
         if (value.length < 2) return 'Họ và tên phải có ít nhất 2 ký tự';
         if (value.length > 100) return 'Họ và tên không được vượt quá 100 ký tự';
-        if (!/^[a-zA-ZÀ-ỹ\s]+$/.test(value)) return 'Họ và tên chỉ được chứa chữ cái và khoảng trắng';
+        if (!/^[a-zA-ZÀ-ỹ\s.-]+$/.test(value)) return 'Họ và tên chỉ được chứa chữ cái, khoảng trắng, dấu chấm và gạch nối';
         return '';
         
       case 'email':
@@ -356,14 +356,13 @@ const RegisterForm = ({ onSuccess, onSwitchToLogin, adminMode = false, preselect
     <div className="auth-form-container">
       <form className="auth-form" onSubmit={handleSubmit} noValidate role="form" aria-labelledby="register-heading">
         <div className="auth-form-header">
-          <div className="clinic-logo">
-            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="clinic-icon" aria-hidden="true">
-              <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
-              <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1" fill="none" opacity="0.2"/>
-            </svg>
+          <div className="reg-brand">
+            <img src={`${process.env.PUBLIC_URL}/icons/icon-192.png`} alt="" width="44" height="44" className="reg-brand-logo" />
+            <div>
+              <h2 id="register-heading">Đăng ký THCT Clinic</h2>
+              <p>Đặt lịch và xem hồ sơ khám online</p>
+            </div>
           </div>
-          <h2 id="register-heading">Đăng ký THCT Clinic</h2>
-          <p>Tạo tài khoản để sử dụng dịch vụ khám chữa bệnh</p>
           
           {/* Progress indicator */}
           <div className="form-progress" aria-label="Tiến trình đăng ký">
@@ -564,12 +563,10 @@ const RegisterForm = ({ onSuccess, onSwitchToLogin, adminMode = false, preselect
                   disabled={loading}
                   placeholder="VD: DN4797915396725"
                   autoComplete="off"
-                  aria-describedby={errors.insuranceNumber ? 'insuranceNumber-error' : 'insuranceNumber-hint'}
+                  aria-describedby={errors.insuranceNumber ? 'insuranceNumber-error' : undefined}
                   aria-invalid={!!errors.insuranceNumber}
                 />
-                {errors.insuranceNumber
-                  ? <span className="error-text" id="insuranceNumber-error" role="alert">{errors.insuranceNumber}</span>
-                  : <small className="field-hint" id="insuranceNumber-hint">Có thẻ thì nhập để lần đặt lịch khám BHYT được điền sẵn.</small>}
+                {errors.insuranceNumber && <span className="error-text" id="insuranceNumber-error" role="alert">{errors.insuranceNumber}</span>}
               </div>
               {formData.insuranceNumber && (
                 <div className="form-group">

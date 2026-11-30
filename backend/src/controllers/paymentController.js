@@ -1,6 +1,8 @@
 const paymentService = require('../services/paymentService');
 const { pool } = require('../config/database');
 const bank = require('../config/bank');
+const { applyIncomingTransfer } = require('../services/bankTransferMatcher');
+const sepayPoll = require('../jobs/sepayPollJob');
 
 const { PaymentError } = paymentService;
 
@@ -63,7 +65,9 @@ class PaymentController {
             }
 
             const [rows] = await pool.execute(
-                'SELECT id, doctor_id, status, consultation_fee, payment_status, transfer_reported_at FROM appointments WHERE id = ?',
+                `SELECT id, doctor_id, status, consultation_fee, payment_status, transfer_reported_at,
+                        (hold_expires_at IS NOT NULL AND hold_expires_at < NOW()) AS hold_over
+                 FROM appointments WHERE id = ?`,
                 [appointmentId]
             );
             if (rows.length === 0) {
@@ -73,6 +77,18 @@ class PaymentController {
                 });
             }
             const appointment = rows[0];
+
+            // Use case "Thanh toán phí khám" – luồng 2.1: hết thời gian giữ chỗ thì không thanh toán tiếp được
+            const unpaid = appointment.payment_status !== 'paid';
+            if (unpaid && (appointment.status === 'cancelled' || (Number(appointment.hold_over) === 1 && !appointment.transfer_reported_at))) {
+                return res.status(409).json({
+                    success: false,
+                    error: {
+                        code: 'HOLD_EXPIRED',
+                        message: 'Lịch hẹn đã hết thời gian giữ chỗ và đã bị hủy, khung giờ được trả lại. Vui lòng đặt lịch mới.'
+                    }
+                });
+            }
 
             let amount = Number(appointment.consultation_fee);
             if (!amount || amount <= 0) {
@@ -89,7 +105,7 @@ class PaymentController {
                     appointment_status: appointment.status,
                     payment_status: appointment.payment_status,
                     transfer_reported_at: appointment.transfer_reported_at,
-                    auto_confirm: bank.isWebhookEnabled(),
+                    auto_confirm: bank.isWebhookEnabled() || sepayPoll.isEnabled(),
                     amount,
                     content,
                     configured,
@@ -187,50 +203,19 @@ class PaymentController {
             }
 
             const body = req.body || {};
-            const transferType = String(body.transferType || '').toLowerCase();
-            const amount = Number(body.transferAmount);
-            const content = String(body.content || body.description || '');
-            const accountNumber = String(body.accountNumber || '');
-            const reference = String(body.referenceCode || body.id || '').trim() || null;
-
-            const ignore = (reason) => res.json({ success: true, matched: false, reason });
-
-            if (transferType !== 'in') return ignore('not an incoming transfer');
-            if (accountNumber && accountNumber !== bank.BANK.accountNo) return ignore('different account');
-            if (!Number.isFinite(amount) || amount <= 0) return ignore('invalid amount');
-
-            const appointmentId = bank.parseTransferContent(content);
-            if (!appointmentId) return ignore('no THCT code in description');
-
-            const [rows] = await pool.execute(
-                'SELECT id, doctor_id, status, payment_status, consultation_fee FROM appointments WHERE id = ?',
-                [appointmentId]
-            );
-            if (rows.length === 0) return ignore('unknown appointment');
-            const appointment = rows[0];
-            if (appointment.payment_status === 'paid') return ignore('already paid');
-            if (appointment.status === 'cancelled') return ignore('appointment cancelled');
-
-            let fee = Number(appointment.consultation_fee);
-            if (!fee || fee <= 0) fee = Number(await paymentService.getConsultationFeeByDoctor(appointment.doctor_id));
-            if (amount < fee) return ignore(`amount ${amount} is less than fee ${fee}`);
-
-            const result = await paymentService.processConsultationPayment({
-                appointment_id: appointmentId,
-                amount,
-                payment_method: 'bank_transfer',
-                notes: `Tự động xác nhận qua SePay · ref ${reference || 'n/a'} · "${content.slice(0, 120)}"`,
-                bank_reference: reference,
-                user_id: null,
+            if (String(body.transferType || '').toLowerCase() !== 'in') {
+                return res.json({ success: true, matched: false, reason: 'not an incoming transfer' });
+            }
+            const result = await applyIncomingTransfer({
+                amount: body.transferAmount,
+                content: body.content || body.description,
+                accountNumber: body.accountNumber,
+                reference: body.referenceCode || body.id,
+                source: 'webhook',
                 ...clientInfo(req)
             });
-
-            res.json({ success: true, matched: true, appointment_id: appointmentId, transaction_id: result.transaction_id });
+            res.json({ success: true, ...result });
         } catch (error) {
-            // Same bank reference delivered twice, or a race with the cashier: already recorded
-            if (error.code === 'ER_DUP_ENTRY' || (error instanceof PaymentError && error.code === 'ALREADY_PAID')) {
-                return res.json({ success: true, matched: false, reason: 'already recorded' });
-            }
             handleError(res, error, 'SePay webhook', 'Không thể xử lý webhook');
         }
     }
@@ -241,7 +226,7 @@ class PaymentController {
     async getConsultationFees(req, res) {
         try {
             const fees = await paymentService.getAllConsultationFees();
-            res.json({ success: true, data: fees });
+            res.json({ success: true, data: fees, default_fee: paymentService.defaultConsultationFee });
         } catch (error) {
             handleError(res, error, 'Get consultation fees', 'Không thể tải bảng giá khám');
         }
@@ -276,6 +261,22 @@ class PaymentController {
             res.json({ success: true, message: 'Cập nhật giá khám thành công', data: result });
         } catch (error) {
             handleError(res, error, 'Update consultation fee', 'Không thể cập nhật giá khám');
+        }
+    }
+
+    /**
+     * DELETE /api/payments/consultation-fees/:departmentId – ngừng áp dụng giá riêng (về giá mặc định)
+     */
+    async deleteConsultationFee(req, res) {
+        try {
+            const result = await paymentService.removeConsultationFee({
+                departmentId: req.params.departmentId,
+                userId: req.user.id,
+                ...clientInfo(req)
+            });
+            res.json({ success: true, message: 'Đã xoá giá khám', data: result });
+        } catch (error) {
+            handleError(res, error, 'Delete consultation fee', 'Không thể xoá giá khám');
         }
     }
 

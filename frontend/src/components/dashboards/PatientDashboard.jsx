@@ -266,14 +266,13 @@ const PatientDashboard = ({ onNavigate }) => {
             key={card.id}
             className="dashboard-card"
             onClick={card.action}
-            style={{ borderTopColor: card.color }}
           >
-            <div className="card-icon" style={{ backgroundColor: `${card.color}20`, color: card.color }}>
+            <div className="card-icon">
               {card.icon}
             </div>
             <h3 className="card-title">{card.title}</h3>
             <p className="card-description">{card.description}</p>
-            <button className="card-action" style={{ backgroundColor: card.color }}>
+            <button className="card-action">
               Xem chi tiết →
             </button>
           </div>

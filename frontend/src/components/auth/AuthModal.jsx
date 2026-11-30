@@ -29,8 +29,8 @@ const AuthModal = ({ isOpen, onClose, initialMode = 'login' }) => {
   return (
     <div className="auth-modal-overlay" onClick={handleOverlayClick}>
       <div className="auth-modal-content">
-        <button className="auth-modal-close" onClick={onClose}>
-          ×
+        <button type="button" className="auth-modal-close btn-close-text" onClick={onClose} aria-label="Đóng">
+          Đóng
         </button>
         
         {mode === 'login' ? (

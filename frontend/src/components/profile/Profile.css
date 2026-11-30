@@ -964,3 +964,9 @@
     color: #cbd5e0;
   }
 }
+/* Xác minh email tại trang Hồ sơ */
+.ev-info { color: #0f766e; font-weight: 500; }
+.ev-error { color: #c53030; font-weight: 500; }
+.ev-form { display: flex; gap: 10px; align-items: center; margin: 4px 0 12px; flex-wrap: wrap; }
+.ev-code { width: 160px; padding: 10px 12px; border: 1px solid #cbd5e0; border-radius: 8px; font-size: 18px; letter-spacing: 6px; text-align: center; font-family: inherit; }
+.ev-code:focus { outline: none; border-color: #0f766e; box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.15); }

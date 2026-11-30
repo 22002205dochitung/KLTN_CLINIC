@@ -60,8 +60,8 @@ const ProfileEdit = ({ onSave, onCancel }) => {
         if (!value || value.trim().length === 0) return 'Họ và tên là bắt buộc';
         if (value.trim().length < 2) return 'Họ và tên phải có ít nhất 2 ký tự';
         if (value.length > 100) return 'Họ và tên không được vượt quá 100 ký tự';
-        if (!/^[a-zA-ZÀ-ỹ\s]+$/.test(value.trim())) {
-          return 'Họ và tên chỉ được chứa chữ cái và khoảng trắng';
+        if (!/^[a-zA-ZÀ-ỹ\s.-]+$/.test(value.trim())) {
+          return 'Họ và tên chỉ được chứa chữ cái, khoảng trắng, dấu chấm và gạch nối';
         }
         return '';
 

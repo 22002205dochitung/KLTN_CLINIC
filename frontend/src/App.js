@@ -5,8 +5,9 @@ import AuthModal from './components/auth/AuthModal';
 import ProtectedRoute from './components/routing/ProtectedRoute';
 import ProfileManager from './components/profile/ProfileManager';
 import DashboardRouter from './components/dashboards/DashboardRouter';
-import { MedicalHistory, MedicalRecordDetails } from './components/medical-records';
+import { MedicalRecordDetails } from './components/medical-records';
 import PatientRecordsLookup from './components/medical-records/PatientRecordsLookup';
+import MyMedicalProfile from './components/medical-records/MyMedicalProfile';
 import DoctorPrescriptionTemplates from './components/medical-records/DoctorPrescriptionTemplates';
 import ClinicCatalog from './components/admin/ClinicCatalog';
 import RecommendationSettings from './components/admin/RecommendationSettings';
@@ -31,6 +32,7 @@ import QueueBoard from './components/queue/QueueBoard';
 import AIBookingAssistant from './components/ai-booking/AIBookingAssistant';
 
 import Icon from './components/common/Icon';
+import ModalBrand from './components/common/ModalBrand';
 function App() {
   return (
     <AuthProvider>
@@ -472,18 +474,7 @@ function AppContent() {
       <div className="app">
         <Navigation />
         <div className="page-content">
-          {user.role !== 'patient' ? (
-            <PatientRecordsLookup />
-          ) : selectedRecordId ? (
-            <MedicalRecordDetails
-              medicalRecordId={selectedRecordId}
-              onBack={() => setSelectedRecordId(null)}
-            />
-          ) : (
-            <MedicalHistory
-              onViewDetails={(id) => setSelectedRecordId(id)}
-            />
-          )}
+          {user.role !== 'patient' ? <PatientRecordsLookup /> : <MyMedicalProfile />}
         </div>
         <Footer />
         <AuthModal
@@ -630,17 +621,7 @@ function AppContent() {
       <div className="app">
         <Navigation />
         <div className="page-content">
-          {selectedRecordId ? (
-            <MedicalRecordDetails
-              medicalRecordId={selectedRecordId}
-              onBack={() => setSelectedRecordId(null)}
-            />
-          ) : (
-            <MedicalHistory
-              onViewDetails={(id) => setSelectedRecordId(id)}
-              onBack={() => setCurrentPage('dashboard')}
-            />
-          )}
+          <MyMedicalProfile />
         </div>
         <Footer />
       </div>
@@ -974,6 +955,7 @@ function AppContent() {
       {bookingModalOpen && (
         <div className="modal-overlay" onClick={() => setBookingModalOpen(false)}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+            <ModalBrand />
             <SimpleBookingForm isModal={true} onClose={() => setBookingModalOpen(false)} />
           </div>
         </div>

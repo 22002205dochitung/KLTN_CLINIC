@@ -388,11 +388,12 @@ class Validators {
             }
 
             // Check for valid name patterns (letters, spaces, common Vietnamese characters)
-            const namePattern = /^[a-zA-ZÀ-ỹ\s]+$/;
-            if (!namePattern.test(sanitized)) {
+            // cho phép dấu chấm và gạch nối: "BS. Nguyễn Văn A", "ThS.BS. ..."
+            const namePattern = /^[a-zA-ZÀ-ỹ\s.-]+$/;
+            if (!namePattern.test(sanitized) || !/[a-zA-ZÀ-ỹ]/.test(sanitized)) {
                 return {
                     isValid: false,
-                    error: 'Name can only contain letters and spaces',
+                    error: 'Họ và tên chỉ được chứa chữ cái, khoảng trắng, dấu chấm và gạch nối',
                     sanitized
                 };
             }

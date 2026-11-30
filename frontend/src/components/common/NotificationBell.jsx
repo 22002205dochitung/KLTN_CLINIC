@@ -101,7 +101,7 @@ const NotificationBell = ({ userId, onNavigate }) => {
       {open && (
         <div className="nb-panel" role="dialog" aria-label="Thông báo">
           <div className="nb-head">
-            <strong>Thông báo</strong>
+            <strong className="nb-title"><img src={`${process.env.PUBLIC_URL}/icons/icon-192.png`} alt="" width="22" height="22" className="brand-logo-sm" />Thông báo</strong>
             {unread > 0 && (
               <button type="button" className="nb-markall" onClick={() => markRead(items.map((i) => i.id))}>
                 Đánh dấu đã đọc

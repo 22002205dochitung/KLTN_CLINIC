@@ -6,6 +6,7 @@ import '../payment/CashierDesk.css';
 import './MedicineCatalog.css';
 
 import Icon from '../common/Icon';
+import ModalBrand from '../common/ModalBrand';
 const authHeader = () => ({ Authorization: `Bearer ${localStorage.getItem('auth_token')}` });
 const errorText = (err, fallback) =>
   err?.response?.data?.error?.message || err?.response?.data?.message || fallback;
@@ -25,9 +26,10 @@ const Modal = ({ title, onClose, children, footer }) => {
   return (
     <div className="cashier-modal-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="cashier-modal" role="dialog" aria-modal="true" aria-label={title}>
+        <ModalBrand />
         <div className="cashier-modal-header">
           <h2>{title}</h2>
-          <button className="cashier-modal-close" onClick={onClose} aria-label="Đóng">×</button>
+          <button className="cashier-modal-close btn-close-text" onClick={onClose} aria-label="Đóng">Đóng</button>
         </div>
         <div className="cashier-modal-body">{children}</div>
         {footer && <div className="cashier-modal-footer">{footer}</div>}

@@ -5,6 +5,7 @@ import './UserManagement.css';
 import { API_BASE } from '../../config/api';
 
 import Icon from '../common/Icon';
+import ModalBrand from '../common/ModalBrand';
 /**
  * UserManagement Component
  * Admin can view all users, add new users, and change user roles
@@ -274,10 +275,11 @@ const UserManagement = ({ onBack }) => {
       {showAddModal && (
         <div className="modal-overlay" onClick={() => setShowAddModal(false)}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+            <ModalBrand />
             <div className="modal-header">
               <h2>Thêm người dùng mới</h2>
-              <button className="modal-close" onClick={() => setShowAddModal(false)}>
-                ✕
+              <button type="button" className="modal-close btn-close-text" onClick={() => setShowAddModal(false)} aria-label="Đóng">
+                Đóng
               </button>
             </div>
             <form onSubmit={handleAddUser} className="add-user-form">

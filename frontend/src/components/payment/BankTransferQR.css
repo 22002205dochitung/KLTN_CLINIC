@@ -307,6 +307,25 @@
   background: #d9f5f0;
 }
 
+/* name on top, "Tự điền số tiền" / "Chỉ mở app" under it */
+.btqr-app {
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.2;
+}
+.btqr-app small {
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+}
+.btqr-app.is-autofill {
+  border-color: #108578;
+  background: #e6f7f4;
+}
+.btqr-app.is-autofill small {
+  color: #108578;
+}
+
 .btqr-app:focus-visible {
   outline: 2px solid #108578;
   outline-offset: 2px;
@@ -451,4 +470,13 @@
   .btqr-details {
     width: 100%;
   }
+}
+
+/* phone: banking-app buttons on top, no QR image (a phone cannot scan its own screen) */
+.btqr-body.is-mobile {
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+.btqr-body.is-mobile > .btqr-download {
+  justify-self: start;
 }
