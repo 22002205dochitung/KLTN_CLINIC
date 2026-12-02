@@ -364,6 +364,7 @@ class AppointmentController {
         bookingSource: req.body.bookingSource,
         holdMinutes: require('../config/booking').PAYMENT_HOLD_MINUTES // held until the transfer arrives
       });
+      require('../services/reminderService').sendBookingConfirmation(appointment.id); // e-mail, does not wait
 
       console.log(`✅ Appointment created: ID ${appointment.id}, Patient: ${patientId}, Doctor: ${normalizedDoctorId}, Payment: ${normalizedPaymentStatus}`);
 
@@ -1210,6 +1211,7 @@ class AppointmentController {
         // the place is held until the transfer arrives
         holdMinutes: finalMethod === 'bank_transfer' && !nothingToPay ? require('../config/booking').PAYMENT_HOLD_MINUTES : 0
       });
+      require('../services/reminderService').sendBookingConfirmation(appointment.id); // e-mail, does not wait
       // The BHYT card used is kept in the patient's record (BenhNhan.soTheBHYT/hanTheBHYT)
       // so the next booking fills it in by itself
       if (examInfo.examType === 'insurance' && examInfo.insuranceNumber) {

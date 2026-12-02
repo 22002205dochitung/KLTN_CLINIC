@@ -70,7 +70,8 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
     timeSlot: '',
     symptoms: '',
     paymentMethod: 'bank_transfer', // khám dịch vụ: chuyển khoản (SePay / VietQR); only staff may pick 'cash'
-    examType: prefill && prefill.doctorId ? 'service' : '', // chosen first: 'insurance' = khám BHYT, 'service' = khám dịch vụ
+    // a follow-up visit lets the patient choose BHYT / dịch vụ again; other prefills (doctor card) go straight to dịch vụ
+    examType: prefill && prefill.doctorId && !prefill.followup ? 'service' : '', // chosen first: 'insurance' = khám BHYT, 'service' = khám dịch vụ
     insuranceNumber: '',
     insuranceExpiry: ''
   });
@@ -289,6 +290,11 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
         next.doctorId = '';
         next.timeSlot = '';
         next.paymentMethod = 'bank_transfer';
+        // follow-up: dịch vụ gets the doctor of the old visit again (BHYT: the system assigns the doctor)
+        if (value === 'service' && prefill && prefill.followup && prefill.doctorId
+          && String(next.departmentId) === String(prefill.departmentId)) {
+          next.doctorId = String(prefill.doctorId);
+        }
       }
       return next;
     });
@@ -552,7 +558,7 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
 
           {prefill && prefill.reason && (
             <div className="booking-prefill-note" role="status">
-              <Icon name="refresh" size="1em" className="ic-inline" /> {prefill.reason}. Khoa, bác sĩ và ngày đã được điền sẵn – bạn chỉ cần chọn khung giờ.
+              <Icon name="refresh" size="1em" className="ic-inline" /> {prefill.reason}. {prefill.followup ? 'Hãy chọn hình thức khám (BHYT hoặc dịch vụ); khoa, bác sĩ và ngày đã được điền sẵn, bạn vẫn có thể đổi.' : 'Khoa, bác sĩ và ngày đã được điền sẵn – bạn chỉ cần chọn khung giờ.'}
             </div>
           )}
 

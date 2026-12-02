@@ -64,7 +64,19 @@ function AppContent() {
   const [selectedRecordId, setSelectedRecordId] = useState(null); // For viewing medical record details
   const [pageData, setPageData] = useState(null); // Additional data for specific pages
   const [bookingSuggestion, setBookingSuggestion] = useState(null);
-  const { user, logout } = useAuth();
+  const { user, logout, loading: authLoading } = useAuth();
+  // Follow-up e-mail link (?page=medical-records&record=12): the visit to highlight in "Hồ sơ y tế"
+  const [focusRecordId, setFocusRecordId] = useState(() => {
+    try { return new URLSearchParams(window.location.search).get('record'); } catch (e) { return null; }
+  });
+  useEffect(() => { if (currentPage !== 'medical-records') setFocusRecordId(null); }, [currentPage]);
+  // Opened from a link while signed out: ask to sign in and stay on that page (it used to bounce to the home page)
+  useEffect(() => {
+    if (currentPage === 'medical-records' && !user && !authLoading) {
+      setAuthModalMode('login');
+      setAuthModalOpen(true);
+    }
+  }, [currentPage, user, authLoading]);
 
   // Booking needs an account: the booking form / Trợ lý Khỉ ask to log in or register through this event
   useEffect(() => {
@@ -468,12 +480,25 @@ function AppContent() {
   }
 
   if (currentPage === 'medical-records') {
-    // Check if user is authenticated
+    // Not signed in yet: wait for the saved login to load, else ask to sign in (and stay on this page)
     if (!user) {
-      setCurrentPage('home');
-      setAuthModalMode('login');
-      setAuthModalOpen(true);
-      return null;
+      return (
+        <div className="app">
+          <Navigation />
+          <div className="page-content">
+            <div className="container" style={{ padding: '48px 16px', textAlign: 'center' }}>
+              {authLoading ? <p>Đang tải…</p> : (
+                <>
+                  <h2>Vui lòng đăng nhập để xem hồ sơ y tế</h2>
+                  <button type="button" className="btn btn-primary" onClick={() => { setAuthModalMode('login'); setAuthModalOpen(true); }}>Đăng nhập</button>
+                </>
+              )}
+            </div>
+          </div>
+          <Footer />
+          <AuthModal isOpen={authModalOpen} onClose={() => setAuthModalOpen(false)} initialMode={authModalMode} />
+        </div>
+      );
     }
 
     // Patients see their own history; staff get a patient lookup
@@ -482,7 +507,24 @@ function AppContent() {
       <div className="app">
         <Navigation />
         <div className="page-content">
-          {user.role !== 'patient' ? <PatientRecordsLookup /> : <MyMedicalProfile />}
+          {user.role !== 'patient' ? <PatientRecordsLookup /> : (
+            <MyMedicalProfile
+              focusRecordId={focusRecordId}
+              onBookFollowUp={(r) => {
+                setPageData({
+                  prefill: {
+                    followup: true,
+                    departmentId: r.department_id,
+                    doctorId: r.doctor_id,
+                    appointmentDate: r.reexamination_ymd,
+                    symptoms: `Tái khám theo hẹn (${r.diagnosis || 'lần khám trước'})`,
+                    reason: `Đặt lịch tái khám với ${r.doctor_fullname}`
+                  }
+                });
+                setCurrentPage('booking');
+              }}
+            />
+          )}
         </div>
         <Footer />
         <AuthModal

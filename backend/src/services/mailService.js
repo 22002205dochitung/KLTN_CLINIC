@@ -26,7 +26,7 @@ const getTransporter = () => {
   return transporter;
 };
 
-const sendMail = async ({ to, subject, text, html }) => {
+const sendMail = async ({ to, subject, text, html, attachments }) => {
   if (!isConfigured()) {
     console.log(`📧 [demo mail] to=${to} | ${subject} | ${text}`);
     return { delivered: false, mode: 'demo' };
@@ -36,7 +36,8 @@ const sendMail = async ({ to, subject, text, html }) => {
     to,
     subject,
     text,
-    html
+    html,
+    attachments
   });
   return { delivered: true, mode: 'email' };
 };

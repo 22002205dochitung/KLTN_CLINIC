@@ -8,7 +8,7 @@ import MedicalRecordDetails from './MedicalRecordDetails';
  * Bệnh nhân xem hồ sơ y tế điện tử của chính mình – cùng giao diện thẻ hồ sơ
  * mà lễ tân / quản trị viên / bác sĩ dùng (Thông tin · Lịch sử khám · Đơn thuốc).
  */
-const MyMedicalProfile = () => {
+const MyMedicalProfile = ({ focusRecordId = null, onBookFollowUp = null }) => {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -37,6 +37,8 @@ const MyMedicalProfile = () => {
           prescriptions={data.prescriptions || []}
           loading={false}
           onOpenRecord={setOpenId}
+          focusRecordId={focusRecordId}
+          onBookFollowUp={onBookFollowUp}
         />
       )}
     </div>

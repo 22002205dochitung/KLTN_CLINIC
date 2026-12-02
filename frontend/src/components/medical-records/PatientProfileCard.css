@@ -49,3 +49,10 @@
   .ppc-info div { flex-direction: column; gap: 2px; }
   .ppc-info dd { text-align: left; }
 }
+
+/* follow-up visit: highlighted row + "Đặt lịch tái khám" link */
+.ppc-table tr.is-focus td { background: #fff7ed; }
+.ppc-table tr.is-focus td:first-child { box-shadow: inset 4px 0 0 #f97316; }
+.ppc-followup-btn { display: block; margin-top: 6px; padding: 6px 12px; border: none; border-radius: 8px; background: #f97316; color: #fff; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.ppc-followup-btn:hover { background: #ea580c; }
+.ppc-followup-done { display: block; margin-top: 4px; color: #0f766e; font-weight: 600; }

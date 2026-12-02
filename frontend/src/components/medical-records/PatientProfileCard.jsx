@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import Icon from '../common/Icon';
 import './PatientProfileCard.css';
 
@@ -22,8 +22,10 @@ const patientCode = (id) => `BN${String(id).padStart(6, '0')}`;
  *   Đơn thuốc   – medicines grouped by visit
  * Props: patient, records, prescriptions, loading, onOpenRecord(id)
  */
-const PatientProfileCard = ({ patient, records = [], prescriptions = [], loading = false, onOpenRecord, self = false }) => {
-  const [tab, setTab] = useState('info');
+const PatientProfileCard = ({ patient, records = [], prescriptions = [], loading = false, onOpenRecord, self = false, focusRecordId = null, onBookFollowUp = null }) => {
+  // opened from the follow-up e-mail: land on the visit list with that visit highlighted
+  const [tab, setTab] = useState(self && focusRecordId ? 'history' : 'info');
+  const scrolled = useRef(false);
   const [showPhone, setShowPhone] = useState(self); // bệnh nhân xem hồ sơ của mình: hiện đủ số
   if (!patient) return null;
 
@@ -108,14 +110,37 @@ const PatientProfileCard = ({ patient, records = [], prescriptions = [], loading
                 </thead>
                 <tbody>
                   {records.map((r) => (
-                    <tr key={r.medical_record_id} onClick={() => onOpenRecord && onOpenRecord(r.medical_record_id)}>
+                    <tr
+                      key={r.medical_record_id}
+                      className={String(r.medical_record_id) === String(focusRecordId) ? 'is-focus' : ''}
+                      ref={(el) => {
+                        if (el && !scrolled.current && String(r.medical_record_id) === String(focusRecordId)) {
+                          scrolled.current = true;
+                          el.scrollIntoView({ block: 'center' });
+                        }
+                      }}
+                      onClick={() => onOpenRecord && onOpenRecord(r.medical_record_id)}
+                    >
                       <td><button type="button" className="ppc-code" onClick={(e) => { e.stopPropagation(); onOpenRecord && onOpenRecord(r.medical_record_id); }}>{r.booking_code || `HS-${r.medical_record_id}`}</button></td>
                       <td className="nowrap">{dmy(r.appointment_ymd || r.appointment_date)}{r.time_slot && <small>{String(r.time_slot).slice(0, 5)}</small>}</td>
                       <td>{String(r.department_name || '').replace(/^Khoa\s+/, '')}</td>
                       <td>{r.doctor_fullname}</td>
                       <td className="ppc-diag" title={r.diagnosis || ''}>{r.diagnosis || '—'}</td>
                       <td>{r.exam_type === 'insurance' ? 'BHYT' : 'Dịch vụ'}</td>
-                      <td className="nowrap">{r.reexamination_date ? dmy(r.reexamination_ymd || r.reexamination_date) : '—'}</td>
+                      <td className="nowrap">
+                        {r.reexamination_date ? dmy(r.reexamination_ymd || r.reexamination_date) : '—'}
+                        {r.reexamination_date && self && onBookFollowUp && (
+                          Number(r.followup_booked) ? (
+                            <small className="ppc-followup-done">✓ Đã đặt lịch tái khám</small>
+                          ) : (
+                            <button
+                              type="button"
+                              className="ppc-followup-btn"
+                              onClick={(e) => { e.stopPropagation(); onBookFollowUp(r); }}
+                            >Đặt lịch tái khám</button>
+                          )
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

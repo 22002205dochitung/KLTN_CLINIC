@@ -21,6 +21,8 @@ const settings = () => ({
   fromHour: num(process.env.REMINDER_SEND_FROM_HOUR, 7),
   untilHour: num(process.env.REMINDER_SEND_UNTIL_HOUR, 21),
   appUrl: require('./mailLayout').appUrl(),
+  // other addresses of the same site (e.g. phone on the same Wi-Fi, public tunnel): APP_URL_ALT=a,b
+  altUrls: String(process.env.APP_URL_ALT || '').split(',').map((u) => u.trim().replace(/\/+$/, '')).filter((u) => /^https?:\/\//.test(u)),
   address: process.env.CLINIC_ADDRESS || 'THCT Clinic, TP. Hồ Chí Minh',
   hotline: process.env.CLINIC_HOTLINE || '1900-1234'
 });
@@ -30,6 +32,18 @@ const WEEKDAYS = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'T
 const weekday = (ymd) => { const [y, m, d] = String(ymd).split('-').map(Number); return WEEKDAYS[new Date(y, m - 1, d).getDay()]; };
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = (n) => `${Math.round(Number(n) || 0).toLocaleString('vi-VN')}đ`;
+/** What a site address is for, shown next to the link in the mail */
+const urlLabel = (u) => {
+  if (/^https?:\/\/(localhost|127\.)/.test(u)) return 'Trên máy đang chạy hệ thống';
+  if (/^https?:\/\/(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(u)) return 'Điện thoại / máy khác cùng Wi-Fi';
+  return 'Qua Internet';
+};
+/** Same page on every configured address: [{ label, url }] (main address first) */
+const linkSet = (path, s) => [s.appUrl, ...s.altUrls.filter((u) => u !== s.appUrl)].map((u) => ({ label: urlLabel(u), url: `${u}${path}` }));
+const linksHtml = (links) => (links.length > 1
+  ? `<p style="margin:14px 0 0;font-size:12.5px;color:#64748b">Mở bằng liên kết khác (tuỳ thiết bị bạn đang dùng):<br>${links.map((l) => `• ${esc(l.label)}: <a href="${esc(l.url)}" style="color:#108578;word-break:break-all">${esc(l.url)}</a>`).join('<br>')}</p>`
+  : `<p style="margin:14px 0 0;font-size:12.5px;color:#64748b">Nếu nút không mở được, sao chép liên kết này vào trình duyệt:<br><a href="${esc(links[0].url)}" style="color:#108578;word-break:break-all">${esc(links[0].url)}</a></p>`);
+const linksText = (links) => links.map((l) => (links.length > 1 ? `${l.label}: ${l.url}` : l.url));
 /** Accounts made at the desk for walk-in guests have placeholder addresses */
 const REAL_EMAIL = "u.email IS NOT NULL AND u.email <> '' AND u.email NOT LIKE '%@temp.com'";
 
@@ -39,12 +53,23 @@ const appointmentMail = (a, kind, s = settings()) => {
   const when = `${time} ${weekday(a.ymd)}, ${dmy(a.ymd)}`;
   const department = String(a.department_name || '').replace(/^Khoa\s+/, '');
   const insurance = a.exam_type === 'insurance';
-  const subject = kind === 'soon'
-    ? `[THCT Clinic] Sắp đến giờ khám: ${time} hôm nay`
-    : `[THCT Clinic] Nhắc lịch khám ${when}`;
-  const lead = kind === 'soon'
-    ? `Còn khoảng ${s.hoursBefore} giờ nữa là đến giờ khám của bạn.`
-    : 'Bạn có lịch khám vào ngày mai tại THCT Clinic.';
+  const booked = kind === 'booked';
+  const subject = booked
+    ? `[THCT Clinic] Đặt lịch thành công – mã ${a.booking_code || a.id}, ${when}`
+    : kind === 'soon'
+      ? `[THCT Clinic] Sắp đến giờ khám: ${time} hôm nay`
+      : `[THCT Clinic] Nhắc lịch khám ${when}`;
+  const lead = booked
+    ? 'Bạn đã đặt lịch khám thành công tại THCT Clinic. Dưới đây là thông tin lịch hẹn và mã QR để check-in khi đến khám.'
+    : kind === 'soon'
+      ? `Còn khoảng ${s.hoursBefore} giờ nữa là đến giờ khám của bạn.`
+      : 'Bạn có lịch khám vào ngày mai tại THCT Clinic.';
+  // booking mail: what is left to do about the fee
+  const awaitingPayment = booked && !insurance && a.payment_method === 'bank_transfer' && a.payment_status !== 'paid';
+  const paymentNote = !booked ? null
+    : insurance ? 'Khám BHYT: không thanh toán online. Bạn mang thẻ BHYT (hoặc CCCD gắn chip) đến bệnh viện, lễ tân sẽ làm thủ tục và thu bảo hiểm.'
+      : awaitingPayment ? `Lịch đang được giữ chỗ ${Math.max(1, Number(a.hold_minutes_left) || 0)} phút. Vui lòng chuyển khoản phí khám (mục "Lịch sử thanh toán" hoặc "Lịch hẹn của tôi"), quá hạn chưa thanh toán lịch sẽ tự huỷ.`
+        : null;
   const rows = [
     ['Mã lịch hẹn', a.booking_code || a.id],
     ['Thời gian', when],
@@ -55,9 +80,10 @@ const appointmentMail = (a, kind, s = settings()) => {
     ...(Number(a.consultation_fee) > 0 ? [['Phí khám', `${money(a.consultation_fee)}${a.payment_status === 'paid' ? ' (đã thanh toán)' : ''}`]] : [])
   ];
   const notes = [
+    paymentNote,
     'Vui lòng đến trước giờ hẹn 10–15 phút.',
-    'Mở mục "Mã QR của tôi" trên ứng dụng (hoặc đọc mã lịch hẹn) để lễ tân check-in.',
-    insurance ? 'Khám BHYT: mang theo thẻ BHYT (hoặc CCCD gắn chip) để lễ tân xác minh.' : null,
+    booked ? 'Đưa mã QR trong email này (hoặc đọc mã lịch hẹn) cho lễ tân để check-in. Mã cũng có trong mục "Mã QR của tôi" trên web.' : 'Mở mục "Mã QR của tôi" trên ứng dụng (hoặc đọc mã lịch hẹn) để lễ tân check-in.',
+    insurance && !booked ? 'Khám BHYT: mang theo thẻ BHYT (hoặc CCCD gắn chip) để lễ tân xác minh.' : null,
     kind === 'day' && CANCEL_MIN_HOURS > 0 ? `Nếu không thể đến, vui lòng hủy lịch trước giờ khám ít nhất ${CANCEL_MIN_HOURS} giờ để nhường chỗ cho người khác.` : null
   ].filter(Boolean);
 
@@ -65,14 +91,14 @@ const appointmentMail = (a, kind, s = settings()) => {
     `Xin chào ${a.patient_name},`, '', lead, '',
     ...rows.map(([k, v]) => `${k}: ${v}`), '',
     ...notes.map((n) => `- ${n}`), '',
-    `Xem lịch hẹn: ${s.appUrl}`, `Địa chỉ: ${s.address} · Hotline: ${s.hotline}`, '', 'THCT Clinic'
+    ...(s.altUrls.length ? ['Xem lịch hẹn:', ...linksText(linkSet('/', s))] : [`Xem lịch hẹn: ${s.appUrl}`]), `Địa chỉ: ${s.address} · Hotline: ${s.hotline}`, '', 'THCT Clinic'
   ].join('\n');
 
   const html = `<!doctype html><html><body style="margin:0;background:#f1f5f4;font-family:Arial,Helvetica,sans-serif;color:#0f172a">
   <div style="max-width:560px;margin:0 auto;padding:24px 12px">
     <div style="background:#108578;color:#fff;border-radius:14px 14px 0 0;padding:18px 22px">
       <div style="font-size:20px;font-weight:bold">THCT Clinic</div>
-      <div style="font-size:14px;opacity:.9">${kind === 'soon' ? 'Sắp đến giờ khám' : 'Nhắc lịch khám'}</div>
+      <div style="font-size:14px;opacity:.9">${booked ? 'Đặt lịch thành công' : kind === 'soon' ? 'Sắp đến giờ khám' : 'Nhắc lịch khám'}</div>
     </div>
     <div style="background:#fff;border-radius:0 0 14px 14px;padding:22px;border:1px solid #e2e8f0;border-top:none">
       <p style="margin:0 0 6px">Xin chào <b>${esc(a.patient_name)}</b>,</p>
@@ -81,35 +107,59 @@ const appointmentMail = (a, kind, s = settings()) => {
         ${rows.map(([k, v]) => `<tr><td style="padding:8px 0;color:#64748b;width:120px;border-bottom:1px solid #eef2f4">${esc(k)}</td><td style="padding:8px 0;border-bottom:1px solid #eef2f4;${k === 'Mã lịch hẹn' ? 'color:#dc2626;font-weight:bold' : ''}">${esc(v)}</td></tr>`).join('')}
       </table>
       <ul style="margin:16px 0;padding-left:18px;font-size:14px;line-height:1.55;color:#334155">${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>
+      ${a.qr_cid ? `<div style="text-align:center;margin:0 0 18px"><img src="cid:${a.qr_cid}" width="180" height="180" alt="Mã QR check-in" style="border:1px solid #e2e8f0;border-radius:10px;padding:6px"><div style="font-size:13px;color:#64748b;margin-top:4px">Mã lịch hẹn: <b style="color:#dc2626">${esc(a.booking_code || a.id)}</b></div></div>` : ''}
       <a href="${esc(s.appUrl)}" style="display:inline-block;background:#108578;color:#fff;text-decoration:none;padding:10px 18px;border-radius:9px;font-weight:bold">Xem lịch hẹn của tôi</a>
+      ${s.altUrls.length ? linksHtml(linkSet('/', s)) : ''}
       <p style="margin:18px 0 0;font-size:12.5px;color:#64748b">${esc(s.address)} · Hotline ${esc(s.hotline)}<br>Email này được gửi tự động, vui lòng không trả lời.</p>
     </div>
   </div></body></html>`;
-  return { subject, text, html };
+  return { subject, text, html, ...(a.qr_cid ? { attachments: [{ filename: 'qr-check-in.png', content: a.qr_png, contentType: 'image/png', cid: a.qr_cid }] } : {}) };
 };
 
-/** Follow-up (tái khám) reminder e-mail */
-const followupMail = (f, s = settings()) => {
+/** Link in the follow-up mails: opens "Hồ sơ y tế" on the old visit, where "Đặt lịch tái khám" is */
+const followupLink = (recordId, s) => `${s.appUrl}/?page=medical-records&record=${encodeURIComponent(recordId)}`;
+
+/**
+ * Follow-up (tái khám) e-mail.
+ *   kind 'scheduled' – sent right after the doctor sets the follow-up date
+ *   kind 'remind'    – sent REMINDER_FOLLOWUP_DAYS days before the date when the patient has not booked yet
+ */
+const followupMail = (f, s = settings(), kind = 'remind') => {
   const department = String(f.department_name || '').replace(/^Khoa\s+/, '');
-  const subject = `[THCT Clinic] Nhắc tái khám ngày ${dmy(f.ymd)}`;
-  const lead = `${f.doctor_name} hẹn bạn tái khám ${department ? `chuyên khoa ${department} ` : ''}vào ${weekday(f.ymd)}, ${dmy(f.ymd)}. Bạn chưa đặt lịch cho lần tái khám này.`;
+  const link = followupLink(f.id, s);
+  const links = linkSet(`/?page=medical-records&record=${encodeURIComponent(f.id)}`, s);
+  const visit = f.visit_ymd ? ` ngày ${dmy(f.visit_ymd)}` : '';
+  const subject = kind === 'scheduled'
+    ? `[THCT Clinic] Bác sĩ hẹn bạn tái khám ngày ${dmy(f.ymd)}`
+    : `[THCT Clinic] Nhắc tái khám ngày ${dmy(f.ymd)}`;
+  const lead = kind === 'scheduled'
+    ? `${f.doctor_name} đã hẹn bạn tái khám ${department ? `chuyên khoa ${department} ` : ''}vào ${weekday(f.ymd)}, ${dmy(f.ymd)}.`
+    : `${f.doctor_name} hẹn bạn tái khám ${department ? `chuyên khoa ${department} ` : ''}vào ${weekday(f.ymd)}, ${dmy(f.ymd)}. Bạn chưa đặt lịch cho lần tái khám này.`;
+  const steps = [
+    'Bấm nút bên dưới và đăng nhập (nếu được hỏi).',
+    `Trong mục "Hồ sơ y tế", tìm lần khám${visit} rồi bấm "Đặt lịch tái khám".`,
+    'Chọn hình thức khám (BHYT hoặc dịch vụ). Chuyên khoa và bác sĩ đã được chọn sẵn, bạn vẫn có thể đổi.'
+  ];
   const text = [
     `Xin chào ${f.patient_name},`, '', lead,
     f.diagnosis ? `Chẩn đoán lần trước: ${f.diagnosis}` : '', '',
-    `Đặt lịch tái khám: ${s.appUrl} (mục "Đặt lịch khám", chuyên khoa và bác sĩ được chọn sẵn khi bấm thông báo tái khám).`,
+    ...steps.map((t, i) => `${i + 1}. ${t}`), '',
+    'Đặt lịch tái khám:', ...linksText(links),
     `Hotline: ${s.hotline}`, '', 'THCT Clinic'
   ].filter((l) => l !== null).join('\n');
   const html = `<!doctype html><html><body style="margin:0;background:#f1f5f4;font-family:Arial,Helvetica,sans-serif;color:#0f172a">
   <div style="max-width:560px;margin:0 auto;padding:24px 12px">
     <div style="background:#108578;color:#fff;border-radius:14px 14px 0 0;padding:18px 22px">
-      <div style="font-size:20px;font-weight:bold">THCT Clinic</div><div style="font-size:14px;opacity:.9">Nhắc tái khám</div>
+      <div style="font-size:20px;font-weight:bold">THCT Clinic</div><div style="font-size:14px;opacity:.9">${kind === 'scheduled' ? 'Lịch hẹn tái khám' : 'Nhắc tái khám'}</div>
     </div>
     <div style="background:#fff;border-radius:0 0 14px 14px;padding:22px;border:1px solid #e2e8f0;border-top:none">
       <p style="margin:0 0 6px">Xin chào <b>${esc(f.patient_name)}</b>,</p>
       <p style="margin:0 0 12px">${esc(lead)}</p>
-      ${f.diagnosis ? `<p style="margin:0 0 16px;color:#475569;font-size:14px">Chẩn đoán lần trước: ${esc(f.diagnosis)}</p>` : ''}
-      <a href="${esc(s.appUrl)}" style="display:inline-block;background:#f97316;color:#fff;text-decoration:none;padding:10px 18px;border-radius:9px;font-weight:bold">Đặt lịch tái khám</a>
-      <p style="margin:18px 0 0;font-size:12.5px;color:#64748b">Hotline ${esc(s.hotline)} · Email này được gửi tự động, vui lòng không trả lời.</p>
+      ${f.diagnosis ? `<p style="margin:0 0 14px;color:#475569;font-size:14px">Chẩn đoán lần trước: ${esc(f.diagnosis)}</p>` : ''}
+      <ol style="margin:0 0 18px;padding-left:20px;font-size:14px;line-height:1.6;color:#334155">${steps.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>
+      <a href="${esc(link)}" style="display:inline-block;background:#f97316;color:#fff;text-decoration:none;padding:11px 20px;border-radius:9px;font-weight:bold">Xem hồ sơ &amp; đặt lịch tái khám</a>
+      ${linksHtml(links)}
+      <p style="margin:16px 0 0;font-size:12.5px;color:#64748b">Hotline ${esc(s.hotline)} · Email này được gửi tự động, vui lòng không trả lời.</p>
     </div>
   </div></body></html>`;
   return { subject, text, html };
@@ -117,7 +167,8 @@ const followupMail = (f, s = settings()) => {
 
 const APPT_SELECT = `
   SELECT a.id, a.booking_code, a.time_slot, DATE_FORMAT(a.appointment_date, '%Y-%m-%d') AS ymd, a.created_at,
-         a.exam_type, a.consultation_fee, a.payment_status, a.payment_method,
+         a.exam_type, a.consultation_fee, a.payment_status, a.payment_method, a.qr_code_token,
+         GREATEST(TIMESTAMPDIFF(MINUTE, NOW(), a.hold_expires_at), 0) AS hold_minutes_left,
          u.fullname AS patient_name, u.email,
          du.fullname AS doctor_name, d.room, dep.name AS department_name
   FROM appointments a
@@ -188,7 +239,7 @@ const runReminders = async (now = new Date(), { ignoreQuietHours = false } = {})
   if (daytime && s.followupDays >= 0) {
     const until = localYmd(new Date(now.getFullYear(), now.getMonth(), now.getDate() + s.followupDays));
     const [rows] = await pool.execute(
-      `SELECT mr.id, mr.diagnosis, DATE_FORMAT(mr.reexamination_date, '%Y-%m-%d') AS ymd,
+      `SELECT mr.id, mr.diagnosis, DATE_FORMAT(mr.reexamination_date, '%Y-%m-%d') AS ymd, DATE_FORMAT(a.appointment_date, '%Y-%m-%d') AS visit_ymd,
               u.fullname AS patient_name, u.email, du.fullname AS doctor_name, dep.name AS department_name
        FROM medical_records mr
        JOIN appointments a ON a.id = mr.appointment_id
@@ -206,7 +257,7 @@ const runReminders = async (now = new Date(), { ignoreQuietHours = false } = {})
     );
     for (const f of rows) {
       // eslint-disable-next-line no-await-in-loop
-      count(await claimAndSend('medical_records', 'followup_reminded_at', f.id, f.email, followupMail(f, s)), 'followup');
+      count(await claimAndSend('medical_records', 'followup_reminded_at', f.id, f.email, followupMail(f, s, 'remind')), 'followup');
     }
   }
 
@@ -248,4 +299,59 @@ const status = async (now = new Date()) => {
   };
 };
 
-module.exports = { runReminders, status, appointmentMail, followupMail, settings };
+/**
+ * Right after the doctor sets (or changes) the follow-up date: tell the patient by e-mail with the link
+ * to their medical record, where "Đặt lịch tái khám" is. Sent once per date (followup_notified_at).
+ * Never throws: a mail problem must not break saving the medical record.
+ */
+const notifyFollowupScheduled = async (recordId) => {
+  try {
+    const s = settings();
+    const [[f]] = await pool.execute(
+      `SELECT mr.id, mr.diagnosis, DATE_FORMAT(mr.reexamination_date, '%Y-%m-%d') AS ymd,
+              DATE_FORMAT(a.appointment_date, '%Y-%m-%d') AS visit_ymd,
+              u.fullname AS patient_name, u.email, du.fullname AS doctor_name, dep.name AS department_name
+       FROM medical_records mr
+       JOIN appointments a ON a.id = mr.appointment_id
+       JOIN users u ON u.id = a.patient_id
+       JOIN doctors d ON d.id = a.doctor_id
+       JOIN users du ON du.id = d.user_id
+       JOIN departments dep ON dep.id = d.department_id
+       WHERE mr.id = ? AND mr.reexamination_date IS NOT NULL AND mr.reexamination_date >= CURDATE() AND ${REAL_EMAIL}`,
+      [recordId]
+    );
+    if (!f) return null;
+    return await claimAndSend('medical_records', 'followup_notified_at', f.id, f.email, followupMail(f, s, 'scheduled'));
+  } catch (error) {
+    console.error('Follow-up notification failed:', error.message);
+    return 'failed';
+  }
+};
+
+/**
+ * Right after a booking is made: e-mail the confirmation with the appointment details and the QR code
+ * (the same code as "Mã QR của tôi"). Never throws: a mail problem must not break the booking.
+ */
+const sendBookingConfirmation = async (appointmentId) => {
+  try {
+    const [[a]] = await pool.execute(
+      `${APPT_SELECT} WHERE a.id = ? AND a.status = 'booked' AND ${REAL_EMAIL}`,
+      [appointmentId]
+    );
+    if (!a) return null;
+    try {
+      const QRCode = require('qrcode');
+      a.qr_png = await QRCode.toBuffer(String(a.qr_code_token), { width: 360, margin: 1 });
+      a.qr_cid = `qr-${a.id}@thct`;
+    } catch (qrError) {
+      console.error('Booking mail without QR image:', qrError.message);
+    }
+    const result = await mail.sendMail({ to: a.email, ...appointmentMail(a, 'booked') });
+    return result.mode;
+  } catch (error) {
+    console.error('Booking confirmation mail failed:', error.message);
+    return 'failed';
+  }
+};
+
+module.exports = { runReminders, status, appointmentMail, followupMail, notifyFollowupScheduled, sendBookingConfirmation, settings };

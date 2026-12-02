@@ -352,6 +352,7 @@ CREATE TABLE `medical_records` (
   `medication_payment_method` enum('cash','bank_transfer','card','momo','vnpay') DEFAULT NULL,
   `medication_paid_at` timestamp NULL DEFAULT NULL,
   `followup_reminded_at` datetime DEFAULT NULL COMMENT 'Đã gửi mail nhắc tái khám (KetQuaKham.daNhacTaiKham)',
+  `followup_notified_at` datetime DEFAULT NULL COMMENT 'Đã gửi mail báo bác sĩ hẹn tái khám',
   PRIMARY KEY (`id`),
   UNIQUE KEY `appointment_id` (`appointment_id`),
   KEY `idx_medical_payment` (`medication_payment_status`,`created_at`),

@@ -236,6 +236,11 @@ const createMedicalRecord = async (req, res) => {
             ]
         );
         
+        // The doctor gave a follow-up date: tell the patient by e-mail (does not wait, never fails the save)
+        if (reexamination_date) {
+            require('../services/reminderService').notifyFollowupScheduled(result.insertId);
+        }
+
         res.status(201).json({
             success: true,
             data: {
@@ -565,10 +570,18 @@ const updateReexaminationDate = async (req, res) => {
         }
         
         // Update reexamination date
+        // A changed date starts over: the patient gets a new "hẹn tái khám" mail and a new reminder
         await db.query(
-            'UPDATE medical_records SET reexamination_date = ? WHERE id = ?',
-            [reexamination_date || null, medical_record_id]
+            `UPDATE medical_records
+             SET followup_notified_at = IF(reexamination_date <=> ?, followup_notified_at, NULL),
+                 followup_reminded_at = IF(reexamination_date <=> ?, followup_reminded_at, NULL),
+                 reexamination_date = ?
+             WHERE id = ?`,
+            [reexamination_date || null, reexamination_date || null, reexamination_date || null, medical_record_id]
         );
+        if (reexamination_date) {
+            require('../services/reminderService').notifyFollowupScheduled(medical_record_id);
+        }
         
         // Get updated record
         const [updatedRecord] = await db.query(
@@ -1067,6 +1080,14 @@ const getPatientRecordsByReceptionist = async (req, res) => {
                 a.time_slot,
                 a.booking_code,
                 a.exam_type,
+                a.doctor_id,
+                d.department_id,
+                EXISTS (
+                    SELECT 1 FROM appointments b
+                    WHERE b.patient_id = a.patient_id AND b.id <> a.id AND b.doctor_id = a.doctor_id
+                      AND b.created_at >= mr.created_at AND b.appointment_date >= CURDATE()
+                      AND b.status IN ('booked', 'checked_in')
+                ) AS followup_booked,
                 u.fullname as doctor_fullname,
                 dept.name as department_name
             FROM medical_records mr

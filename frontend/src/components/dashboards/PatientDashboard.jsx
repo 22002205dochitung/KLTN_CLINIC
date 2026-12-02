@@ -302,6 +302,7 @@ const PatientDashboard = ({ onNavigate }) => {
                     className="followup-btn"
                     onClick={() => onNavigate && onNavigate('booking', {
                       prefill: {
+                        followup: true,
                         departmentId: f.department_id,
                         doctorId: f.doctor_id,
                         appointmentDate: f.overdue ? '' : f.reexamination_ymd,
