@@ -176,15 +176,26 @@ const HomeStore = ({ user, onNavigate, onBook }) => {
         <div className="hs-section-head"><h2>Khám bệnh chỉ với 4 bước</h2></div>
         <ol className="hs-steps">
           {[
-            ['Đặt lịch online', 'Chọn chuyên khoa, bác sĩ, giờ trống – hoặc để hệ thống gợi ý.'],
-            ['Thanh toán', 'Chuyển khoản VietQR, trả tại quầy hoặc khám BHYT.'],
-            ['Quét QR check-in', 'Đưa mã QR cho lễ tân, nhận số thứ tự.'],
-            ['Vào khám', 'Theo dõi số trên điện thoại & màn hình, nghe loa gọi số.']
-          ].map(([title, text], i) => (
-            <li key={title}>
-              <span className="hs-step-no">{i + 1}</span>
-              <b>{title}</b>
-              <small>{text}</small>
+            ['calendar', 'Đặt lịch online', 'Chọn chuyên khoa, bác sĩ, giờ trống – hoặc để hệ thống gợi ý.'],
+            ['card', 'Thanh toán', 'Chuyển khoản VietQR, trả tại quầy hoặc khám BHYT.'],
+            ['qr', 'Quét QR check-in', 'Đưa mã QR cho lễ tân, nhận số thứ tự.'],
+            ['stethoscope', 'Vào khám', 'Theo dõi số trên điện thoại & màn hình, nghe loa gọi số.']
+          ].map(([icon, title, text], i, all) => (
+            <li key={title} className="hs-step">
+              <div className="hs-step-icon" aria-hidden="true">
+                <Icon name={icon} size={20} strokeWidth={2} />
+              </div>
+              <div className="hs-step-body">
+                <b>{title}</b>
+                <small>{text}</small>
+              </div>
+              {i < all.length - 1 && (
+                <span className="hs-step-arrow" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M5 12h13M13 6l6 6-6 6" />
+                  </svg>
+                </span>
+              )}
             </li>
           ))}
         </ol>

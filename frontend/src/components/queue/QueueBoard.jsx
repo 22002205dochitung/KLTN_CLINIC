@@ -51,7 +51,7 @@ const playChime = (ctx) => {
  * When a doctor presses "Gọi số" (or "Gọi lại") the number is shown full screen with the room,
  * a chime plays and the call is read out twice in Vietnamese (after "Bật loa" was pressed once).
  */
-const QueueBoard = ({ onExit }) => {
+const QueueBoard = ({ onExit, mine = false }) => {
   const [doctors, setDoctors] = useState([]);
   const [recent, setRecent] = useState([]);
   const [error, setError] = useState('');
@@ -160,7 +160,11 @@ const QueueBoard = ({ onExit }) => {
     };
 
     const load = () => {
-      axios.get(`${API_BASE}/queue/board`)
+      // mine: the signed-in doctor's own room only; otherwise every department (lobby TV)
+      const request = mine
+        ? axios.get(`${API_BASE}/queue/my-board`, { headers: { Authorization: `Bearer ${localStorage.getItem('auth_token')}` } })
+        : axios.get(`${API_BASE}/queue/board`);
+      request
         .then((res) => {
           if (cancelled) return;
           const list = res.data?.data?.doctors || [];
@@ -194,13 +198,18 @@ const QueueBoard = ({ onExit }) => {
           }
           lastCalls.current = current;
         })
-        .catch(() => { if (!cancelled) setError('Mất kết nối máy chủ – đang thử lại…'); });
+        .catch((err) => {
+          if (cancelled) return;
+          setError(err.response?.status === 401 || err.response?.status === 403
+            ? 'Phiên đăng nhập đã hết hạn hoặc tài khoản không phải bác sĩ – vui lòng đăng nhập lại.'
+            : 'Mất kết nối máy chủ – đang thử lại…');
+        });
     };
 
     load();
     const t = setInterval(load, POLL_MS);
     return () => { cancelled = true; clearInterval(t); clearTimeout(hideTimer); };
-  }, []);
+  }, [mine]);
 
   const goFullscreen = () => {
     if (document.fullscreenElement) document.exitFullscreen?.();
@@ -258,7 +267,7 @@ const QueueBoard = ({ onExit }) => {
           <img src={`${process.env.PUBLIC_URL}/icons/icon-192.png`} alt="" width="56" height="56" />
           <div>
             <div className="qb-title">THCT CLINIC</div>
-            <div className="qb-sub">Hệ thống gọi số khám bệnh</div>
+            <div className="qb-sub">{mine ? 'Màn hình phòng khám' : 'Hệ thống gọi số khám bệnh'}</div>
           </div>
         </div>
         <div className="qb-clock" aria-live="off">
@@ -304,14 +313,14 @@ const QueueBoard = ({ onExit }) => {
       )}
 
       <div className="qb-body">
-        {doctors.length === 0 ? (
+        {doctors.length === 0 && !mine ? (
           <div className="qb-empty">
             <div className="qb-empty-icon"><Icon name="hospital" size="1em" className="ic-inline" /></div>
             <div>Chưa có bệnh nhân check-in hôm nay</div>
             <small>Quét mã QR tại quầy lễ tân để nhận số thứ tự</small>
           </div>
         ) : (
-          <main className="qb-grid">
+          <main className={`qb-grid ${mine ? 'is-room' : ''}`}>
             {doctors.map((d) => (
               <section
                 key={d.doctor_id}

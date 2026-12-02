@@ -21,7 +21,7 @@ const todayStr = () => {
 
 /**
  * Exam type + payment hold from the booking request.
- *  - insurance (BHYT): card number + expiry checked, paid at the counter (co-payment)
+ *  - insurance (BHYT): card number + expiry checked, no amount - the receptionist handles it at the hospital
  *  - service + bank transfer: place held PAYMENT_HOLD_MINUTES until paid
  * Returns { error } or the fields for appointmentService.createAppointment.
  */
@@ -1063,8 +1063,8 @@ class AppointmentController {
       const isInsurance = req.body.examType === 'insurance';
       const staffBooking = Boolean(req.user && ['receptionist', 'admin'].includes(req.user.role));
       // A booking made online (patient / guest, web or chat) is paid online only: bank transfer via
-      // SePay / VietQR, no cash. Khám dịch vụ: the full fee. Khám BHYT: the fee minus the share the
-      // insurance pays for the patient's age (insurance_age_discounts).
+      // SePay / VietQR, no cash. Khám dịch vụ: the full fee. Khám BHYT: nothing is calculated or paid
+      // online - the patient is registered, and the receptionist collects from the insurance at the hospital.
       // Staff booking a walk-in at the desk may still take the money at the counter.
       if (!staffBooking) paymentMethod = 'bank_transfer';
 
@@ -1118,7 +1118,7 @@ class AppointmentController {
       if (isPastSlot(appointmentDate, timeSlot)) {
         return res.status(400).json({ success: false, message: 'Khung giờ này đã qua, vui lòng chọn khung giờ khác' });
       }
-      // BHYT is paid at the counter (co-payment), never by online transfer
+      // BHYT: no fee at booking, handled by the receptionist at the hospital
       const examInfo = readExamType(req.body, appointmentDate, paymentMethod);
       if (examInfo.error) {
         return res.status(400).json({ success: false, message: examInfo.error, error: { code: 'INVALID_INSURANCE', message: examInfo.error } });
@@ -1185,15 +1185,11 @@ class AppointmentController {
       if (!birthDate) throw new Error('NEED_BIRTH_DATE');
 
       // ---- Amount on the booking's bill ----
-      // Khám dịch vụ: the department fee. Khám BHYT: fee - (fee x % the insurance pays for the patient's
-      // age = năm hiện tại − năm sinh).
+      // Khám dịch vụ: the department fee. Khám BHYT: no amount here (0đ, nothing to pay online) - the
+      // receptionist handles the insurance at the hospital.
       const isBhyt = examInfo.examType === 'insurance';
-      const departmentFee = Number(await paymentService.getConsultationFeeByDoctor(doctorId));
-      let insuranceQuote = null;
-      if (isBhyt) {
-        insuranceQuote = await require('../services/insuranceDiscountService').quote(departmentFee, birthDate);
-      }
-      const consultationFee = isBhyt ? insuranceQuote.patientPays : departmentFee;
+      const departmentFee = isBhyt ? 0 : Number(await paymentService.getConsultationFeeByDoctor(doctorId));
+      const consultationFee = departmentFee;
       const nothingToPay = consultationFee <= 0;
       const finalMethod = nothingToPay ? null : (normalizePaymentMethod(paymentMethod) || 'bank_transfer');
 
@@ -1214,12 +1210,6 @@ class AppointmentController {
         // the place is held until the transfer arrives
         holdMinutes: finalMethod === 'bank_transfer' && !nothingToPay ? require('../config/booking').PAYMENT_HOLD_MINUTES : 0
       });
-      if (insuranceQuote) {
-        await db.pool.execute(
-          'UPDATE appointments SET fee_before_insurance = ?, insurance_discount_percent = ? WHERE id = ?',
-          [insuranceQuote.fee, insuranceQuote.percent, appointment.id]
-        );
-      }
       // The BHYT card used is kept in the patient's record (BenhNhan.soTheBHYT/hanTheBHYT)
       // so the next booking fills it in by itself
       if (examInfo.examType === 'insurance' && examInfo.insuranceNumber) {
@@ -1254,14 +1244,8 @@ class AppointmentController {
           consultationFee: Number(appointment.consultation_fee ?? consultationFee),
           paymentMethod: appointment.payment_method,
           paymentStatus: appointment.payment_status,
-          // bill: fee, share paid by the insurance (by age) and what the patient pays
-          bill: {
-            fee: insuranceQuote ? insuranceQuote.fee : departmentFee,
-            insurancePercent: insuranceQuote ? insuranceQuote.percent : 0,
-            insurancePays: insuranceQuote ? insuranceQuote.insurancePays : 0,
-            patientPays: consultationFee,
-            age: insuranceQuote ? insuranceQuote.age : null
-          }
+          // BHYT: no bill, settled at the hospital reception
+          payAtHospital: isBhyt
         }
       });
     } catch (error) {

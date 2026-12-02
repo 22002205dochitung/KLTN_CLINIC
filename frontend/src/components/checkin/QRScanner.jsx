@@ -29,6 +29,33 @@ if (typeof window !== 'undefined' && window.HTMLMediaElement && !window.HTMLMedi
   window.HTMLMediaElement.prototype.__cameraPlaySafe = true;
 }
 
+/*
+ * Keep track of every camera stream this page opens. html5-qrcode can leave a stream behind
+ * (a failed first start, getCameras() probing, a start that finishes after we already left),
+ * and on Chrome that keeps the camera light on. stopAllCameraStreams() switches all of them off.
+ */
+const liveStreams = new Set();
+if (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia && !navigator.mediaDevices.__tracked) {
+  const originalGUM = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+  navigator.mediaDevices.getUserMedia = async (constraints) => {
+    const stream = await originalGUM(constraints);
+    if (constraints && constraints.video) {
+      liveStreams.add(stream);
+      stream.getTracks().forEach((t) => t.addEventListener('ended', () => {
+        if (stream.getTracks().every((x) => x.readyState === 'ended')) liveStreams.delete(stream);
+      }));
+    }
+    return stream;
+  };
+  navigator.mediaDevices.__tracked = true;
+}
+const stopAllCameraStreams = () => {
+  liveStreams.forEach((stream) => {
+    try { stream.getTracks().forEach((t) => t.stop()); } catch (e) { /* already stopped */ }
+  });
+  liveStreams.clear();
+};
+
 // Seconds the result stays on screen before the camera opens again for the next patient
 const SHOW_SECONDS = { ok: 8, already: 6, fail: 4 };
 // The same (bad) code still in front of the camera right after "quét lại" is ignored for a moment
@@ -51,8 +78,8 @@ const pad2 = (n) => String(n).padStart(2, '0');
 const QRScanner = () => {
   const { user } = useAuth();
   const isStaff = ['receptionist', 'admin'].includes(user?.role);
-  // The camera opens by itself when the page opens (staff who may scan only)
-  const [scanning, setScanning] = useState(() => isStaff);
+  // The camera stays off until staff press "Bật Camera Quét QR"
+  const [scanning, setScanning] = useState(false);
   const [error, setError] = useState('');        // camera problems
   const [loading, setLoading] = useState(false);
   const [manualCode, setManualCode] = useState('');
@@ -72,14 +99,22 @@ const QRScanner = () => {
   useEffect(() => { soundRef.current = sound; }, [sound]);
   useEffect(() => { prepareCheckinSound(); return () => stopCheckinSound(); }, []);
 
-  // If the signed-in user is only known after the first render, still open the camera once
-  const autoStarted = useRef(scanning);
+  // Switching to another browser tab / minimising the window turns the camera off (light goes out)
   useEffect(() => {
-    if (!autoStarted.current && isStaff) {
-      autoStarted.current = true;
-      setScanning(true);
-    }
-  }, [isStaff]);
+    const onVisibility = () => {
+      if (document.hidden) { setScanning(false); stopAllCameraStreams(); }
+    };
+    const onLeave = () => stopAllCameraStreams();
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onLeave);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onLeave);
+      // leaving the check-in page: make sure nothing keeps the camera on
+      cameraQueue.current = cameraQueue.current.then(() => stopAllCameraStreams());
+      stopAllCameraStreams();
+    };
+  }, []);
 
   const toggleSound = () => {
     setSound((on) => {
@@ -150,7 +185,8 @@ const QRScanner = () => {
     setSecondsLeft(0);
     setError('');
     lastCode.current = { ...lastCode.current, at: Date.now() };
-    setScanning(true);
+    // don't wake the camera up while the page is in a background tab
+    setScanning(!document.hidden);
   }, []);
 
   // Count down, then re-open the camera by itself
@@ -253,12 +289,23 @@ const QRScanner = () => {
       }
     });
 
+    const host = document.getElementById('qr-reader');
     return () => {
       cancelled = true;
+      // Release the camera right away (don't wait for the queue below), so the light goes out
+      // as soon as the page is left or "Dừng quét" is pressed
+      try {
+        host?.querySelectorAll('video').forEach((v) => {
+          const stream = v.srcObject;
+          if (stream && typeof stream.getTracks === 'function') stream.getTracks().forEach((t) => t.stop());
+        });
+      } catch (e) { /* nothing to stop */ }
       // runs after this effect's start finished (or was skipped)
       cameraQueue.current = cameraQueue.current.then(async () => {
         try { if (qr.isScanning) await qr.stop(); } catch (e) { /* already stopped */ }
         try { qr.clear(); } catch (e) { /* element already gone */ }
+        // anything html5-qrcode left open (runs before the next start in the queue)
+        stopAllCameraStreams();
       });
     };
   }, [scanning, handleCheckIn]);
@@ -326,7 +373,7 @@ const QRScanner = () => {
           ) : !scanning ? (
             <div className="scanner-placeholder">
               <div className="scanner-icon"><Icon name="camera" size="1em" className="ic-inline" /></div>
-              <p>Camera đang tắt – bấm để bật lại</p>
+              <p>Camera đang tắt – bấm nút bên dưới để bắt đầu quét</p>
               <button className="btn btn-primary" onClick={() => { setError(''); setScanning(true); }}>
                 <Icon name="video" size="1em" className="ic-inline" /> Bật Camera Quét QR
               </button>

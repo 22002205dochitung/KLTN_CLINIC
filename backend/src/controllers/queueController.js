@@ -19,6 +19,42 @@ const maskName = (name) => {
  *  - missed   : called but did not show up (doctor pressed "Vắng mặt"); can be called again
  *  - waiting  : checked in, not called yet
  */
+/** Payload of the TV screens: one card per doctor queue + the latest calls (names are masked). */
+const boardPayload = (groups) => {
+  const doctors = groups.map((g) => ({
+    doctor_id: g.doctor_id,
+    doctor_name: g.doctor_name,
+    department_name: g.department_name,
+    room: g.room,
+    serving: g.current
+      ? {
+        number: g.current.number,
+        name: maskName(g.current.patient_name),
+        // full name only for the patient being called in: it is read out on the loudspeaker
+        // (the screen keeps showing the masked name)
+        speak_name: String(g.current.patient_name || '').trim(),
+        announce: announceText(g.current.number, g.current.patient_name, g.room, Number(g.current.call_count) || 1),
+        called_at: g.current.called_at,
+        call_count: Number(g.current.call_count) || 0
+      }
+      : null,
+    waiting: g.waiting.map((t) => ({ number: t.number, name: maskName(t.patient_name) })),
+    missed: g.missed.map((t) => ({ number: t.number, name: maskName(t.patient_name) })),
+    waiting_count: g.waiting.length,
+    done_count: g.done_count,
+    last_number: g.tickets.length
+  }));
+
+  const recent_calls = groups
+    .flatMap((g) => g.tickets
+      .filter((t) => t.called_at)
+      .map((t) => ({ number: t.number, room: g.room, doctor_name: g.doctor_name, called_at: t.called_at, state: t.state })))
+    .sort((a, b) => new Date(b.called_at) - new Date(a.called_at))
+    .slice(0, 6);
+
+  return { generated_at: new Date().toISOString(), doctors, recent_calls, voice: ttsService.isConfigured() ? 'fpt' : 'browser' };
+};
+
 const loadQueues = async (doctorId = null, conn = db.pool) => {
   const [rows] = await conn.execute(
     `SELECT a.id, a.doctor_id, a.patient_id, a.status, a.time_slot, a.symptoms,
@@ -506,43 +542,45 @@ class QueueController {
   async getQueueBoard(req, res) {
     try {
       const queues = await loadQueues();
-      const doctors = [...queues.values()].map((g) => ({
-        doctor_id: g.doctor_id,
-        doctor_name: g.doctor_name,
-        department_name: g.department_name,
-        room: g.room,
-        serving: g.current
-          ? {
-            number: g.current.number,
-            name: maskName(g.current.patient_name),
-            // full name only for the patient being called in: it is read out on the loudspeaker
-            // (the screen keeps showing the masked name)
-            speak_name: String(g.current.patient_name || '').trim(),
-            announce: announceText(g.current.number, g.current.patient_name, g.room, Number(g.current.call_count) || 1),
-            called_at: g.current.called_at,
-            call_count: Number(g.current.call_count) || 0
-          }
-          : null,
-        waiting: g.waiting.map((t) => ({ number: t.number, name: maskName(t.patient_name) })),
-        missed: g.missed.map((t) => ({ number: t.number, name: maskName(t.patient_name) })),
-        waiting_count: g.waiting.length,
-        done_count: g.done_count,
-        last_number: g.tickets.length
-      }));
-
-      const recent_calls = [...queues.values()]
-        .flatMap((g) => g.tickets
-          .filter((t) => t.called_at)
-          .map((t) => ({ number: t.number, room: g.room, doctor_name: g.doctor_name, called_at: t.called_at, state: t.state })))
-        .sort((a, b) => new Date(b.called_at) - new Date(a.called_at))
-        .slice(0, 6);
-
-      res.json({
-        success: true,
-        data: { generated_at: new Date().toISOString(), doctors, recent_calls, voice: ttsService.isConfigured() ? 'fpt' : 'browser' }
-      });
+      res.json({ success: true, data: boardPayload([...queues.values()]) });
     } catch (error) {
       console.error('Error building queue board:', error);
+      res.status(500).json({ success: false, error: { code: 'DATABASE_ERROR', message: 'Không thể tải bảng hàng đợi' } });
+    }
+  }
+
+  /**
+   * GET /api/queue/my-board   (doctor)
+   * Same screen as the lobby board but only for the signed-in doctor's own room, so a TV in front
+   * of the room can be logged in with the doctor's account. The room is shown even when nobody
+   * has checked in yet.
+   */
+  async getMyBoard(req, res) {
+    try {
+      const [[doc]] = await db.pool.execute(
+        `SELECT d.id, d.room, u.fullname AS name, dep.name AS department
+         FROM doctors d JOIN users u ON u.id = d.user_id
+         LEFT JOIN departments dep ON dep.id = d.department_id
+         WHERE d.user_id = ?`,
+        [req.user.id]
+      );
+      if (!doc) {
+        return res.status(403).json({ success: false, error: { code: 'NOT_A_DOCTOR', message: 'Tài khoản không phải bác sĩ' } });
+      }
+      const g = (await loadQueues(doc.id)).get(doc.id) || {
+        doctor_id: doc.id,
+        doctor_name: doc.name,
+        department_name: doc.department,
+        room: doc.room,
+        current: null,
+        waiting: [],
+        missed: [],
+        done_count: 0,
+        tickets: []
+      };
+      res.json({ success: true, data: boardPayload([g]) });
+    } catch (error) {
+      console.error('Error building doctor board:', error);
       res.status(500).json({ success: false, error: { code: 'DATABASE_ERROR', message: 'Không thể tải bảng hàng đợi' } });
     }
   }
@@ -648,6 +686,84 @@ class QueueController {
     } catch (error) {
       console.error('Error loading doctor queue console:', error);
       res.status(500).json({ success: false, error: { code: 'DATABASE_ERROR', message: 'Không thể tải hàng đợi' } });
+    }
+  }
+
+  /**
+   * GET /api/queue/overview   (receptionist, admin)
+   * Every doctor's queue of today with full patient details, for the reception desk.
+   */
+  async getOverview(req, res) {
+    try {
+      const queues = await loadQueues();
+      const view = (t) => ({
+        appointment_id: t.id,
+        number: t.number,
+        state: t.state,
+        patient_name: t.patient_name,
+        patient_phone: t.patient_phone,
+        time_slot: t.time_slot,
+        checked_in_at: t.queue_time,
+        called_at: t.called_at,
+        call_count: Number(t.call_count) || 0
+      });
+      const doctors = [...queues.values()].map((g) => ({
+        doctor_id: g.doctor_id,
+        doctor_name: g.doctor_name,
+        department_name: g.department_name,
+        room: g.room,
+        current: g.current ? view(g.current) : null,
+        waiting: g.waiting.map(view),
+        missed: g.missed.map(view),
+        done_count: g.done_count,
+        total: g.tickets.length
+      }));
+      res.json({ success: true, data: { generated_at: new Date().toISOString(), doctors } });
+    } catch (error) {
+      console.error('Error loading queue overview:', error);
+      res.status(500).json({ success: false, error: { code: 'DATABASE_ERROR', message: 'Không thể tải hàng đợi' } });
+    }
+  }
+
+  /**
+   * POST /api/queue/reception/:action   (receptionist, admin)   body: { appointmentId }
+   *   recall  - announce the patient being called in again (TV + loudspeaker)
+   *   absent  - the called patient is not there: move to the "lỡ lượt" list
+   *   restore - a "lỡ lượt" patient came back: put them back in the waiting list (original place)
+   * The doctor still decides who is called in; the desk only fixes the queue.
+   */
+  async receptionAction(req, res) {
+    try {
+      const action = req.params.action;
+      const appointmentId = parseInt(req.body && req.body.appointmentId, 10);
+      if (!['recall', 'absent', 'restore'].includes(action) || !appointmentId) {
+        return res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Yêu cầu không hợp lệ' } });
+      }
+      const [[appt]] = await db.pool.execute('SELECT doctor_id FROM appointments WHERE id = ?', [appointmentId]);
+      const g = appt ? (await loadQueues(appt.doctor_id)).get(appt.doctor_id) : null;
+      const t = g && g.tickets.find((x) => x.id === appointmentId);
+      if (!t) {
+        return res.status(404).json({ success: false, error: { code: 'NOT_IN_QUEUE', message: 'Bệnh nhân không có trong hàng đợi hôm nay' } });
+      }
+      const wrongState = (msg) => res.status(409).json({ success: false, error: { code: 'WRONG_STATE', message: msg } });
+      let message;
+      if (action === 'recall') {
+        if (t.state !== 'serving') return wrongState('Chỉ gọi lại được bệnh nhân đang được mời vào khám.');
+        await db.pool.execute('UPDATE appointments SET called_at = NOW(), call_count = call_count + 1 WHERE id = ?', [t.id]);
+        message = `Đã gọi lại số ${pad2(t.number)} – ${t.patient_name} (phòng ${g.room})`;
+      } else if (action === 'absent') {
+        if (t.state !== 'serving') return wrongState('Chỉ đánh dấu vắng mặt được bệnh nhân đang được mời vào khám.');
+        await db.pool.execute('UPDATE appointments SET skipped_at = NOW() WHERE id = ?', [t.id]);
+        message = `Số ${pad2(t.number)} – ${t.patient_name} vắng mặt, đã chuyển sang danh sách lỡ lượt`;
+      } else {
+        if (t.state !== 'missed') return wrongState('Chỉ đưa lại hàng chờ được bệnh nhân đang ở danh sách lỡ lượt.');
+        await db.pool.execute("UPDATE appointments SET skipped_at = NULL, called_at = NULL WHERE id = ? AND status = 'checked_in'", [t.id]);
+        message = `Đã đưa số ${pad2(t.number)} – ${t.patient_name} trở lại hàng chờ`;
+      }
+      res.json({ success: true, message });
+    } catch (error) {
+      console.error('Reception queue action failed:', error);
+      res.status(500).json({ success: false, error: { code: 'DATABASE_ERROR', message: 'Thao tác thất bại' } });
     }
   }
 

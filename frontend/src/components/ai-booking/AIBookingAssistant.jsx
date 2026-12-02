@@ -128,22 +128,6 @@ const ConfirmCard = ({ summary, user, onBooked, onEdit }) => {
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const fee = summary.fee != null ? Number(summary.fee) : null;
 
-  // BHYT: the insurance pays a % of the fee by age (from the account's birth date); the bill is the rest
-  const [quote, setQuote] = useState(null);
-  useEffect(() => {
-    if (!insurance) return undefined;
-    let alive = true;
-    const token = localStorage.getItem('auth_token');
-    const params = { doctorId: summary.doctorId, date: summary.date };
-    if (birthDate) params.birthDate = birthDate;
-    axios.get(`${API_BASE}/appointments/insurance-quote`, {
-      params,
-      headers: token && !forOther ? { Authorization: `Bearer ${token}` } : {}
-    })
-      .then((res) => { if (alive) setQuote(res.data.data); })
-      .catch(() => { if (alive) setQuote(null); });
-    return () => { alive = false; };
-  }, [insurance, summary.doctorId, summary.date, birthDate, forOther]);
   // The logged-in patient's own record fills the card in; "Sửa" changes it and saves it to the account
   const [profile, setProfile] = useState(null); // null = loading
   useEffect(() => {
@@ -171,9 +155,9 @@ const ConfirmCard = ({ summary, user, onBooked, onEdit }) => {
   const missingCard = Boolean(insurance && !(INSURANCE_REGEX.test(form.insuranceNumber) && form.insuranceExpiry));
   const selfFields = Boolean(hasSelf && (editSelf || missingBirth || missingCard));
   const askBirth = Boolean(staff || (self && (editSelf || missingBirth)));
-  const amount = insurance ? (quote && quote.known ? quote.patientPays : null) : fee;
-  // paid online by bank transfer, unless nothing is left to pay
-  const online = insurance ? amount !== 0 : summary.paymentMethod === 'bank_transfer';
+  // BHYT: no amount and no online payment - the receptionist settles it at the hospital
+  const amount = insurance ? null : fee;
+  const online = !insurance && summary.paymentMethod === 'bank_transfer';
 
   const submit = async (e) => {
     e.preventDefault();
@@ -263,24 +247,11 @@ const ConfirmCard = ({ summary, user, onBooked, onEdit }) => {
         <dt>Thời gian</dt><dd>{summary.timeSlot} · {summary.dateLabel}</dd>
         <dt>Hình thức</dt><dd>{insurance ? 'Khám BHYT' : 'Khám dịch vụ'}</dd>
         <dt>Thanh toán</dt>
-        <dd>{insurance && amount === 0 ? 'BHYT chi trả 100% – không phải thanh toán' : 'Chuyển khoản (SePay / VietQR)'}</dd>
+        <dd>{insurance ? 'Thanh toán tại bệnh viện – lễ tân thu BHYT' : 'Chuyển khoản (SePay / VietQR)'}</dd>
       </dl>
       {insurance ? (
-        <div className={`aib-fee aib-bill ${amount === 0 ? 'is-free' : ''}`}>
-          {quote && quote.known ? (
-            <>
-              <span>Phí khám</span><b>{money(quote.fee)}</b>
-              <span>BHYT chi trả {quote.percent}% <small>({quote.age} tuổi{quote.ruleLabel ? ` · ${quote.ruleLabel}` : ''})</small></span>
-              <b>−{money(quote.insurancePays)}</b>
-              <span className="aib-bill-total">Số tiền thanh toán</span><strong>{money(quote.patientPays)}</strong>
-              {quote.percent === 0 && <small className="aib-bill-note">Độ tuổi này BHYT không chi trả phí khám.</small>}
-            </>
-          ) : (
-            <>
-              <span>Phí khám</span><b>{fee != null ? money(fee) : '…'}</b>
-              <small className="aib-bill-note">Nhập ngày sinh của người khám để tính phần BHYT chi trả theo tuổi.</small>
-            </>
-          )}
+        <div className="aib-fee aib-bill is-free">
+          <small className="aib-bill-note">Khám BHYT không thanh toán online. Bạn mang thẻ BHYT hoặc CCCD gắn chip đến bệnh viện, lễ tân sẽ làm thủ tục và thu bảo hiểm.</small>
         </div>
       ) : fee != null && (
         <div className="aib-fee">
@@ -405,9 +376,6 @@ const ResultCard = ({ appointment, redirecting = false, payError = '' }) => {
   const online = (appointment.payment_method || appointment.paymentMethod) === 'bank_transfer';
   const insurance = appointment.exam_type === 'insurance';
   const fee = Number(appointment.consultation_fee ?? appointment.consultationFee ?? 0);
-  const bill = appointment.bill || (appointment.fee_before_insurance != null
-    ? { fee: Number(appointment.fee_before_insurance), insurancePercent: Number(appointment.insurance_discount_percent || 0), patientPays: fee }
-    : null);
   return (
     <div className="aib-result">
       <div className="aib-result-head">
@@ -420,10 +388,7 @@ const ResultCard = ({ appointment, redirecting = false, payError = '' }) => {
       </div>
       {insurance ? (
         <p className="aib-result-fee">
-          {bill && bill.insurancePercent != null
-            ? <>Phí khám {money(bill.fee)} · BHYT chi trả {bill.insurancePercent}% · <b>thanh toán {money(bill.patientPays)}</b></>
-            : <><Icon name="card" size="1em" className="ic-inline" /> Khám BHYT · <b>thanh toán {money(fee)}</b></>}
-          {fee === 0 && ' – không phải thanh toán'}
+          <Icon name="card" size="1em" className="ic-inline" /> Khám BHYT · <b>không thanh toán online</b> – lễ tân làm thủ tục và thu bảo hiểm tại bệnh viện.
         </p>
       ) : fee > 0 && (
         <p className="aib-result-fee">
@@ -440,7 +405,7 @@ const ResultCard = ({ appointment, redirecting = false, payError = '' }) => {
           <BankTransferQR appointmentId={appointment.id} onPaid={() => setPaid(true)} />
         </>
       ))}
-      {!online && insurance && <p className="aib-note">Nhớ mang thẻ BHYT hoặc CCCD gắn chip.</p>}
+      {insurance && <p className="aib-note">Nhớ mang thẻ BHYT hoặc CCCD gắn chip, đưa mã QR cho lễ tân khi đến.</p>}
       <ChatQR appointment={appointment} />
     </div>
   );

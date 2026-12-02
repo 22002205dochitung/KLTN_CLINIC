@@ -27,6 +27,23 @@ html {
   -webkit-text-size-adjust: 100%;
 }
 
+/* Phones: page is locked to the screen width – no pinch/double-tap zoom, no sideways scroll */
+@media (max-width: 960px) {
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: hidden;
+    touch-action: pan-x pan-y;
+  }
+
+  /* iOS Safari zooms into any field under 16px when it gets focus */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
 body {
   margin: 0;
   background: var(--bg);
@@ -98,6 +115,13 @@ body {
   box-shadow: none;
   border: none;
   padding: 0;
+  /* Navigation is re-created on every page change, so the slideDown
+     animation from App.css would replay on each menu click. Keep it still. */
+  animation: none;
+}
+
+.site-header .nav-menu a {
+  transition: none;
 }
 
 .site-header .nav-container {

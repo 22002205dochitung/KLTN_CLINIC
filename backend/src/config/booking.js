@@ -41,13 +41,13 @@ const halfHourSlots = (fromMin, toMin) => {
   return out;
 };
 
-/** Bookable 30-minute slots: 08:00–12:00 and 14:00–17:00, or the whole day when OPEN_24H */
+/** Bookable 30-minute slots: 06:30–18:00 without a break, or the whole day when OPEN_24H */
 const TIME_SLOTS = OPEN_24H
   ? halfHourSlots(0, 24 * 60)
-  : [...halfHourSlots(8 * 60, 12 * 60), ...halfHourSlots(14 * 60, 17 * 60)];
+  : halfHourSlots(6 * 60 + 30, 18 * 60);
 const OPENING_HOURS = OPEN_24H
   ? [{ start: '00:00', end: '24:00' }]
-  : [{ start: '08:00', end: '12:00' }, { start: '14:00', end: '17:00' }];
+  : [{ start: '06:30', end: '18:00' }];
 
 const WEEKDAY_NAMES = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'];
 

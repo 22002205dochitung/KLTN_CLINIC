@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const queueController = require('../controllers/queueController');
-const { verifyToken, patientOnly, doctorOnly } = require('../middleware/authMiddleware');
+const { verifyToken, requireRole, patientOnly, doctorOnly } = require('../middleware/authMiddleware');
 const { globalRateLimit } = require('../middleware/rateLimitMiddleware');
 
 /**
@@ -29,11 +29,17 @@ router.get('/position/:appointmentId',
  */
 // Lobby screen: today's queue per doctor (public, masked names)
 router.get('/board', queueController.getQueueBoard);
+// Screen of one consulting room: the signed-in doctor's own queue only
+router.get('/my-board', doctorOnly, queueController.getMyBoard);
 // MP3 of the current call of a doctor (FPT.AI voice) for the lobby loudspeaker
 router.get('/call-audio/:doctorId', queueController.getCallAudio);
 // Check-in desk: voice in use + spoken result of a scan (fixed sentences only)
 router.get('/voice', queueController.getVoice);
 router.get('/checkin-audio', globalRateLimit, queueController.getCheckinAudio);
+
+// Reception desk: all queues of today + fix the queue (call again / absent / back to waiting)
+router.get('/overview', verifyToken, requireRole(['receptionist', 'admin']), queueController.getOverview);
+router.post('/reception/:action', verifyToken, requireRole(['receptionist', 'admin']), queueController.receptionAction);
 
 // Doctor's calling desk (hospital style): call next / call a specific number / recall / absent
 router.get('/console', doctorOnly, queueController.getDoctorConsole);

@@ -162,7 +162,7 @@ const doctorShiftsController = {
     }
   },
 
-  /** Default week for a doctor: Mon–Sat (clinic open days) 08:00–12:00 and 14:00–17:00 */
+  /** Default week for a doctor: Mon–Sat (clinic open days) 06:30–18:00 */
   async applyTemplate(req, res) {
     const docId = parseInt(req.body?.doctorId, 10);
     if (!docId) return fail(res, 400, 'VALIDATION_ERROR', 'Chọn bác sĩ');
@@ -179,7 +179,7 @@ const doctorShiftsController = {
       let added = 0;
       for (let wd = 0; wd <= 6; wd += 1) {
         if (CLINIC_CLOSED_WEEKDAYS.includes(wd)) continue;
-        for (const [s, e] of [['08:00:00', '12:00:00'], ['14:00:00', '17:00:00']]) {
+        for (const [s, e] of [['06:30:00', '18:00:00']]) {
           await conn.execute(
             'INSERT INTO doctor_shifts (doctor_id, weekday, start_time, end_time, note, created_by) VALUES (?, ?, ?, ?, ?, ?)',
             [docId, wd, s, e, 'Lịch mặc định', req.user.id]
@@ -189,7 +189,7 @@ const doctorShiftsController = {
       }
       await conn.commit();
       audit(req, 'doctor_shift_template', { doctorId: docId, added });
-      res.status(201).json({ success: true, message: `Đã tạo ${added} ca hằng tuần (sáng 08:00–12:00, chiều 14:00–17:00)` });
+      res.status(201).json({ success: true, message: `Đã tạo ${added} ca hằng tuần (06:30–18:00)` });
     } catch (error) {
       await conn.rollback().catch(() => undefined);
       console.error('Shift template error:', error);

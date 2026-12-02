@@ -85,7 +85,15 @@ const DoctorDirectory = ({ onBook, initialQuery = '', initialDepartmentId = '' }
 
       <div className={`dd-grid ${loading ? 'is-loading' : ''}`} aria-busy={loading}>
         {doctors.map((d) => (
-          <article key={d.id} className="dd-card">
+          <article
+            key={d.id}
+            className="dd-card is-clickable"
+            role="button"
+            tabIndex={0}
+            aria-label={`Xem chi tiết ${d.name}`}
+            onClick={() => setSelected(d.id)}
+            onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setSelected(d.id); } }}
+          >
             <div className="dd-card-top">
               <DoctorAvatar className="dd-avatar" doctorId={d.id} version={d.photo_version} name={d.name} fallback={initials(d.name)} />
               <div>
@@ -104,8 +112,8 @@ const DoctorDirectory = ({ onBook, initialQuery = '', initialDepartmentId = '' }
               <ul className="dd-tags">{d.expertise.slice(0, 4).map((x) => <li key={x}>{x}</li>)}</ul>
             )}
             <div className="dd-actions">
-              <button type="button" className="dd-btn" onClick={() => setSelected(d.id)}>Xem lịch làm việc</button>
-              <button type="button" className="dd-btn is-primary" onClick={() => onBook({ departmentId: d.department_id, doctorId: d.id })}>Đặt lịch</button>
+              <button type="button" className="dd-btn" onClick={(e) => { e.stopPropagation(); setSelected(d.id); }}>Xem chi tiết</button>
+              <button type="button" className="dd-btn is-primary" onClick={(e) => { e.stopPropagation(); onBook({ departmentId: d.department_id, doctorId: d.id }); }}>Đặt lịch</button>
             </div>
           </article>
         ))}

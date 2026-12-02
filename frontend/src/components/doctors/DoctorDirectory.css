@@ -374,3 +374,8 @@
     grid-template-columns: repeat(4, 1fr);
   }
 }
+
+/* the whole card opens the doctor's details */
+.dd-card.is-clickable { cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease; }
+.dd-card.is-clickable:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(16, 133, 120, 0.15); border-color: var(--brand-600, #26a69a); }
+.dd-card.is-clickable:focus-visible { outline: 3px solid var(--brand-600, #26a69a); outline-offset: 2px; }

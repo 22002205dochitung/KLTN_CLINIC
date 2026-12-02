@@ -596,3 +596,34 @@ body.is-queue-board .install-banner {
   .qb-card { grid-template-columns: 1fr; }
   .qb-stats { flex-direction: row; justify-content: space-between; border-left: 0; border-top: 1px solid #6ba3d9; }
 }
+
+/* ===== Màn hình riêng của một phòng khám (đăng nhập bằng tài khoản bác sĩ) ===== */
+.qb-grid.is-room {
+  align-content: stretch;
+  grid-template-rows: 1fr;
+  padding: 20px 28px;
+}
+.qb-grid.is-room .qb-card {
+  grid-template-columns: 1fr;
+  grid-template-rows: auto 1.6fr 1.2fr auto;
+  border-radius: 22px;
+}
+.qb-grid.is-room .qb-doctor { padding: 18px 26px; }
+.qb-grid.is-room .qb-room { min-width: 96px; padding: 6px 14px; font-size: 14px; }
+.qb-grid.is-room .qb-room b { font-size: 48px; }
+.qb-grid.is-room .qb-doctor-name { font-size: 32px; }
+.qb-grid.is-room .qb-dept { font-size: 18px; }
+.qb-grid.is-room .qb-serving { padding: 12px 24px; }
+.qb-grid.is-room .qb-serving .qb-label,
+.qb-grid.is-room .qb-next .qb-label { font-size: 16px; }
+.qb-grid.is-room .qb-number { font-size: clamp(110px, 24vh, 260px); line-height: 1; }
+.qb-grid.is-room .qb-name { font-size: 34px; }
+.qb-grid.is-room .qb-idle { font-size: 30px; }
+.qb-grid.is-room .qb-next { padding: 16px 26px; }
+.qb-grid.is-room .qb-next li { padding: 8px 18px; font-size: 26px; }
+.qb-grid.is-room .qb-next li b { font-size: 32px; }
+.qb-grid.is-room .qb-none { font-size: 26px; }
+.qb-grid.is-room .qb-stats {
+  flex-direction: row; justify-content: space-around;
+  border-left: 0; border-top: 1px solid #6ba3d9; font-size: 20px;
+}

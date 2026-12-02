@@ -89,6 +89,60 @@ const doctorDirectoryController = {
     }
   },
 
+  /** GET /api/doctors/me/profile (doctor): the public profile fields the doctor can edit */
+  async myProfile(req, res) {
+    try {
+      const [[row]] = await pool.execute(
+        `SELECT d.id, u.fullname AS name, d.degree, d.room, d.bio, d.experience_years, d.expertise,
+                dep.name AS department_name
+         FROM doctors d JOIN users u ON u.id = d.user_id
+         LEFT JOIN departments dep ON dep.id = d.department_id
+         WHERE d.user_id = ?`,
+        [req.user.id]
+      );
+      if (!row) return fail(res, 403, 'NOT_A_DOCTOR', 'Tài khoản không phải bác sĩ');
+      res.json({ success: true, data: {
+        doctor_id: row.id, name: row.name, room: row.room, department_name: row.department_name,
+        degree: row.degree || '', bio: row.bio || '',
+        experience_years: row.experience_years === null ? '' : row.experience_years,
+        expertise: String(row.expertise || '').split(',').map((x) => x.trim()).filter(Boolean)
+      } });
+    } catch (error) {
+      console.error('myProfile failed:', error.message);
+      fail(res, 500, 'DATABASE_ERROR', 'Không tải được hồ sơ bác sĩ');
+    }
+  },
+
+  /** PUT /api/doctors/me/profile (doctor): degree, bio, years of experience, expertise (room/department stay with admin) */
+  async updateMyProfile(req, res) {
+    try {
+      const body = req.body || {};
+      const degree = String(body.degree || '').trim();
+      if (degree.length > 50) return fail(res, 400, 'VALIDATION_ERROR', 'Học hàm / học vị tối đa 50 ký tự');
+      const bio = String(body.bio || '').trim();
+      if (bio.length > 2000) return fail(res, 400, 'VALIDATION_ERROR', 'Giới thiệu tối đa 2000 ký tự');
+      const years = body.experience_years === '' || body.experience_years === null || body.experience_years === undefined
+        ? null : Number(body.experience_years);
+      if (years !== null && (!Number.isInteger(years) || years < 0 || years > 70)) {
+        return fail(res, 400, 'VALIDATION_ERROR', 'Số năm kinh nghiệm phải từ 0 đến 70');
+      }
+      const list = (Array.isArray(body.expertise) ? body.expertise : String(body.expertise || '').split(','))
+        .map((x) => String(x).trim()).filter(Boolean);
+      const expertise = list.join(', ');
+      if (expertise.length > 255) return fail(res, 400, 'VALIDATION_ERROR', 'Thế mạnh chuyên môn tối đa 255 ký tự');
+
+      const [result] = await pool.execute(
+        'UPDATE doctors SET degree = ?, bio = ?, experience_years = ?, expertise = ? WHERE user_id = ?',
+        [degree || null, bio || null, years, expertise || null, req.user.id]
+      );
+      if (!result.affectedRows) return fail(res, 403, 'NOT_A_DOCTOR', 'Tài khoản không phải bác sĩ');
+      return doctorDirectoryController.myProfile(req, res);
+    } catch (error) {
+      console.error('updateMyProfile failed:', error.message);
+      fail(res, 500, 'DATABASE_ERROR', 'Không lưu được hồ sơ bác sĩ');
+    }
+  },
+
   async profile(req, res) {
     try {
       const id = parseInt(req.params.id, 10);

@@ -39,7 +39,7 @@ const DoctorShifts = ({ onBack }) => {
   const [notice, setNotice] = useState(null);
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState({}); // weekday -> { start, end }
-  const [dateForm, setDateForm] = useState({ date: '', start: '08:00', end: '12:00', note: '' });
+  const [dateForm, setDateForm] = useState({ date: '', start: '06:30', end: '18:00', note: '' });
 
   useEffect(() => {
     axios.get(`${API_BASE}/appointments/doctors`)
@@ -81,7 +81,7 @@ const DoctorShifts = ({ onBack }) => {
   };
 
   const addWeekly = async (weekday) => {
-    const f = adding[weekday] || { start: '08:00', end: '12:00' };
+    const f = adding[weekday] || { start: '06:30', end: '18:00' };
     const ok = await act(() => axios.post(`${API_BASE}/doctor-shifts`, { doctorId: Number(doctorId), weekday, startTime: f.start, endTime: f.end }, { headers: authHeader() }));
     if (ok) setAdding((a) => ({ ...a, [weekday]: undefined }));
   };
@@ -151,7 +151,7 @@ const DoctorShifts = ({ onBack }) => {
             <div className="ds-default">
               <div>
                 <b>{doctor?.full_name}</b> chưa khai báo ca trực – đang nhận lịch theo giờ mặc định của phòng khám
-                (08:00–12:00, 14:00–17:00 các ngày mở cửa).
+                (06:30–18:00 các ngày mở cửa).
               </div>
               <button className="cashier-btn cashier-btn-primary" onClick={template} disabled={busy}><Icon name="zap" size="1em" className="ic-inline" /> Tạo lịch mặc định (T2–T7)</button>
             </div>
@@ -195,7 +195,7 @@ const DoctorShifts = ({ onBack }) => {
                               <button
                                 type="button"
                                 className="cashier-btn cashier-btn-ghost cashier-btn-sm"
-                                onClick={() => setAdding((a) => ({ ...a, [wd]: shifts.length ? { start: '14:00', end: '17:00' } : { start: '08:00', end: '12:00' } }))}
+                                onClick={() => setAdding((a) => ({ ...a, [wd]: shifts.length ? { start: '14:00', end: '18:00' } : { start: '06:30', end: '18:00' } }))}
                               >
                                 ＋ Thêm ca
                               </button>

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import './Profile.css';
 import MyDoctorPhoto from './MyDoctorPhoto';
+import MyDoctorProfile from './MyDoctorProfile';
 import EmailVerifyBox from './EmailVerifyBox';
 
 /**
@@ -223,6 +224,7 @@ const ProfileView = ({ onEditClick, onChangePasswordClick }) => {
         </div>
 
         {user.role === 'doctor' && <MyDoctorPhoto name={user.fullName} />}
+        {user.role === 'doctor' && <MyDoctorProfile />}
 
         {/* Profile Content */}
         <div className="profile-content">

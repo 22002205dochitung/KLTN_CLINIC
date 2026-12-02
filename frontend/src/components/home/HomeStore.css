@@ -350,43 +350,111 @@
   color: #fff;
 }
 
+/* ---------- 4 steps: compact cards joined by arrows ---------- */
 .hs-steps {
+  --step-gap: 28px;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
+  gap: var(--step-gap);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.hs-steps li {
+.hs-step {
   position: relative;
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 14px;
-  border-radius: var(--radius, 12px);
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--brand-100, #d9f5f0);
+  border-radius: 12px;
   background: var(--brand-50, #f1faf8);
+  text-align: left;
+}
+
+.hs-step-icon {
+  position: relative;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--brand-600, #26a69a), var(--brand, #108578));
+  color: #fff;
 }
 
 .hs-step-no {
+  position: absolute;
+  top: -6px;
+  right: -6px;
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 18px;
+  height: 18px;
+  border: 2px solid #fff;
   border-radius: 50%;
-  background: var(--brand, #108578);
+  background: #f97316;
   color: #fff;
+  font-size: 10px;
   font-weight: 800;
+  line-height: 1;
 }
 
-.hs-steps b {
+.hs-step-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.hs-step b {
+  color: var(--ink, #0f172a);
   font-size: 14px;
 }
 
-.hs-steps small {
+.hs-step small {
   color: var(--ink-2, #334155);
-  font-size: 12.5px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* arrow in the gap between two cards */
+.hs-step-arrow {
+  position: absolute;
+  top: 50%;
+  right: calc(var(--step-gap) / -2);
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--brand, #108578);
+  color: #fff;
+  transform: translate(50%, -50%);
+}
+
+.hs-step-arrow svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* tablet / phone: one card per row, arrows point down */
+@media (max-width: 960px) {
+  .hs-steps {
+    --step-gap: 22px;
+    grid-template-columns: 1fr;
+  }
+
+  .hs-step-arrow {
+    top: auto;
+    right: auto;
+    bottom: calc(var(--step-gap) / -2);
+    left: 50%;
+    transform: translate(-50%, 50%) rotate(90deg);
+  }
 }
 
 .hs-stats {
@@ -427,7 +495,6 @@
   }
 
   .hs-usp,
-  .hs-steps,
   .hs-stats {
     grid-template-columns: repeat(2, 1fr);
   }

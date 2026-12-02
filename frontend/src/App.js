@@ -29,6 +29,7 @@ import { API_ORIGIN } from './config/api';
 import NotificationBell from './components/common/NotificationBell';
 import DoctorRatings from './components/admin/DoctorRatings';
 import QueueBoard from './components/queue/QueueBoard';
+import QueueManagement from './components/queue/QueueManagement';
 import AIBookingAssistant from './components/ai-booking/AIBookingAssistant';
 
 import Icon from './components/common/Icon';
@@ -131,6 +132,8 @@ function AppContent() {
         // Doctor: đơn thuốc mẫu theo loại bệnh
         if (user.role === 'doctor') {
           roleBasedItems.push({ id: 'doctor-rx-templates', label: 'Đơn thuốc mẫu', roles: ['doctor'] });
+          // TV in front of the consulting room: log it in with the doctor's account
+          roleBasedItems.push({ id: 'queue-board', label: 'Màn hình phòng khám', roles: ['doctor'] });
         }
 
         // Appointment history - Patient only (was reachable only through a dashboard card)
@@ -185,6 +188,11 @@ function AppContent() {
             label: 'Quét QR Check-in',
             roles: ['receptionist', 'admin']
           });
+          roleBasedItems.push({
+            id: 'queue-management',
+            label: 'Quản lý hàng đợi',
+            roles: ['receptionist', 'admin']
+          });
           // Lobby screen with the queue (open it on the TV in the waiting room)
           roleBasedItems.push({
             id: 'queue-board',
@@ -213,7 +221,7 @@ function AppContent() {
       <header className="site-header">
       <div className="topbar">
         <div className="topbar-inner">
-          <span><Icon name="clock" size="1em" className="ic-inline" /> Thứ 2 – Thứ 7 · 08:00 – 17:00</span>
+          <span><Icon name="clock" size="1em" className="ic-inline" /> Thứ 2 – Thứ 7 · 06:30 – 18:00</span>
           <span><Icon name="phone" size="1em" className="ic-inline" /> Hotline <b>1900-1234</b></span>
           <span className="topbar-extra"><Icon name="sparkles" size="1em" className="ic-inline" /> Gợi ý lịch khám thông minh · Check-in bằng mã QR · Thanh toán VietQR</span>
         </div>
@@ -372,7 +380,7 @@ function AppContent() {
 
   // Lobby queue screen: full page without the app chrome; public so a TV needs no login
   if (currentPage === 'queue-board') {
-    return <QueueBoard onExit={user ? () => { setCurrentPage('dashboard'); setNavNonce((n) => n + 1); } : null} />;
+    return <QueueBoard mine={user?.role === 'doctor'} onExit={user ? () => { setCurrentPage('dashboard'); setNavNonce((n) => n + 1); } : null} />;
   }
 
   // Render different pages with role-based access control
@@ -861,6 +869,10 @@ function AppContent() {
           onOpenBoard={() => setCurrentPage('queue-board')}
         />
       )
+    },
+    'queue-management': {
+      roles: ['receptionist', 'admin'],
+      render: () => <QueueManagement onBack={() => setCurrentPage('dashboard')} onOpenBoard={() => setCurrentPage('queue-board')} />
     },
     'doctor-patients': { roles: ['doctor'], render: () => <PatientRecordsLookup /> },
     'doctor-ratings': {

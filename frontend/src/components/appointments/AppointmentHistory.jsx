@@ -148,7 +148,7 @@ const AppointmentHistory = ({ onBack, initialFilter }) => {
   };
   const canCancel = (apt) => apt.status === 'booked' && notPast(apt);
   /** Only a not-yet-paid booking is moved online (a paid one is moved at the desk) */
-  const canReschedule = (apt) => canCancel(apt) && apt.payment_status !== 'paid';
+  const canReschedule = (apt) => canCancel(apt) && (apt.payment_status !== 'paid' || apt.exam_type === 'insurance');
   /** Đặc tả 3.2.2.9: phí khám dịch vụ đã thanh toán không được hoàn lại */
   const paidFee = (apt) => apt.payment_status === 'paid' && Number(apt.consultation_fee || apt.consultationFee || 0) > 0;
 
@@ -353,7 +353,12 @@ const AppointmentHistory = ({ onBack, initialFilter }) => {
                     <span className="value">{appointment.symptoms}</span>
                   </div>
                 )}
-                {appointment.consultation_fee != null && (
+                {appointment.exam_type === 'insurance' ? (
+                  <div className="info-row">
+                    <span className="label"><Icon name="card" size="1em" className="ic-inline" /> Thanh toán:</span>
+                    <span className="value">Tại bệnh viện – lễ tân thu BHYT</span>
+                  </div>
+                ) : appointment.consultation_fee != null && (
                   <div className="info-row">
                     <span className="label"><Icon name="card" size="1em" className="ic-inline" /> Phí khám:</span>
                     <span className="value">

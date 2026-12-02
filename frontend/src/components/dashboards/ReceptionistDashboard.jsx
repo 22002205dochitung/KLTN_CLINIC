@@ -159,6 +159,14 @@ const ReceptionistDashboard = ({ onNavigate }) => {
       action: () => onNavigate && onNavigate('qr-checkin')
     },
     {
+      id: 'queue-management',
+      title: 'Quản lý hàng đợi',
+      description: 'Theo dõi hàng đợi các phòng khám, gọi lại và xử lý số lỡ lượt',
+      icon: <Icon name="queue" size="1em" className="ic-inline" />,
+      color: '#8b5cf6',
+      action: () => onNavigate && onNavigate('queue-management')
+    },
+    {
       id: 'cashier',
       title: 'Thu ngân',
       description: 'Thu phí khám và tiền thuốc tại quầy',

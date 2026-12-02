@@ -6,14 +6,6 @@ import './LoginForm.css';
 
 import Icon from '../common/Icon';
 const REMEMBER_KEY = 'rememberedEmail';
-const DEMO_PASSWORD = 'Password123!';
-// quick-fill buttons, only in development (never shipped to the host build)
-const DEMO_ACCOUNTS = process.env.NODE_ENV === 'development' ? [
-  ['Bệnh nhân', 'chitung@gmail.com'],
-  ['Bác sĩ', 'bsphong@clinic.com'],
-  ['Lễ tân', 'letan@gmail.com'],
-  ['Quản trị', 'admin@clinic.com']
-] : [];
 
 const isEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 const isPhone = (v) => /^(\+?84|0)\d{9,10}$/.test(v.replace(/[\s.\-()]/g, ''));
@@ -186,25 +178,6 @@ const LoginForm = ({ onSuccess, onSwitchToRegister }) => {
         Chưa có tài khoản?{' '}
         <button type="button" className="lg-link" onClick={() => onSwitchToRegister && onSwitchToRegister()}>Đăng ký ngay</button>
       </p>
-
-      {DEMO_ACCOUNTS.length > 0 && (
-        <div className="lg-demo">
-          <span>Tài khoản demo (chỉ hiện khi chạy thử):</span>
-          <div>
-            {DEMO_ACCOUNTS.map(([label, email]) => (
-              <button
-                key={email}
-                type="button"
-                disabled={loading}
-                onClick={() => { setIdentifier(email); setPassword(DEMO_PASSWORD); doLogin(email, DEMO_PASSWORD); }}
-                title={email}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
     </form>
   );
 };

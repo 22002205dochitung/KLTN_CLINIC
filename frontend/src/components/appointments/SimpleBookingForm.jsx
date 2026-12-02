@@ -107,8 +107,6 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
   const [slots, setSlots] = useState([]);
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [slotsNonce, setSlotsNonce] = useState(0); // bump to reload the slots (after a 409)
-  // Khám BHYT: share the insurance pays by age + the amount on the bill
-  const [insuranceQuote, setInsuranceQuote] = useState(null);
   // Patient's birth date from the account: null = loading, '' = the account has none (asked once)
   const [accountBirth, setAccountBirth] = useState(null);
   useEffect(() => {
@@ -231,24 +229,6 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
     return () => { cancelled = true; };
   }, [insuranceFlow, formData.departmentId, formData.doctorId, formData.appointmentDate, slotsNonce]);
 
-  // BHYT bill: age from the account's birth date (or the one typed for a guest / relative)
-  useEffect(() => {
-    if (formData.examType !== 'insurance' || !formData.departmentId || !formData.appointmentDate) {
-      setInsuranceQuote(null);
-      return undefined;
-    }
-    let cancelled = false;
-    const token = localStorage.getItem('auth_token');
-    const params = { departmentId: formData.departmentId, date: formData.appointmentDate };
-    if (formData.birthDate) params.birthDate = formData.birthDate;
-    axios.get(`${API_BASE}/appointments/insurance-quote`, {
-      params,
-      headers: token && isPatient ? { Authorization: `Bearer ${token}` } : {}
-    })
-      .then((res) => { if (!cancelled) setInsuranceQuote(res.data.data); })
-      .catch(() => { if (!cancelled) setInsuranceQuote(null); });
-    return () => { cancelled = true; };
-  }, [formData.examType, formData.departmentId, formData.appointmentDate, formData.birthDate, isPatient]);
   const askBirth = Boolean(isStaff || (isPatient && accountBirth === ''));
 
   // Recommended slots for the chosen doctor/day (patient habit, fewer people, earliest)
@@ -348,7 +328,7 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
           appointmentDate: formData.appointmentDate,
           timeSlot: formData.timeSlot,
           symptoms: formData.symptoms.trim() || null,
-          // online: bank transfer only (BHYT: the part the insurance does not pay). Staff at the desk may take cash.
+          // online: bank transfer only (BHYT has no payment at booking). Staff at the desk may take cash.
           paymentMethod: isStaff ? (insuranceFlow ? 'cash' : formData.paymentMethod) : 'bank_transfer',
           birthDate: askBirth ? formData.birthDate : undefined,
           examType: formData.examType,
@@ -404,7 +384,7 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
         <div className="booking-login-gate">
           <div className="booking-login-icon" aria-hidden="true"><Icon name="lock" size="1em" className="ic-inline" /></div>
           <h2>Đăng nhập để đặt lịch khám</h2>
-          <p>Mỗi người khám cần có tài khoản (cha mẹ có thể đăng ký tài khoản cho con). Ngày sinh trong tài khoản dùng để tính phần BHYT chi trả theo tuổi.</p>
+          <p>Mỗi người khám cần có tài khoản (cha mẹ có thể đăng ký tài khoản cho con). Mỗi người khám dùng tài khoản riêng của mình.</p>
           <div className="booking-login-actions">
             <button type="button" className="btn-submit" onClick={() => window.dispatchEvent(new CustomEvent('app:login', { detail: 'login' }))}>Đăng nhập</button>
             <button type="button" className="btn btn-secondary" onClick={() => window.dispatchEvent(new CustomEvent('app:login', { detail: 'register' }))}>Đăng ký tài khoản</button>
@@ -418,7 +398,6 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
     const fee = Number(appointmentResult.consultation_fee ?? appointmentResult.consultationFee ?? 0);
     const paidByTransfer = (appointmentResult.payment_method || appointmentResult.paymentMethod) === 'bank_transfer'
       && (appointmentResult.payment_status || appointmentResult.paymentStatus) !== 'paid';
-    const bill = appointmentResult.bill;
     return (
       <div className={`simple-booking-form ${isModal ? 'modal-style' : ''}`}>
         <div className="success-message">
@@ -480,8 +459,8 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
             <div className="detail-row">
               <span className="detail-label">Phí khám:</span>
               <span className="detail-value">
-                {appointmentResult.exam_type === 'insurance' && bill
-                  ? `${formatCurrency(bill.fee)} – BHYT chi trả ${bill.insurancePercent}% → thanh toán ${formatCurrency(bill.patientPays)}`
+                {appointmentResult.exam_type === 'insurance'
+                  ? 'Khám BHYT – không thanh toán online, lễ tân thu bảo hiểm tại bệnh viện'
                   : `${formatCurrency(fee)} – ${(appointmentResult.payment_method || appointmentResult.paymentMethod) === 'bank_transfer' ? 'chuyển khoản ngân hàng' : 'thanh toán tại quầy'}`}
               </span>
             </div>
@@ -691,10 +670,9 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
                 emptyText="Không có chuyên khoa phù hợp"
                 required
               />
-              {fee !== null && (
+              {fee !== null && !insuranceFlow && (
                 <small style={{ display: 'block', marginTop: 6, color: '#4b5563' }}>
-                  Phí khám: <strong>{formatCurrency(fee)}</strong>
-                  {insuranceFlow ? ' (BHYT chi trả theo mức hưởng thẻ)' : ' (chuyển khoản sau khi xác nhận)'}
+                  Phí khám: <strong>{formatCurrency(fee)}</strong> (chuyển khoản sau khi xác nhận)
                 </small>
               )}
             </div>
@@ -860,25 +838,8 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
 
             {insuranceFlow ? (
               <div className="bhyt-bill" role="note">
-                <div className="bhyt-bill-title"><Icon name="card" size="1em" className="ic-inline" /> Hoá đơn khám BHYT</div>
-                {insuranceQuote && insuranceQuote.known ? (
-                  <>
-                    <div><span>Phí khám</span><b>{formatCurrency(insuranceQuote.fee)}</b></div>
-                    <div>
-                      <span>BHYT chi trả {insuranceQuote.percent}% ({insuranceQuote.age} tuổi{insuranceQuote.ruleLabel ? ` · ${insuranceQuote.ruleLabel}` : ''})</span>
-                      <b>−{formatCurrency(insuranceQuote.insurancePays)}</b>
-                    </div>
-                    <div className="bhyt-bill-total"><span>Số tiền thanh toán</span><b>{formatCurrency(insuranceQuote.patientPays)}</b></div>
-                    <small>
-                      {insuranceQuote.patientPays > 0
-                        ? 'Bấm "Xác nhận & thanh toán": lịch được giữ 15 phút và hiện ngay cổng SePay / mã VietQR để chuyển khoản phần còn lại.'
-                        : 'Bảo hiểm chi trả toàn bộ – bạn không phải thanh toán.'}
-                      {insuranceQuote.percent === 0 && ' Độ tuổi này BHYT không chi trả phí khám.'}
-                    </small>
-                  </>
-                ) : (
-                  <small>{formData.appointmentDate ? 'Nhập ngày sinh của người khám để tính phần BHYT chi trả theo tuổi.' : 'Chọn ngày khám để xem phần BHYT chi trả.'}</small>
-                )}
+                <div className="bhyt-bill-title"><Icon name="card" size="1em" className="ic-inline" /> Khám BHYT</div>
+                <small>Không thanh toán online. Bạn mang thẻ BHYT hoặc CCCD gắn chip đến bệnh viện, lễ tân sẽ làm thủ tục và thu bảo hiểm.</small>
               </div>
             ) : isStaff ? (
             <fieldset className="form-group full-width" style={{ border: 'none', padding: 0, margin: 0 }}>
@@ -929,7 +890,7 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
 
 
             <button type="submit" className="btn-submit" disabled={loading || !formData.examType}>
-              {loading ? 'Đang gửi...' : !formData.examType ? 'CHỌN LOẠI HÌNH KHÁM' : insuranceFlow && !(insuranceQuote && insuranceQuote.patientPays > 0) ? 'XÁC NHẬN LỊCH' : 'XÁC NHẬN & THANH TOÁN'}
+              {loading ? 'Đang gửi...' : !formData.examType ? 'CHỌN LOẠI HÌNH KHÁM' : insuranceFlow ? 'XÁC NHẬN LỊCH' : 'XÁC NHẬN & THANH TOÁN'}
             </button>
           </form>
         </div>

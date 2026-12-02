@@ -678,7 +678,7 @@ class AppointmentService {
   async getAvailableSlots(doctorId, date) {
     try {
       // Define clinic working hours and slot duration
-      // 08:00–12:00 and 14:00–17:00, or all day with CLINIC_OPEN_24H=1 (see config/booking.js)
+      // 06:30–18:00, or all day with CLINIC_OPEN_24H=1 (see config/booking.js)
       const slots = require('../config/booking').TIME_SLOTS;
 
       // How many patients already hold each slot
