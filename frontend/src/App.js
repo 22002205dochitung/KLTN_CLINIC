@@ -65,6 +65,10 @@ function AppContent() {
   const [pageData, setPageData] = useState(null); // Additional data for specific pages
   const [bookingSuggestion, setBookingSuggestion] = useState(null);
   const { user, logout, loading: authLoading } = useAuth();
+  // Wait once for the saved login to load: opened from a link (?page=...) the pages used to see "no user" for a
+  // moment and bounce to the home page with a login box. (Not the later `loading` flips: login / profile saves.)
+  const [authReady, setAuthReady] = useState(false);
+  useEffect(() => { if (!authLoading) setAuthReady(true); }, [authLoading]);
   // Follow-up e-mail link (?page=medical-records&record=12): the visit to highlight in "Hồ sơ y tế"
   const [focusRecordId, setFocusRecordId] = useState(() => {
     try { return new URLSearchParams(window.location.search).get('record'); } catch (e) { return null; }
@@ -130,8 +134,8 @@ function AppContent() {
         }
 
         // Doctor / specialty search (use case 3.2.2.3)
-        if (user.role === 'patient') {
-          roleBasedItems.push({ id: 'doctors', label: 'Bác sĩ', roles: ['patient'] });
+        if (['patient', 'receptionist', 'admin'].includes(user.role)) {
+          roleBasedItems.push({ id: 'doctors', label: 'Bác sĩ', roles: ['patient', 'receptionist', 'admin'] });
         }
 
         // Medical Records - Admin, Doctor, Patient (Doctor and Admin can see all, Patient sees their own)
@@ -390,6 +394,10 @@ function AppContent() {
     </footer>
   );
 
+  if (!authReady) {
+    return <div className="app" style={{ minHeight: '60vh', display: 'grid', placeItems: 'center', color: '#64748b' }}>Đang tải…</div>;
+  }
+
   // Lobby queue screen: full page without the app chrome; public so a TV needs no login
   if (currentPage === 'queue-board') {
     return <QueueBoard mine={user?.role === 'doctor'} onExit={user ? () => { setCurrentPage('dashboard'); setNavNonce((n) => n + 1); } : null} />;
@@ -420,7 +428,8 @@ function AppContent() {
         <Navigation />
         <div className="page-content">
           <DoctorDirectory
-            key={`${pageData?.query || ''}|${pageData?.departmentId || ''}`}
+            key={`${pageData?.query || ''}|${pageData?.departmentId || ''}|${pageData?.openDoctorId || ''}`}
+            openDoctorId={pageData?.openDoctorId || null}
             initialQuery={pageData?.query || ""}
             initialDepartmentId={pageData?.departmentId ? String(pageData.departmentId) : ''}
             onBook={(prefill) => {
@@ -517,7 +526,7 @@ function AppContent() {
                     departmentId: r.department_id,
                     doctorId: r.doctor_id,
                     appointmentDate: r.reexamination_ymd,
-                    symptoms: `Tái khám theo hẹn (${r.diagnosis || 'lần khám trước'})`,
+                    symptoms: `Tái khám theo lịch hẹn của bác sĩ (${r.diagnosis || 'lần khám trước'})`,
                     reason: `Đặt lịch tái khám với ${r.doctor_fullname}`
                   }
                 });
@@ -822,7 +831,11 @@ function AppContent() {
       <div className="app">
         <Navigation />
         <div className="page-content">
-          <AppointmentHistory onBack={() => setCurrentPage('dashboard')} initialFilter={pageData?.filter} />
+          <AppointmentHistory
+            onBack={() => setCurrentPage('dashboard')}
+            initialFilter={pageData?.filter}
+            onBookFollowUp={(prefill) => { setPageData({ prefill }); setCurrentPage('booking'); }}
+          />
         </div>
         <Footer />
       </div>

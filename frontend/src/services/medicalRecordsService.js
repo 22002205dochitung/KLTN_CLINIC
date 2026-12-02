@@ -34,6 +34,18 @@ const getAuthHeader = () => {
  * Get list of checked-in patients for the authenticated doctor
  * @returns {Promise<Array>} List of checked-in patients with appointment details
  */
+/**
+ * The server answers errors as { success: false, error: { code, message } }. The screens show `err.message`,
+ * which that shape does not have (they used to fall back to a generic text and hide the real reason,
+ * e.g. "Lịch hẹn phải ở trạng thái checked_in"). Keep every field of the answer and add `message`.
+ */
+const apiError = (error) => {
+  const data = error && error.response && error.response.data;
+  if (!data || typeof data !== 'object') return error;
+  const message = (data.error && data.error.message) || data.message || error.message;
+  return Object.assign(new Error(message), data, { message });
+};
+
 export const getCheckedInPatients = async () => {
   try {
     const response = await axios.get(
@@ -43,7 +55,7 @@ export const getCheckedInPatients = async () => {
     return response.data;
   } catch (error) {
     console.error('Error fetching checked-in patients:', error);
-    throw error.response?.data || error;
+    throw apiError(error);
   }
 };
 
@@ -67,7 +79,7 @@ export const createMedicalRecord = async (data) => {
     return response.data;
   } catch (error) {
     console.error('Error creating medical record:', error);
-    throw error.response?.data || error;
+    throw apiError(error);
   }
 };
 
@@ -91,7 +103,7 @@ export const createPrescriptions = async (medicalRecordId, prescriptions) => {
     return response.data;
   } catch (error) {
     console.error('Error creating prescriptions:', error);
-    throw error.response?.data || error;
+    throw apiError(error);
   }
 };
 
@@ -111,7 +123,7 @@ export const updateReexaminationDate = async (medicalRecordId, reexaminationDate
     return response.data;
   } catch (error) {
     console.error('Error updating reexamination date:', error);
-    throw error.response?.data || error;
+    throw apiError(error);
   }
 };
 
@@ -130,7 +142,7 @@ export const completeAppointment = async (appointmentId) => {
     return response.data;
   } catch (error) {
     console.error('Error completing appointment:', error);
-    throw error.response?.data || error;
+    throw apiError(error);
   }
 };
 
@@ -269,7 +281,7 @@ export const getPatientRecordsByReceptionist = async (patientId) => {
     return response.data;
   } catch (error) {
     console.error('Error fetching patient records:', error);
-    throw error.response?.data || error;
+    throw apiError(error);
   }
 };
 

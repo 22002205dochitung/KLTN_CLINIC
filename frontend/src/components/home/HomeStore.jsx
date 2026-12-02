@@ -150,7 +150,15 @@ const HomeStore = ({ user, onNavigate, onBook }) => {
           </div>
           <div className="hs-doctors">
             {featured.map((d) => (
-              <article key={d.id} className="hs-doc">
+              <article
+                key={d.id}
+                className="hs-doc is-clickable"
+                role="button"
+                tabIndex={0}
+                aria-label={`Xem chi tiết ${d.name}`}
+                onClick={() => onNavigate('doctors', { departmentId: d.department_id, openDoctorId: d.id })}
+                onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onNavigate('doctors', { departmentId: d.department_id, openDoctorId: d.id }); } }}
+              >
                 <DoctorAvatar className="hs-doc-avatar" doctorId={d.id} version={d.photo_version} name={d.name} fallback={initials(d.name)} />
                 <h3>{d.name}</h3>
                 <div className="hs-doc-dept">{shortDept(d.department_name)}</div>
@@ -160,11 +168,16 @@ const HomeStore = ({ user, onNavigate, onBook }) => {
                   {d.room && <span>P.{d.room}</span>}
                 </div>
                 {d.expertise.length > 0 && <p className="hs-doc-exp">{d.expertise.slice(0, 2).join(' · ')}</p>}
-                {canBook && (
-                  <button type="button" className="hs-btn-outline" onClick={() => onBook({ departmentId: d.department_id, doctorId: d.id })}>
-                    Đặt lịch
+                <div className="hs-doc-actions">
+                  <button type="button" className="hs-btn-outline is-ghost" onClick={(e) => { e.stopPropagation(); onNavigate('doctors', { departmentId: d.department_id, openDoctorId: d.id }); }}>
+                    Xem chi tiết
                   </button>
-                )}
+                  {canBook && (
+                    <button type="button" className="hs-btn-outline" onClick={(e) => { e.stopPropagation(); onBook({ departmentId: d.department_id, doctorId: d.id }); }}>
+                      Đặt lịch
+                    </button>
+                  )}
+                </div>
               </article>
             ))}
           </div>

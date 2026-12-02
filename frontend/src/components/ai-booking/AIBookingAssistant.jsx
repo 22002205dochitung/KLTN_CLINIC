@@ -152,8 +152,7 @@ const ConfirmCard = ({ summary, user, onBooked, onEdit }) => {
     return () => { alive = false; };
   }, [self, selfName, selfPhone]);
   const missingBirth = Boolean(self && profile && !profile.dateOfBirth);
-  const missingCard = Boolean(insurance && !(INSURANCE_REGEX.test(form.insuranceNumber) && form.insuranceExpiry));
-  const selfFields = Boolean(hasSelf && (editSelf || missingBirth || missingCard));
+  const selfFields = Boolean(hasSelf && (editSelf || missingBirth));
   const askBirth = Boolean(staff || (self && (editSelf || missingBirth)));
   // BHYT: no amount and no online payment - the receptionist settles it at the hospital
   const amount = insurance ? null : fee;
@@ -168,7 +167,8 @@ const ConfirmCard = ({ summary, user, onBooked, onEdit }) => {
     if (!form.fullName.trim()) return setError('Vui lòng nhập họ tên');
     if (askBirth && !birthDate) return setError(staff ? 'Vui lòng nhập ngày sinh của bệnh nhân' : 'Vui lòng nhập ngày sinh của bạn (chỉ cần nhập một lần)');
     if (!/^0\d{9}$/.test(form.phone.trim())) return setError('Số điện thoại gồm 10 chữ số, bắt đầu bằng 0');
-    if (insurance) {
+    // the card is optional online (the receptionist enters it at the desk); when typed it must be right
+    if (insurance && form.insuranceNumber) {
       if (!INSURANCE_REGEX.test(form.insuranceNumber)) return setError('Số thẻ BHYT gồm 15 ký tự (VD: DN4797915396725)');
       if (!form.insuranceExpiry) return setError('Vui lòng nhập hạn sử dụng thẻ BHYT');
       if (form.insuranceExpiry < summary.date) return setError('Thẻ BHYT hết hạn trước ngày khám – chọn khám dịch vụ hoặc gia hạn thẻ');
@@ -182,7 +182,7 @@ const ConfirmCard = ({ summary, user, onBooked, onEdit }) => {
         if (form.fullName.trim() !== profile.fullName) changes.fullName = form.fullName.trim();
         if (form.phone.trim() !== profile.phone) changes.phone = form.phone.trim();
         if (birthDate && birthDate !== profile.dateOfBirth) changes.dateOfBirth = birthDate;
-        if (insurance && (form.insuranceNumber !== profile.insuranceNumber || form.insuranceExpiry !== profile.insuranceExpiry)) {
+        if (insurance && form.insuranceNumber && (form.insuranceNumber !== profile.insuranceNumber || form.insuranceExpiry !== profile.insuranceExpiry)) {
           changes.insuranceNumber = form.insuranceNumber;
           changes.insuranceExpiry = form.insuranceExpiry;
         }
@@ -267,7 +267,7 @@ const ConfirmCard = ({ summary, user, onBooked, onEdit }) => {
             <small>{form.phone} · tài khoản của bạn</small>
             <small>Ngày sinh: {birthDate ? dmy(birthDate) : <em>chưa có</em>}</small>
             {insurance && (
-              <small>Thẻ BHYT: {cardKnown ? <>{form.insuranceNumber} · hạn {dmy(form.insuranceExpiry)}</> : <em>chưa có</em>}</small>
+              <small>Thẻ BHYT: {cardKnown ? <>{form.insuranceNumber} · hạn {dmy(form.insuranceExpiry)}</> : <em>chưa nhập – lễ tân nhập tại quầy</em>}</small>
             )}
           </div>
           <button type="button" className="aib-link" onClick={() => setEditSelf(true)}>Sửa</button>
@@ -298,7 +298,7 @@ const ConfirmCard = ({ summary, user, onBooked, onEdit }) => {
           )}
           {insurance && !cardKnown && (
             <>
-              <label>Số thẻ BHYT<input value={form.insuranceNumber} placeholder="15 ký tự" onChange={(e) => set('insuranceNumber', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 15))} /></label>
+              <label>Số thẻ BHYT (không bắt buộc)<input value={form.insuranceNumber} placeholder="15 ký tự – hoặc nhập tại quầy" onChange={(e) => set('insuranceNumber', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 15))} /></label>
               <label>Hạn thẻ<input type="date" value={form.insuranceExpiry} onChange={(e) => set('insuranceExpiry', e.target.value)} /></label>
             </>
           )}

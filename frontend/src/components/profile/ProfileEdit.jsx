@@ -22,7 +22,11 @@ const ProfileEdit = ({ onSave, onCancel }) => {
     fullName: '',
     email: '',
     phone: '',
-    dateOfBirth: ''
+    dateOfBirth: '',
+    citizenId: '',
+    bloodType: '',
+    allergies: '',
+    chronicConditions: ''
   });
   const [originalData, setOriginalData] = useState({});
   const [errors, setErrors] = useState({});
@@ -37,7 +41,11 @@ const ProfileEdit = ({ onSave, onCancel }) => {
         fullName: user.fullName || '',
         email: user.email || '',
         phone: formatPhoneForInput(user.phone) || '',
-        dateOfBirth: user.dateOfBirth || ''
+        dateOfBirth: user.dateOfBirth || '',
+        citizenId: user.citizenId || '',
+        bloodType: user.bloodType || '',
+        allergies: user.allergies || '',
+        chronicConditions: user.chronicConditions || ''
       };
       setFormData(userData);
       setOriginalData(userData);
@@ -99,6 +107,13 @@ const ProfileEdit = ({ onSave, onCancel }) => {
           if (age > 120) return 'Tuổi không được vượt quá 120';
         }
         return '';
+
+      case 'citizenId':
+        return value && !/^\d{12}$/.test(String(value).replace(/\s+/g, '')) ? 'CCCD gồm đúng 12 chữ số' : '';
+
+      case 'allergies':
+      case 'chronicConditions':
+        return value && value.length > 500 ? 'Tối đa 500 ký tự' : '';
 
       default:
         return '';
@@ -426,6 +441,76 @@ const ProfileEdit = ({ onSave, onCancel }) => {
             />
             {errors.dateOfBirth && <span className="error-text" id="dateOfBirth-error" role="alert">{errors.dateOfBirth}</span>}
           </div>
+
+          {/* Health declaration (patients): shown to the doctor when examining */}
+          {user && user.role === 'patient' && (
+            <fieldset className="form-group" style={{ border: '1px solid #e2e8f0', borderRadius: 12, padding: '12px 14px 14px', margin: '8px 0' }}>
+              <legend style={{ padding: '0 6px', fontWeight: 700 }}>Khai báo sức khoẻ</legend>
+              <p style={{ margin: '0 0 10px', fontSize: 13, color: '#64748b' }}>
+                Thông tin này giúp bác sĩ khám an toàn hơn (VD: tránh kê thuốc gây dị ứng). Không bắt buộc, bạn có thể cập nhật bất cứ lúc nào.
+              </p>
+
+              <label htmlFor="citizenId">Số CCCD</label>
+              <input
+                type="text"
+                id="citizenId"
+                name="citizenId"
+                inputMode="numeric"
+                maxLength={12}
+                value={formData.citizenId}
+                onChange={handleChange}
+                onBlur={handleBlur}
+                className={errors.citizenId ? 'error' : ''}
+                placeholder="12 chữ số"
+                disabled={loading}
+                aria-invalid={!!errors.citizenId}
+              />
+              {errors.citizenId && <span className="error-text" role="alert">{errors.citizenId}</span>}
+
+              <label htmlFor="bloodType" style={{ marginTop: 10, display: 'block' }}>Nhóm máu</label>
+              <select
+                id="bloodType"
+                name="bloodType"
+                value={formData.bloodType}
+                onChange={handleChange}
+                disabled={loading}
+                style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: '1px solid #cbd5e1', font: 'inherit' }}
+              >
+                <option value="">Chưa xác định</option>
+                {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
+
+              <label htmlFor="allergies" style={{ marginTop: 10, display: 'block' }}>Dị ứng</label>
+              <textarea
+                id="allergies"
+                name="allergies"
+                rows={2}
+                maxLength={500}
+                value={formData.allergies}
+                onChange={handleChange}
+                onBlur={handleBlur}
+                placeholder="VD: Penicillin, hải sản (để trống nếu không có)"
+                disabled={loading}
+                style={{ width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: 10, border: '1px solid #cbd5e1', font: 'inherit', resize: 'vertical' }}
+              />
+              {errors.allergies && <span className="error-text" role="alert">{errors.allergies}</span>}
+
+              <label htmlFor="chronicConditions" style={{ marginTop: 10, display: 'block' }}>Bệnh nền</label>
+              <textarea
+                id="chronicConditions"
+                name="chronicConditions"
+                rows={2}
+                maxLength={500}
+                value={formData.chronicConditions}
+                onChange={handleChange}
+                onBlur={handleBlur}
+                placeholder="VD: Tăng huyết áp, đái tháo đường (để trống nếu không có)"
+                disabled={loading}
+                style={{ width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: 10, border: '1px solid #cbd5e1', font: 'inherit', resize: 'vertical' }}
+              />
+              {errors.chronicConditions && <span className="error-text" role="alert">{errors.chronicConditions}</span>}
+            </fieldset>
+          )}
 
           {/* Form Actions */}
           <div className="form-actions">

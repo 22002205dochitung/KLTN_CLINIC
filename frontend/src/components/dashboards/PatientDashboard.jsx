@@ -306,7 +306,7 @@ const PatientDashboard = ({ onNavigate }) => {
                         departmentId: f.department_id,
                         doctorId: f.doctor_id,
                         appointmentDate: f.overdue ? '' : f.reexamination_ymd,
-                        symptoms: `Tái khám theo hẹn (${f.diagnosis || 'lần khám trước'})`,
+                        symptoms: `Tái khám theo lịch hẹn của bác sĩ (${f.diagnosis || 'lần khám trước'})`,
                         reason: `Đặt lịch tái khám với ${f.doctor_fullname}`
                       }
                     })}

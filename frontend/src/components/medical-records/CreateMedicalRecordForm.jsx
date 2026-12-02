@@ -74,6 +74,11 @@ const CreateMedicalRecordForm = ({ patient, onSuccess, onCancel }) => {
         setError(response.message || 'Không thể tạo hồ sơ khám bệnh');
       }
     } catch (err) {
+      // this visit already has a record: carry on with it (prescriptions / follow-up / complete)
+      if (err && err.error && err.error.code === 'DUPLICATE_RECORD' && err.error.existing) {
+        if (onSuccess) onSuccess(err.error.existing);
+        return;
+      }
       console.error('Error creating medical record:', err);
       setError(err.message || 'Có lỗi xảy ra khi tạo hồ sơ khám bệnh');
     } finally {

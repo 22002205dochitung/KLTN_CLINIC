@@ -272,6 +272,27 @@ const ProfileView = ({ onEditClick, onChangePasswordClick }) => {
                 <div className="info-value">{formatDate(user.dateOfBirth)}</div>
               </div>
               
+              {user.role === 'patient' && (
+                <>
+                  <div className="info-item">
+                    <label className="info-label">Số CCCD</label>
+                    <div className="info-value">{user.citizenId || 'Chưa khai báo'}</div>
+                  </div>
+                  <div className="info-item">
+                    <label className="info-label">Nhóm máu</label>
+                    <div className="info-value">{user.bloodType || 'Chưa khai báo'}</div>
+                  </div>
+                  <div className="info-item">
+                    <label className="info-label">Dị ứng</label>
+                    <div className="info-value">{user.allergies || 'Chưa khai báo'}</div>
+                  </div>
+                  <div className="info-item">
+                    <label className="info-label">Bệnh nền</label>
+                    <div className="info-value">{user.chronicConditions || 'Chưa khai báo'}</div>
+                  </div>
+                </>
+              )}
+
               <div className="info-item">
                 <label className="info-label">Vai trò</label>
                 <div className="info-value">

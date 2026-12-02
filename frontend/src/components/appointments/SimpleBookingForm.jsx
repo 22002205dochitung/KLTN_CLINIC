@@ -97,7 +97,7 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
       departmentId: departmentId ? String(departmentId) : prev.departmentId,
       doctorId: doctor ? String(doctor.doctor_id ?? doctor.id) : prev.doctorId,
       appointmentDate: date || prev.appointmentDate,
-      timeSlot: '',
+      timeSlot: date && prefill.timeSlot ? prefill.timeSlot : '',
       symptoms: prefill.symptoms || prev.symptoms
     }));
     if (prefill.reason && departmentId) {
@@ -288,7 +288,8 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
       }
       if (field === 'examType') {
         next.doctorId = '';
-        next.timeSlot = '';
+        // follow-up: keep the slot already picked for the planned date
+        next.timeSlot = prefill && prefill.followup && prefill.timeSlot && String(next.appointmentDate) === String(prefill.appointmentDate) ? prefill.timeSlot : '';
         next.paymentMethod = 'bank_transfer';
         // follow-up: dịch vụ gets the doctor of the old visit again (BHYT: the system assigns the doctor)
         if (value === 'service' && prefill && prefill.followup && prefill.doctorId
@@ -312,7 +313,8 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
     if (!insuranceFlow && !formData.doctorId) return setError('Vui lòng chọn bác sĩ');
     if (!formData.appointmentDate) return setError('Vui lòng chọn ngày khám');
     if (!formData.timeSlot) return setError('Vui lòng chọn khung giờ khám');
-    if (formData.examType === 'insurance') {
+    // the card is optional online (the receptionist enters it at the desk); when typed it must be right
+    if (formData.examType === 'insurance' && formData.insuranceNumber) {
       if (!INSURANCE_REGEX.test(formData.insuranceNumber)) return setError('Số thẻ BHYT không hợp lệ (15 ký tự, VD: DN4797915396725)');
       if (!formData.insuranceExpiry) return setError('Vui lòng nhập hạn sử dụng thẻ BHYT');
       if (formData.insuranceExpiry < formData.appointmentDate) return setError('Thẻ BHYT hết hạn trước ngày khám');
@@ -809,10 +811,10 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
 
             {insuranceFlow && formData.timeSlot && (
               <fieldset className="form-group full-width" style={{ border: 'none', padding: 0, margin: 0 }}>
-                <legend className="form-label">Xác minh thẻ BHYT <span className="required">*</span></legend>
+                <legend className="form-label">Thẻ BHYT <small style={{ fontWeight: 400, color: '#64748b' }}>(không bắt buộc – có thể nhập tại quầy lễ tân)</small></legend>
                 <div className="insurance-fields">
                   <div className="form-group">
-                    <label className="form-label" htmlFor="booking-insurance">Số thẻ BHYT <span className="required">*</span></label>
+                    <label className="form-label" htmlFor="booking-insurance">Số thẻ BHYT</label>
                     <input
                       id="booking-insurance"
                       type="text"
@@ -824,7 +826,7 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
                     />
                   </div>
                   <div className="form-group">
-                    <label className="form-label" htmlFor="booking-insurance-expiry">Hạn sử dụng thẻ <span className="required">*</span></label>
+                    <label className="form-label" htmlFor="booking-insurance-expiry">Hạn sử dụng thẻ</label>
                     <input
                       id="booking-insurance-expiry"
                       type="date"
@@ -837,7 +839,9 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
                     <p className="insurance-note">✓ Số thẻ BHYT hợp lệ</p>
                   ) : formData.insuranceNumber ? (
                     <p className="insurance-note is-error">Số thẻ gồm 15 ký tự: 2 chữ cái, 1 số mức hưởng (1–5), 12 chữ số.</p>
-                  ) : null}
+                  ) : (
+                    <p className="insurance-note">Chưa nhập cũng được: khi bạn đến, lễ tân sẽ nhập số thẻ BHYT và xác nhận.</p>
+                  )}
                 </div>
               </fieldset>
             )}

@@ -362,6 +362,7 @@ class AppointmentService {
           a.status,
           a.created_at,
           a.symptoms,
+          a.booking_source,
           a.consultation_fee,
           a.payment_method,
           a.payment_status,
@@ -374,7 +375,15 @@ class AppointmentService {
           du.fullname as doctor_name,
           d.degree as doctor_degree,
           dep.name as department_name,
-          dep.id as department_id
+          dep.id as department_id,
+          (SELECT DATE_FORMAT(mr.reexamination_date, '%Y-%m-%d') FROM medical_records mr WHERE mr.appointment_id = a.id) AS reexamination_ymd,
+          (SELECT mr.diagnosis FROM medical_records mr WHERE mr.appointment_id = a.id) AS diagnosis,
+          EXISTS (
+            SELECT 1 FROM appointments b
+            WHERE b.patient_id = a.patient_id AND b.id <> a.id AND b.doctor_id = a.doctor_id
+              AND b.created_at >= (SELECT mr2.created_at FROM medical_records mr2 WHERE mr2.appointment_id = a.id)
+              AND b.appointment_date >= CURDATE() AND b.status IN ('booked', 'checked_in')
+          ) AS followup_booked
         FROM appointments a
         JOIN doctors d ON a.doctor_id = d.id
         JOIN users du ON d.user_id = du.id

@@ -75,6 +75,7 @@ class UserController {
                 `SELECT id AS user_id, fullname AS full_name, email, phone,
                         DATE_FORMAT(date_of_birth, '%Y-%m-%d') AS date_of_birth, role,
                         insurance_number, DATE_FORMAT(insurance_expiry, '%Y-%m-%d') AS insurance_expiry,
+                        citizen_id, blood_type, allergies, chronic_conditions,
                         created_at, last_login, email_verified, updated_at 
                  FROM users WHERE id = ?`,
                 [user.userId]
@@ -102,6 +103,10 @@ class UserController {
                     // thẻ BHYT lưu trong hồ sơ (bảng BenhNhan: soTheBHYT, hanTheBHYT)
                     insuranceNumber: userProfile.insurance_number || null,
                     insuranceExpiry: userProfile.insurance_expiry || null,
+                    citizenId: userProfile.citizen_id || '',
+                    bloodType: userProfile.blood_type || '',
+                    allergies: userProfile.allergies || '',
+                    chronicConditions: userProfile.chronic_conditions || '',
                     role: userProfile.role,
                     emailVerified: userProfile.email_verified,
                     createdAt: userProfile.created_at,
@@ -142,7 +147,7 @@ class UserController {
     async updateProfile(req, res) {
         try {
             const user = req.user; // Set by authMiddleware
-            const { fullName, email, phone, dateOfBirth, insuranceNumber, insuranceExpiry } = req.body;
+            const { fullName, email, phone, dateOfBirth, insuranceNumber, insuranceExpiry, citizenId, bloodType, allergies, chronicConditions } = req.body;
 
             // Validate that user is not trying to change their role
             if (req.body.hasOwnProperty('role')) {
@@ -248,6 +253,32 @@ class UserController {
                 else updateData.insurance_expiry = insuranceExpiry;
             }
 
+            // Health declaration: CCCD (12 digits, one account each), blood group, allergies, chronic conditions
+            if (citizenId !== undefined) {
+                const cccd = String(citizenId || '').replace(/\s+/g, '');
+                if (!cccd) {
+                    updateData.citizen_id = null;
+                } else if (!/^\d{12}$/.test(cccd)) {
+                    validationErrors.citizenId = 'CCCD gồm đúng 12 chữ số';
+                } else {
+                    const owner = await queryFirst('SELECT id AS user_id FROM users WHERE citizen_id = ? AND id != ?', [cccd, user.userId]);
+                    if (owner) validationErrors.citizenId = 'CCCD này đã được dùng cho tài khoản khác';
+                    else updateData.citizen_id = cccd;
+                }
+            }
+            if (bloodType !== undefined) {
+                const bt = String(bloodType || '').trim().toUpperCase();
+                if (!bt) updateData.blood_type = null;
+                else if (!['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].includes(bt)) validationErrors.bloodType = 'Nhóm máu không hợp lệ';
+                else updateData.blood_type = bt;
+            }
+            [['allergies', allergies, 'allergies', 'Dị ứng'], ['chronicConditions', chronicConditions, 'chronic_conditions', 'Bệnh nền']].forEach(([key, value, column, label]) => {
+                if (value === undefined) return;
+                const text = String(value || '').trim();
+                if (text.length > 500) validationErrors[key] = `${label} tối đa 500 ký tự`;
+                else updateData[column] = text || null;
+            });
+
             // Return validation errors if any
             if (Object.keys(validationErrors).length > 0) {
                 return res.status(400).json({
@@ -287,7 +318,7 @@ class UserController {
 
             // Get updated user profile
             const updatedProfile = await queryFirst(
-                `SELECT id AS user_id, fullname AS full_name, email, phone, date_of_birth, role, 
+                `SELECT id AS user_id, fullname AS full_name, email, phone, DATE_FORMAT(date_of_birth, '%Y-%m-%d') AS date_of_birth, citizen_id, blood_type, allergies, chronic_conditions, role, 
                         created_at, last_login, email_verified, updated_at 
                  FROM users WHERE id = ?`,
                 [user.userId]
@@ -303,6 +334,10 @@ class UserController {
                     email: updatedProfile.email,
                     phone: updatedProfile.phone,
                     dateOfBirth: updatedProfile.date_of_birth,
+                    citizenId: updatedProfile.citizen_id || '',
+                    bloodType: updatedProfile.blood_type || '',
+                    allergies: updatedProfile.allergies || '',
+                    chronicConditions: updatedProfile.chronic_conditions || '',
                     role: updatedProfile.role,
                     emailVerified: updatedProfile.email_verified,
                     createdAt: updatedProfile.created_at,

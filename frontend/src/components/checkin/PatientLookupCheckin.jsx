@@ -27,26 +27,31 @@ const ResultRow = ({ a, busy, onCheckIn, onSaved }) => {
     }
   };
 
+  const insurance = a.exam_type === 'insurance';
   return (
     <li className={`pl-row ${a.can_check_in ? '' : 'is-done'}`}>
-      <div className="pl-who">
-        <b>{a.patient_name}</b>
-        <span>
-          <Icon name="phone" size="1em" className="ic-inline" /> {a.patient_phone}
-          {a.date_of_birth && <> · <Icon name="cake" size="1em" className="ic-inline" /> {dmy(a.date_of_birth)}</>}
-          {a.gender && GENDER[a.gender] && <> · {GENDER[a.gender]}</>}
-        </span>
-        <span><Icon name="idCard" size="1em" className="ic-inline" /> CCCD: {a.citizen_id ? <b>{a.citizen_id}</b> : <i>chưa có</i>}</span>
-        <span className="pl-visit">
-          <Icon name="clock" size="1em" className="ic-inline" /> <b>{a.time_slot}</b> · {a.doctor_name}{a.room ? ` · P.${a.room}` : ''} · {String(a.department_name || '').replace(/^Khoa\s+/, '')}
-        </span>
-        <span className="pl-tags">
-          <em>{a.booking_code}</em>
-          <em>{a.exam_type === 'insurance' ? `BHYT${a.insurance_number ? ` ${a.insurance_number}` : ''}` : 'Dịch vụ'}</em>
-          {a.unpaid_transfer && <em className="is-warn">Chưa chuyển khoản</em>}
-        </span>
+      <div className="pl-main">
+        <div className="pl-head">
+          <b className="pl-name">{a.patient_name}</b>
+          <span className="pl-tags">
+            <em>{a.booking_code}</em>
+            <em className={insurance ? 'is-bhyt' : ''}>{insurance ? 'Khám BHYT' : 'Khám dịch vụ'}</em>
+            {a.unpaid_transfer && <em className="is-warn">Chưa chuyển khoản</em>}
+          </span>
+        </div>
+
+        <dl className="pl-info">
+          <div><dt><Icon name="phone" size="1em" className="ic-inline" /> Điện thoại</dt><dd>{a.patient_phone || '—'}</dd></div>
+          <div><dt><Icon name="cake" size="1em" className="ic-inline" /> Ngày sinh</dt><dd>{a.date_of_birth ? dmy(a.date_of_birth) : '—'}{a.gender && GENDER[a.gender] ? ` · ${GENDER[a.gender]}` : ''}</dd></div>
+          <div><dt><Icon name="idCard" size="1em" className="ic-inline" /> CCCD</dt><dd>{a.citizen_id ? <b>{a.citizen_id}</b> : <i className="pl-missing">chưa có</i>}</dd></div>
+          {insurance && <div><dt><Icon name="card" size="1em" className="ic-inline" /> Thẻ BHYT</dt><dd>{a.insurance_number ? <b>{a.insurance_number}</b> : <i className="pl-missing">chưa nhập – nhập khi check-in</i>}</dd></div>}
+          <div><dt><Icon name="clock" size="1em" className="ic-inline" /> Giờ khám</dt><dd><b className="pl-time">{String(a.time_slot || '').slice(0, 11)}</b></dd></div>
+          <div><dt><Icon name="doctor" size="1em" className="ic-inline" /> Bác sĩ</dt><dd>{a.doctor_name}{a.room ? ` · Phòng ${a.room}` : ''}</dd></div>
+          <div><dt><Icon name="hospital" size="1em" className="ic-inline" /> Chuyên khoa</dt><dd>{String(a.department_name || '').replace(/^Khoa\s+/, '')}</dd></div>
+        </dl>
+
         {!a.citizen_id && a.can_check_in && (
-          <span className="pl-cccd">
+          <div className="pl-cccd">
             <input
               value={cccd}
               onChange={(e) => setCccd(e.target.value.replace(/\D/g, '').slice(0, 12))}
@@ -54,20 +59,23 @@ const ResultRow = ({ a, busy, onCheckIn, onSaved }) => {
               placeholder="Nhập CCCD (12 số) để lưu"
               aria-label={`CCCD của ${a.patient_name}`}
             />
-            <button type="button" className="btn btn-secondary" disabled={cccd.length !== 12 || saving} onClick={saveCccd}>
+            <button type="button" className="pl-save" disabled={cccd.length !== 12 || saving} onClick={saveCccd}>
               {saving ? 'Đang lưu…' : 'Lưu CCCD'}
             </button>
-          </span>
+          </div>
         )}
         {msg && <span className="pl-err">{msg}</span>}
       </div>
-      {a.can_check_in ? (
-        <button type="button" className="btn btn-primary pl-go" disabled={busy} onClick={() => onCheckIn(a)}>
-          ✓ Xác nhận check-in
-        </button>
-      ) : (
-        <span className="pl-done">Đã check-in</span>
-      )}
+
+      <div className="pl-side">
+        {a.can_check_in ? (
+          <button type="button" className="pl-go" disabled={busy} onClick={() => onCheckIn(a)}>
+            ✓ Xác nhận check-in
+          </button>
+        ) : (
+          <span className="pl-done">✓ Đã check-in</span>
+        )}
+      </div>
     </li>
   );
 };

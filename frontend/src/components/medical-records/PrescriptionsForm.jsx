@@ -4,6 +4,7 @@ import { API_BASE } from '../../config/api';
 import { createPrescriptions } from '../../services/medicalRecordsService';
 import PrescriptionTemplates from './PrescriptionTemplates';
 import SuggestInput from '../common/SuggestInput';
+import MedicineInput from '../common/MedicineInput';
 import INSTRUCTION_PRESETS from './instructionPresets';
 import './MedicalRecords.css';
 
@@ -198,15 +199,14 @@ const PrescriptionsForm = ({ medicalRecordId, patient, diagnosis, onSuccess, onS
                   <label className="form-label">
                     Tên thuốc <span className="required">*</span>
                   </label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    list="medicine-catalogue"
+                  <MedicineInput
+                    id={`rx-med-${index}`}
                     value={prescription.medicine_name}
-                    onChange={(e) => handlePrescriptionChange(index, 'medicine_name', e.target.value)}
+                    onChange={(v) => handlePrescriptionChange(index, 'medicine_name', v)}
+                    options={catalogue}
+                    detail={(m) => `${money(m.price)}/${m.unit} · kho ${m.stock}`}
                     placeholder="Gõ để tìm trong danh mục, VD: Paracetamol"
                     disabled={loading}
-                    autoComplete="off"
                   />
                   {(() => {
                     const med = prescription.medicine_id ? byId.get(prescription.medicine_id) : null;
@@ -270,12 +270,6 @@ const PrescriptionsForm = ({ medicalRecordId, patient, diagnosis, onSuccess, onS
             </div>
           ))}
         </div>
-
-        <datalist id="medicine-catalogue">
-          {catalogue.map((m) => (
-            <option key={m.id} value={m.name}>{`${money(m.price)}/${m.unit} · kho ${m.stock}`}</option>
-          ))}
-        </datalist>
 
         {estimate > 0 && (
           <div className="presc-estimate">Tạm tính thuốc trong danh mục: <b>{money(estimate)}</b> (thu tại quầy thu ngân)</div>

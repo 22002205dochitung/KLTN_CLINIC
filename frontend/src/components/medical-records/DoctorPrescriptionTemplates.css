@@ -61,6 +61,6 @@
   .drx-fields { grid-template-columns: 1fr; }
   .drx-items-head { display: none; }
   .drx-item { grid-template-columns: 1fr 1fr; padding: 10px; border: 1px solid #e2e8f0; border-radius: 10px; }
-  .drx-item > input:first-child { grid-column: 1 / -1; }
+  .drx-item > .mi { grid-column: 1 / -1; }
   .drx-item-btns { grid-column: 1 / -1; justify-content: flex-end; }
 }

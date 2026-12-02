@@ -1,0 +1,17 @@
+/* Follow-up form inside the appointment card: nothing may be wider than the card */
+.fu-rebook { box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0; overflow: hidden; }
+.fu-rebook * { box-sizing: border-box; min-width: 0; }
+.fu-rebook .fu-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.fu-rebook .calp-wrap,
+.fu-rebook .calp-field { width: 100%; max-width: 100%; }
+.fu-rebook .calp-field-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fu-rebook select { width: 100%; max-width: 100%; text-overflow: ellipsis; }
+.fu-rebook .fu-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
+.fu-rebook .fu-slots button { white-space: nowrap; }
+.fu-rebook .fu-actions { display: flex; flex-direction: column; gap: 8px; }
+.fu-rebook .fu-actions button { width: 100%; white-space: normal; line-height: 1.3; }
+.fu-rebook small { display: block; overflow-wrap: anywhere; }
+@media (min-width: 640px) {
+  .fu-rebook .fu-actions { flex-direction: row; justify-content: flex-end; }
+  .fu-rebook .fu-actions button { width: auto; }
+}

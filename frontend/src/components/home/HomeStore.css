@@ -538,3 +538,11 @@
 }
 .hs-shortcuts button { flex-direction: row; justify-content: center; gap: 8px; padding: 12px 8px; font-size: 18px; }
 .hs-shortcuts span { font-size: 14px; }
+
+/* featured doctor card: the whole card opens the doctor's details */
+.hs-doc.is-clickable { cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease; }
+.hs-doc.is-clickable:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(16, 133, 120, 0.15); }
+.hs-doc.is-clickable:focus-visible { outline: 3px solid var(--brand-600, #26a69a); outline-offset: 2px; }
+.hs-doc-actions { display: flex; gap: 8px; margin-top: auto; }
+.hs-doc-actions .hs-btn-outline { flex: 1; }
+.hs-btn-outline.is-ghost { border-color: #cbd5e1; color: var(--ink-2, #334155); background: #fff; }

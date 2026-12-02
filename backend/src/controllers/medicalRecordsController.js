@@ -208,16 +208,20 @@ const createMedicalRecord = async (req, res) => {
         
         // Check if medical record already exists (UNIQUE constraint check)
         const [existingRecords] = await db.query(
-            'SELECT id FROM medical_records WHERE appointment_id = ?',
+            `SELECT id, appointment_id, symptoms, diagnosis, note, reexamination_date, created_at
+             FROM medical_records WHERE appointment_id = ?`,
             [appointment_id]
         );
         
         if (existingRecords.length > 0) {
-            return res.status(400).json({
+            // the visit already has its record (saved before, e.g. the doctor left before finishing):
+            // hand it back so the screen can continue with it (prescriptions, follow-up, complete)
+            return res.status(409).json({
                 success: false,
                 error: {
                     code: 'DUPLICATE_RECORD',
-                    message: 'Hồ sơ khám bệnh đã tồn tại cho lịch hẹn này'
+                    message: 'Lịch hẹn này đã có hồ sơ khám bệnh, bạn có thể tiếp tục kê đơn hoặc hoàn tất lượt khám',
+                    existing: existingRecords[0]
                 }
             });
         }
@@ -262,11 +266,23 @@ const createMedicalRecord = async (req, res) => {
         
         // Handle specific database errors
         if (error.code === 'ER_DUP_ENTRY') {
-            return res.status(400).json({
+            // the visit already has its record (saved before, e.g. the doctor left before finishing):
+            // hand it back so the screen can continue with it (prescriptions, follow-up, complete)
+            let existing = null;
+            try {
+                const [rows] = await db.query(
+                    `SELECT id, appointment_id, symptoms, diagnosis, note, reexamination_date, created_at
+                     FROM medical_records WHERE appointment_id = ?`,
+                    [req.body.appointment_id]
+                );
+                existing = rows[0] || null;
+            } catch (lookupError) { existing = null; }
+            return res.status(409).json({
                 success: false,
                 error: {
                     code: 'DUPLICATE_RECORD',
-                    message: 'Hồ sơ khám bệnh đã tồn tại cho lịch hẹn này'
+                    message: 'Lịch hẹn này đã có hồ sơ khám bệnh, bạn có thể tiếp tục kê đơn hoặc hoàn tất lượt khám',
+                    existing
                 }
             });
         }

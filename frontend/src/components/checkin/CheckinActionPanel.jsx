@@ -11,6 +11,18 @@ const todayYmd = () => {
   const p = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 };
+const CARD_RE = /^[A-Z]{2}[1-5]\d{12}$/;
+/** Live check of the typed BHYT card: { ok, text } */
+const checkCard = (card, expiry, visitYmd) => {
+  if (!card) return { ok: false, tone: 'idle', text: 'Nhập 15 ký tự trên thẻ BHYT (VD: DN4797915396725).' };
+  if (card.length < 15) return { ok: false, tone: 'idle', text: `Mới nhập ${card.length}/15 ký tự.` };
+  if (!/^[A-Z]{2}/.test(card)) return { ok: false, tone: 'err', text: 'Hai ký tự đầu phải là chữ cái (mã đối tượng, VD: DN).' };
+  if (!/^[A-Z]{2}[1-5]/.test(card)) return { ok: false, tone: 'err', text: 'Ký tự thứ 3 là mức hưởng, phải là số từ 1 đến 5.' };
+  if (!CARD_RE.test(card)) return { ok: false, tone: 'err', text: '12 ký tự cuối phải là chữ số.' };
+  if (!expiry) return { ok: false, tone: 'idle', text: 'Đủ 15 ký tự, đúng định dạng. Nhập thêm hạn thẻ.' };
+  if (visitYmd && expiry < visitYmd) return { ok: false, tone: 'err', text: 'Thẻ hết hạn trước ngày khám.' };
+  return { ok: true, tone: 'ok', text: `Đủ 15 ký tự, đúng định dạng · mức hưởng ${card[2]} · hạn thẻ còn hiệu lực.` };
+};
 const errText = (err, fallback) => err.response?.data?.error?.message || fallback;
 
 /**
@@ -37,6 +49,7 @@ const CheckinActionPanel = ({ issue, onCheckIn, onClose }) => {
   const [slot, setSlot] = useState('');
 
   const late = issue.code === 'LATE_EXPIRED';
+  const cardCheck = checkCard(card, expiry, String(a.appointment_date || '').slice(0, 10));
 
   useEffect(() => {
     if (!late || !a.doctor_id) return undefined;
@@ -112,6 +125,9 @@ const CheckinActionPanel = ({ issue, onCheckIn, onClose }) => {
 
         {!late && (
           <>
+            {!a.insurance_number && (
+              <p className="ck-action-hint is-info">Bệnh nhân chưa nhập số thẻ BHYT khi đặt lịch – hãy nhập từ thẻ BHYT của bệnh nhân.</p>
+            )}
             <div className="ck-action-fields">
               <label>Số thẻ BHYT
                 <input value={card} onChange={(e) => setCard(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 15))} />
@@ -120,6 +136,9 @@ const CheckinActionPanel = ({ issue, onCheckIn, onClose }) => {
                 <input type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} />
               </label>
             </div>
+            <p className={`ck-card-check is-${cardCheck.tone}`} role="status">
+              {cardCheck.ok ? '✓ ' : cardCheck.tone === 'err' ? '✕ ' : ''}{cardCheck.text}
+            </p>
             <p className="ck-action-hint">Đối chiếu họ tên, ngày sinh, số thẻ và hạn thẻ với thẻ BHYT và giấy tờ tùy thân. Số thẻ nhập sai thì sửa trực tiếp ở trên.</p>
             {rejecting ? (
               <div className="ck-action-reject">
@@ -135,7 +154,7 @@ const CheckinActionPanel = ({ issue, onCheckIn, onClose }) => {
               <div className="ck-action-btns">
                 <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => onClose()}>Đóng</button>
                 <button type="button" className="btn btn-danger" disabled={busy} onClick={() => setRejecting(true)}>Không hợp lệ</button>
-                <button type="button" className="btn btn-primary" disabled={busy || card.length !== 15 || !expiry} onClick={() => verify('valid')}>
+                <button type="button" className="btn btn-primary" disabled={busy || !cardCheck.ok} onClick={() => verify('valid')}>
                   <Icon name="checkCircle" size="1em" className="ic-inline" /> Xác nhận hợp lệ &amp; check-in
                 </button>
               </div>

@@ -28,6 +28,10 @@ const todayStr = () => {
 const readExamType = (body, appointmentDate, paymentMethod) => {
   const { validateInsurance, PAYMENT_HOLD_MINUTES } = require('../config/booking');
   if (body.examType === 'insurance') {
+    // The card may be left empty online: the receptionist types it in and verifies it at the desk
+    if (!String(body.insuranceNumber || '').replace(/\s+/g, '')) {
+      return { examType: 'insurance', insuranceNumber: null, insuranceExpiry: null, holdMinutes: 0 };
+    }
     const card = validateInsurance(body.insuranceNumber, body.insuranceExpiry, appointmentDate);
     if (card.error) return { error: card.error };
     return { examType: 'insurance', insuranceNumber: card.number, insuranceExpiry: card.expiry, holdMinutes: 0, coverage: card.coverage };

@@ -235,7 +235,7 @@ const BankTransferQR = ({ appointmentId, onPaid }) => {
           </div>
           <div className="btqr-row">
             <span className="btqr-label">Số tiền</span>
-            <span className="btqr-value">{formatCurrency(info.amount)}</span>
+            <span className="btqr-value" style={{ whiteSpace: 'nowrap' }}>{formatCurrency(info.amount)}</span>
             <CopyButton value={String(Math.round(info.amount))} label="số tiền" />
           </div>
           <div className="btqr-row is-highlight">

@@ -124,10 +124,11 @@
 }
 
 .btqr-row {
-  display: grid;
-  grid-template-columns: 120px 1fr auto;
+  /* label on its own line, value + copy button below: works in any width (also the narrow Trợ lý Khỉ panel) */
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 2px 10px;
   padding: 10px 0;
   border-bottom: 1px dashed var(--btqr-line);
 }
@@ -141,13 +142,16 @@
 }
 
 .btqr-label {
+  flex: 0 0 100%;
   font-size: 13px;
   color: var(--btqr-muted);
 }
 
 .btqr-value {
+  flex: 1 1 150px; /* when the box is narrower than this + the copy button, the button drops to the next line */
+  min-width: 0;
   font-weight: 600;
-  word-break: break-all;
+  overflow-wrap: anywhere; /* break only when the text really does not fit (was break-all: one letter per line) */
 }
 
 .btqr-value.mono {
@@ -249,13 +253,6 @@
     justify-self: center;
   }
 
-  .btqr-row {
-    grid-template-columns: 1fr auto;
-  }
-
-  .btqr-label {
-    grid-column: 1 / -1;
-  }
 
   .btqr-amount {
     font-size: 24px;

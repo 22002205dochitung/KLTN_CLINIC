@@ -189,6 +189,15 @@ const QRScanner = () => {
     setScanning(!document.hidden);
   }, []);
 
+  // "Đóng": close the result and leave the camera off (the desk presses "Bật Camera" when ready)
+  const closeResult = useCallback(() => {
+    setFeedback(null);
+    setSecondsLeft(0);
+    setError('');
+    lastCode.current = { ...lastCode.current, at: Date.now() };
+    setScanning(false);
+  }, []);
+
   // Count down, then re-open the camera by itself
   useEffect(() => {
     if (!feedback) return undefined;
@@ -497,6 +506,7 @@ const QRScanner = () => {
             <button type="button" className="ck-result-btn" onClick={nextPatient} autoFocus>
               {fb.kind === 'fail' ? '↻ Quét lại' : 'Quét người tiếp theo'} ({secondsLeft}s)
             </button>
+            <button type="button" className="ck-result-close" onClick={closeResult}>Đóng</button>
           </div>
         </div>
       )}

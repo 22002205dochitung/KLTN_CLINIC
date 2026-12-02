@@ -17,13 +17,13 @@ const stars = (r) => '★'.repeat(Math.round(r)) + '☆'.repeat(5 - Math.round(r
  * Search by doctor name, specialty, expertise or symptom; view profile, working hours,
  * free places for the next 7 days and reviews; book with the doctor in one click.
  */
-const DoctorDirectory = ({ onBook, initialQuery = '', initialDepartmentId = '' }) => {
+const DoctorDirectory = ({ onBook, initialQuery = '', initialDepartmentId = '', openDoctorId = null }) => {
   const [query, setQuery] = useState(initialQuery);
   const [departmentId, setDepartmentId] = useState(initialDepartmentId);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [selected, setSelected] = useState(null); // doctor id
+  const [selected, setSelected] = useState(openDoctorId ? Number(openDoctorId) : null); // doctor id (opened from the home page card)
 
   useEffect(() => {
     let cancelled = false;
@@ -124,7 +124,7 @@ const DoctorDirectory = ({ onBook, initialQuery = '', initialDepartmentId = '' }
   );
 };
 
-const DoctorProfile = ({ id, onClose, onBook }) => {
+export const DoctorProfile = ({ id, onClose, onBook, readOnly = false }) => {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
 
@@ -141,7 +141,7 @@ const DoctorProfile = ({ id, onClose, onBook }) => {
   }, [onClose]);
 
   const d = data?.doctor;
-  const book = (date) => onBook({ departmentId: d.department_id, doctorId: d.id, appointmentDate: date });
+  const book = (date) => { if (!readOnly && onBook) onBook({ departmentId: d.department_id, doctorId: d.id, appointmentDate: date }); };
 
   return (
     <div className="dd-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -173,14 +173,14 @@ const DoctorProfile = ({ id, onClose, onBook }) => {
               </>
             )}
 
-            <h3>Chỗ trống 7 ngày tới <small>– bấm một ngày để đặt lịch</small></h3>
+            <h3>Chỗ trống 7 ngày tới {!readOnly && <small>– bấm một ngày để đặt lịch</small>}</h3>
             <div className="dd-days">
               {data.next_days.map((day) => (
                 <button
                   key={day.date}
                   type="button"
                   className={`dd-day ${day.free_places > 0 ? '' : 'is-off'}`}
-                  disabled={day.free_places === 0}
+                  disabled={day.free_places === 0 || readOnly}
                   onClick={() => book(day.date)}
                   title={day.closed_reason || (day.first_free ? `Sớm nhất ${day.first_free}` : '')}
                 >
@@ -217,9 +217,9 @@ const DoctorProfile = ({ id, onClose, onBook }) => {
               </>
             )}
 
-            <div className="dd-actions">
+            {!readOnly && <div className="dd-actions">
               <button type="button" className="dd-btn is-primary is-big" onClick={() => book(undefined)}><Icon name="calendar" size="1em" className="ic-inline" /> Đặt lịch với bác sĩ này</button>
-            </div>
+            </div>}
           </>
         )}
       </div>

@@ -1,0 +1,56 @@
+.mi {
+  position: relative;
+}
+
+.mi-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  max-height: 280px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--line, #e2e8f0);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
+}
+
+.mi-opt {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: var(--ink, #0f172a);
+  cursor: pointer;
+}
+
+.mi-opt b {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.mi-opt small {
+  color: var(--ink-2, #475569);
+  font-size: 12.5px;
+}
+
+.mi-opt.is-active,
+.mi-opt:hover {
+  background: var(--brand-50, #f1faf8);
+}
+
+.mi-empty {
+  padding: 10px 12px;
+  color: #64748b;
+  font-size: 13.5px;
+}
+
+.mi > input {
+  width: 100%;
+  box-sizing: border-box;
+}

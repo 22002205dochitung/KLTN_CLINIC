@@ -7,6 +7,7 @@ import Icon from '../common/Icon';
 import DoctorAvatar from '../common/DoctorAvatar';
 import DoctorPhotoUploader from '../common/DoctorPhotoUploader';
 import ModalBrand from '../common/ModalBrand';
+import { DoctorProfile } from '../doctors/DoctorDirectory';
 const authHeader = () => ({ Authorization: `Bearer ${localStorage.getItem('auth_token')}` });
 const errorText = (err, fallback) =>
   err?.response?.data?.error?.message || err?.response?.data?.message || fallback;
@@ -200,6 +201,7 @@ const DoctorsTab = ({ onNavigate }) => {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [profileOf, setProfileOf] = useState(null);
+  const [viewOf, setViewOf] = useState(null); // doctor shown as the patient sees it (read-only)
 
   const load = useCallback(async () => {
     try {
@@ -287,7 +289,7 @@ const DoctorsTab = ({ onNavigate }) => {
                         <DoctorAvatar className="cc-doc-thumb" doctorId={doc.doctor_id} version={doc.photo_version} name={doc.fullname}
                           fallback={<Icon name="user" size="55%" />} />
                         <div>
-                          <div className="cell-main">{doc.fullname}</div>
+                          <div className="cell-main"><button type="button" className="cc-doc-link" onClick={() => setViewOf(doc)} title="Xem chi tiết bác sĩ">{doc.fullname}</button></div>
                           <div className="cell-sub">{doc.email} · {doc.phone}{doc.role !== 'doctor' ? ' · (không còn vai trò bác sĩ)' : ''}</div>
                         </div>
                       </div>
@@ -316,6 +318,9 @@ const DoctorsTab = ({ onNavigate }) => {
                       <button className="cashier-btn cashier-btn-primary cashier-btn-sm" disabled={!changed || saving !== null} onClick={() => save(doc)}>
                         {saving === doc.doctor_id ? 'Đang lưu…' : 'Lưu'}
                       </button>{' '}
+                      <button className="cashier-btn cashier-btn-ghost cashier-btn-sm" onClick={() => setViewOf(doc)} title="Xem như bệnh nhân thấy ở trang Bác sĩ">
+                        Xem chi tiết
+                      </button>{' '}
                       <button className="cashier-btn cashier-btn-ghost cashier-btn-sm" disabled={!doc.department_id} onClick={() => setProfileOf(doc)}
                         title={doc.department_id ? 'Ảnh, giới thiệu, kinh nghiệm, phòng khám – hiện ở trang "Bác sĩ"' : 'Gán chuyên khoa trước'}>
                         Hồ sơ & ảnh
@@ -328,6 +333,7 @@ const DoctorsTab = ({ onNavigate }) => {
           </table>
         </div>
       )}
+      {viewOf && <DoctorProfile id={viewOf.doctor_id} onClose={() => setViewOf(null)} readOnly />}
       {profileOf && (
         <DoctorProfileDialog
           doc={profileOf}

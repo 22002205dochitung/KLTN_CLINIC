@@ -837,7 +837,8 @@ class AuthController {
 
             // Get complete user information from database
             const userProfile = await queryFirst(
-                'SELECT id as user_id, fullname as full_name, email, phone, date_of_birth, role, created_at, last_login, email_verified, updated_at FROM users WHERE id = ?',
+                `SELECT id as user_id, fullname as full_name, email, phone, date_of_birth, role, created_at, last_login, email_verified, updated_at,
+                        citizen_id, blood_type, allergies, chronic_conditions FROM users WHERE id = ?`,
                 [user.userId]
             );
 
@@ -859,6 +860,11 @@ class AuthController {
                     email: userProfile.email,
                     phone: userProfile.phone,
                     dateOfBirth: userProfile.date_of_birth,
+                    // health declaration (patient fills it in "Hồ sơ cá nhân")
+                    citizenId: userProfile.citizen_id || '',
+                    bloodType: userProfile.blood_type || '',
+                    allergies: userProfile.allergies || '',
+                    chronicConditions: userProfile.chronic_conditions || '',
                     role: userProfile.role,
                     createdAt: userProfile.created_at,
                     lastLogin: userProfile.last_login,

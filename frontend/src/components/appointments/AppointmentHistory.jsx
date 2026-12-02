@@ -7,6 +7,7 @@ import HoldCountdown from './HoldCountdown';
 import CalendarPicker from '../common/CalendarPicker';
 import QueueEstimate from './QueueEstimate';
 import ReviewBox from './ReviewBox';
+import FollowUpRebook from './FollowUpRebook';
 import { printAppointmentSlip } from './printSlip';
 import { bookingCodeOf } from './bookingCode';
 import { useAuth } from '../../contexts/AuthContext';
@@ -40,7 +41,7 @@ const slotButtonStyle = (selected, available) => ({
   fontSize: 13
 });
 
-const AppointmentHistory = ({ onBack, initialFilter }) => {
+const AppointmentHistory = ({ onBack, initialFilter, onBookFollowUp }) => {
   const { user } = useAuth();
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -54,6 +55,8 @@ const AppointmentHistory = ({ onBack, initialFilter }) => {
   const [rescheduleOff, setRescheduleOff] = useState({ weekdays: [0], dates: [] });
   // Appointment whose VietQR transfer panel is open
   const [transferId, setTransferId] = useState(null);
+  // Finished visits whose follow-up was just booked here: keep their payment box on screen
+  const [rebookKeep, setRebookKeep] = useState({});
   // Reviews of finished visits, keyed by appointment id
   const [reviews, setReviews] = useState({});
   const [reviewWindow, setReviewWindow] = useState(30);
@@ -192,9 +195,9 @@ const AppointmentHistory = ({ onBack, initialFilter }) => {
     };
   };
 
-  const fetchAppointments = async () => {
+  const fetchAppointments = async (silent = false) => {
     try {
-      setLoading(true);
+      if (silent !== true) setLoading(true); // silent: keep the screen (a payment box may be open)
       const token = localStorage.getItem('auth_token');
       const response = await axios.get(`${API_BASE}/appointments/my-appointments`, {
         headers: { Authorization: `Bearer ${token}` }
@@ -332,6 +335,11 @@ const AppointmentHistory = ({ onBack, initialFilter }) => {
                       day: 'numeric'
                     })}</strong>
                     <p className="time"><Icon name="clock" size="1em" className="ic-inline" /> {appointment.appointmentTime}</p>
+                    {(appointment.booking_source === 'followup' || /^Tái khám theo/.test(appointment.symptoms || '')) && (
+                      <p className="booking-code-chip" style={{ background: '#ffedd5', color: '#c2410c' }} title="Lịch này đặt theo lịch hẹn tái khám của bác sĩ">
+                        <Icon name="refresh" size="1em" className="ic-inline" /> Tái khám theo hẹn bác sĩ
+                      </p>
+                    )}
                     <p className="booking-code-chip" title="Mã lịch hẹn – đọc mã này cho lễ tân nếu không quét được QR"><Icon name="qr" size="1em" className="ic-inline" /> {bookingCodeOf(appointment)}</p>
                   </div>
                 </div>
@@ -453,6 +461,19 @@ const AppointmentHistory = ({ onBack, initialFilter }) => {
                   </div>
                 );
               })()}
+
+              {onBookFollowUp && appointment.status === 'completed' && appointment.reexamination_ymd && (!Number(appointment.followup_booked) || rebookKeep[appointment.id]) && (
+                <FollowUpRebook
+                  appointment={appointment}
+                  onBook={onBookFollowUp}
+                  onBooked={() => { setRebookKeep((k) => ({ ...k, [appointment.id]: true })); fetchAppointments(true); }}
+                />
+              )}
+              {appointment.status === 'completed' && appointment.reexamination_ymd && Number(appointment.followup_booked) === 1 && !rebookKeep[appointment.id] && (
+                <div style={{ borderTop: '1px solid #bbf7d0', background: '#f0fdf4', padding: '10px 16px', color: '#166534', fontSize: 14 }}>
+                  ✓ Đã đặt lịch tái khám theo hẹn ngày {String(appointment.reexamination_ymd).split('-').reverse().join('/')}
+                </div>
+              )}
 
               {transferId === appointment.id && (
                 <div className="transfer-wrap">

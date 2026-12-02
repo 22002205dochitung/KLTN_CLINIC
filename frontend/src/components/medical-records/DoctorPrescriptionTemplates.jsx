@@ -3,6 +3,7 @@ import axios from 'axios';
 import { API_BASE } from '../../config/api';
 import { RX_CATEGORIES, groupByCategory, guessCategory } from './rxCategories';
 import Icon from '../common/Icon';
+import MedicineInput from '../common/MedicineInput';
 import './DoctorPrescriptionTemplates.css';
 
 const API = `${API_BASE}/prescription-templates`;
@@ -153,14 +154,13 @@ const DoctorPrescriptionTemplates = ({ onBack }) => {
             </label>
           </div>
           <datalist id="drx-cat-list">{categoryOptions.map((c) => <option key={c} value={c} />)}</datalist>
-          <datalist id="drx-med-list">{catalogue.map((m) => <option key={m.id} value={m.name}>{m.unit ? `${m.unit}` : ''}</option>)}</datalist>
 
           <div className="drx-items">
             <div className="drx-items-head"><span>Thuốc</span><span>Liều dùng</span><span>SL</span><span>Đơn vị</span><span>Hướng dẫn</span><span /></div>
             {draft.items.map((it, i) => (
               // eslint-disable-next-line react/no-array-index-key
               <div className="drx-item" key={i}>
-                <input list="drx-med-list" value={it.medicine_name} placeholder="Tên thuốc" aria-label={`Thuốc ${i + 1}`} onChange={(e) => setItem(i, 'medicine_name', e.target.value)} />
+                <MedicineInput id={`drx-med-${i}`} className="" value={it.medicine_name} placeholder="Tên thuốc" ariaLabel={`Thuốc ${i + 1}`} options={catalogue} detail={(m) => (m.unit ? `${m.unit}` : '')} onChange={(v) => setItem(i, 'medicine_name', v)} />
                 <input value={it.dosage} placeholder="1 viên x 2 lần/ngày" aria-label={`Liều dùng thuốc ${i + 1}`} onChange={(e) => setItem(i, 'dosage', e.target.value)} />
                 <input type="number" min="1" max="1000" value={it.quantity} aria-label={`Số lượng thuốc ${i + 1}`} onChange={(e) => setItem(i, 'quantity', e.target.value)} />
                 <input value={it.unit || ''} placeholder="viên" aria-label={`Đơn vị thuốc ${i + 1}`} onChange={(e) => setItem(i, 'unit', e.target.value)} />
