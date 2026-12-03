@@ -71,7 +71,7 @@ const CopyButton = ({ value, label }) => {
  *
  * The QR carries the clinic account, the exact amount and the transfer description, so the
  * patient only scans and confirms in their banking app. The cashier confirms receipt; this
- * component polls the status so the patient sees "Đã thanh toán" without reloading.
+ * component polls the status so the patient sees "Chuyển khoản thành công" without reloading.
  */
 const formatTime = (value) => {
   if (!value) return '';
@@ -139,8 +139,8 @@ const BankTransferQR = ({ appointmentId, onPaid }) => {
       <div className="btqr-notice is-paid">
         <span className="btqr-paid-icon">✓</span>
         <div>
-          <strong>Đã thanh toán {formatCurrency(info.amount)}</strong>
-          <div>Phòng khám đã xác nhận nhận tiền cho lịch hẹn {info.appointment_id}.</div>
+          <strong>Chuyển khoản thành công {formatCurrency(info.amount)}</strong>
+          <div>Bệnh viện đã nhận được tiền từ lịch hẹn {info.booking_code || info.appointment_id}.</div>
         </div>
       </div>
     );
@@ -250,7 +250,7 @@ const BankTransferQR = ({ appointmentId, onPaid }) => {
               : <li>Mở app ngân hàng trên điện thoại, chọn <strong>Quét QR</strong> và quét mã bên trái.</li>}
             <li>Kiểm tra tên <strong>{info.bank.account_name}</strong> và số tiền, giữ nguyên nội dung <strong>{info.content}</strong>.</li>
             {info.auto_confirm
-              ? <li>Chuyển xong, trang này tự báo <strong>Đã thanh toán</strong> sau vài giây.</li>
+              ? <li>Chuyển xong, trang này tự báo <strong>Chuyển khoản thành công</strong> sau vài giây.</li>
               : <li>Chuyển xong, bấm <strong>Tôi đã chuyển khoản</strong> bên dưới.</li>}
           </ol>
         </div>

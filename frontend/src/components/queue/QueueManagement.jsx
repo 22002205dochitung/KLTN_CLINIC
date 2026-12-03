@@ -158,7 +158,16 @@ const QueueManagement = ({ onBack, onOpenBoard }) => {
                     <li key={t.appointment_id}>
                       <span className="qm-no is-small is-missed">{pad(t.number)}</span>
                       <span className="qm-who"><b>{t.patient_name}</b><small>{t.patient_phone || ''}</small></span>
-                      <button type="button" className="qm-btn" disabled={busy} onClick={() => act('restore', t)}>Đưa lại hàng chờ</button>
+                      <span className="qm-row-actions">
+                        <button
+                          type="button"
+                          className="qm-btn"
+                          disabled={busy || !!d.current}
+                          title={d.current ? `Phòng đang mời số ${pad(d.current.number)} – chờ khám xong hoặc đưa lại hàng chờ` : 'Gọi bệnh nhân vào phòng ngay (màn hình sảnh + loa)'}
+                          onClick={() => act('call', t, `Gọi lại số ${pad(t.number)} – ${t.patient_name} vào phòng ${d.room}?`)}
+                        >Gọi lại vào phòng</button>
+                        <button type="button" className="qm-btn is-ghost" disabled={busy} onClick={() => act('restore', t)}>Đưa lại hàng chờ</button>
+                      </span>
                     </li>
                   ))}
                 </ul>

@@ -400,7 +400,7 @@ function AppContent() {
 
   // Lobby queue screen: full page without the app chrome; public so a TV needs no login
   if (currentPage === 'queue-board') {
-    return <QueueBoard mine={user?.role === 'doctor'} onExit={user ? () => { setCurrentPage('dashboard'); setNavNonce((n) => n + 1); } : null} />;
+    return <QueueBoard mine={user?.role === 'doctor'} canManage={['receptionist', 'admin'].includes(user?.role)} onExit={user ? () => { setCurrentPage('dashboard'); setNavNonce((n) => n + 1); } : null} />;
   }
 
   // Render different pages with role-based access control

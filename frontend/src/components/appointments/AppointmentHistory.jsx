@@ -372,7 +372,7 @@ const AppointmentHistory = ({ onBack, initialFilter, onBookFollowUp }) => {
                     <span className="value">
                       {Number(appointment.consultation_fee).toLocaleString('vi-VN')} đ ·{' '}
                       {appointment.payment_status === 'paid'
-                        ? 'Đã thanh toán'
+                        ? (appointment.payment_method === 'bank_transfer' ? 'Chuyển khoản thành công' : 'Đã thanh toán')
                         : appointment.payment_status === 'refunded'
                           ? 'Đã hoàn tiền'
                           : appointment.payment_method === 'bank_transfer'

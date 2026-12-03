@@ -313,6 +313,29 @@ const getNoShowStatistics = async (req, res) => {
             noShowRate: stat.total_appointments > 0 ? ((stat.no_shows / stat.total_appointments) * 100).toFixed(2) : 0
         }));
         
+        // Daily trend (chart on the admin page): one point per day that had appointments, newest 60 days
+        const [dailyRows] = await db.query(`
+            SELECT DATE_FORMAT(a.appointment_date, '%Y-%m-%d') AS day,
+                   COUNT(*) AS total_appointments,
+                   SUM(CASE WHEN a.status = 'booked' THEN 1 ELSE 0 END) AS no_shows,
+                   SUM(CASE WHEN a.status IN ('checked_in', 'completed') THEN 1 ELSE 0 END) AS attended,
+                   SUM(CASE WHEN a.status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled
+            FROM appointments a
+            JOIN doctors d ON a.doctor_id = d.id
+            WHERE ${whereClause}
+            GROUP BY day
+            ORDER BY day DESC
+            LIMIT 60
+        `, queryParams);
+        const dailyTrend = dailyRows.reverse().map((r) => ({
+            day: r.day,
+            totalAppointments: Number(r.total_appointments),
+            noShows: Number(r.no_shows),
+            attended: Number(r.attended),
+            cancelled: Number(r.cancelled),
+            noShowRate: Number(r.total_appointments) > 0 ? Number(((r.no_shows / r.total_appointments) * 100).toFixed(1)) : 0
+        }));
+
         res.json({
             success: true,
             data: {
@@ -330,7 +353,8 @@ const getNoShowStatistics = async (req, res) => {
                 },
                 byDoctor: doctorStatistics,
                 byDepartment: departmentStatistics,
-                monthlyTrend: monthlyStatistics
+                monthlyTrend: monthlyStatistics,
+                dailyTrend
             }
         });
         

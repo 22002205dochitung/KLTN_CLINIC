@@ -51,7 +51,19 @@ const playChime = (ctx) => {
  * When a doctor presses "Gọi số" (or "Gọi lại") the number is shown full screen with the room,
  * a chime plays and the call is read out twice in Vietnamese (after "Bật loa" was pressed once).
  */
-const QueueBoard = ({ onExit, mine = false }) => {
+const QueueBoard = ({ onExit, mine = false, canManage = false }) => {
+  // receptionist / admin: tap a "lỡ lượt" number to call that patient into the room again
+  const [deskMsg, setDeskMsg] = useState(null);
+  const callMissed = async (d, t) => {
+    if (!window.confirm(`Gọi lại số ${pad(t.number)} – ${t.name} vào phòng ${d.room}?`)) return;
+    try {
+      const res = await axios.post(`${API_BASE}/queue/reception/call`, { appointmentId: t.appointment_id }, { headers: { Authorization: `Bearer ${localStorage.getItem('auth_token')}` } });
+      setDeskMsg({ type: 'ok', text: res.data.message });
+    } catch (err) {
+      setDeskMsg({ type: 'err', text: err.response?.data?.error?.message || 'Không gọi lại được' });
+    }
+    setTimeout(() => setDeskMsg(null), 6000);
+  };
   const [doctors, setDoctors] = useState([]);
   const [recent, setRecent] = useState([]);
   const [error, setError] = useState('');
@@ -306,6 +318,7 @@ const QueueBoard = ({ onExit, mine = false }) => {
       </header>
 
       {error && <div className="qb-error" role="status">{error}</div>}
+      {deskMsg && <div className={deskMsg.type === 'ok' ? 'qb-voice-note' : 'qb-error'} role="status">{deskMsg.text}</div>}
       {locked && (
         <div className="qb-voice-note is-tap" role="note">
           <Icon name="volume" size="1em" className="ic-inline" /> Loa gọi số đang bật – chạm hoặc bấm phím bất kỳ một lần để trình duyệt cho phát âm thanh.
@@ -337,10 +350,10 @@ const QueueBoard = ({ onExit, mine = false }) => {
                 <div className="qb-serving">
                   <div className="qb-label">ĐANG MỜI VÀO KHÁM</div>
                   {d.serving ? (
-                    <>
+                    <div className="qb-serving-row">
                       <div className="qb-number">{pad(d.serving.number)}</div>
                       <div className="qb-name">{d.serving.name}</div>
-                    </>
+                    </div>
                   ) : (
                     <div className="qb-idle">{d.waiting_count ? 'Vui lòng chờ bác sĩ gọi số' : 'Không còn ai chờ'}</div>
                   )}
@@ -360,7 +373,9 @@ const QueueBoard = ({ onExit, mine = false }) => {
                   {d.missed.length > 0 && (
                     <div className="qb-missed">
                       <span>Lỡ lượt – vui lòng báo bác sĩ/lễ tân:</span>
-                      {d.missed.map((t) => <b key={t.number}>{pad(t.number)}</b>)}
+                      {d.missed.map((t) => (canManage && t.appointment_id ? (
+                        <button key={t.number} type="button" className="qb-missed-call" onClick={() => callMissed(d, t)} title={`Gọi lại ${t.name} vào phòng ${d.room}`}>{pad(t.number)}</button>
+                      ) : <b key={t.number}>{pad(t.number)}</b>))}
                     </div>
                   )}
                 </div>

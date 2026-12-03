@@ -447,7 +447,7 @@ const TransactionsTab = () => {
       setRefundBusy(true);
       setError('');
       await paymentApi.post(`/admin/payments/${tx.id}/refund`, { reason: refundReason.trim() || undefined });
-      setMessage(`Đã hoàn ${formatCurrency(tx.amount)} cho giao dịch ${tx.id}`);
+      setMessage(`Đã ghi nhận hoàn ${formatCurrency(tx.amount)} cho giao dịch ${tx.id} trong hệ thống. Lưu ý: hệ thống KHÔNG tự chuyển tiền – hãy chuyển khoản trả lại cho ${tx.patient_name || 'bệnh nhân'} bằng ngân hàng.`);
       setRefunding(null);
       setRefundReason('');
       load();
@@ -562,7 +562,7 @@ const TransactionsTab = () => {
                       <tr className="pm-confirm-row">
                         <td colSpan={9}>
                           <div className="pm-confirm">
-                            <span>Hoàn <b>{formatCurrency(tx.amount)}</b> cho <b>{tx.patient_name}</b>?</span>
+                            <span>Ghi nhận hoàn <b>{formatCurrency(tx.amount)}</b> cho <b>{tx.patient_name}</b>? <small style={{ display: 'block', color: '#b45309' }}>Bước này chỉ đổi trạng thái trong hệ thống, không chuyển tiền thật. Sau đó bạn cần tự chuyển khoản trả lại cho bệnh nhân.</small></span>
                             <input
                               className="cashier-input"
                               placeholder="Lý do hoàn tiền (không bắt buộc)"
@@ -574,7 +574,7 @@ const TransactionsTab = () => {
                               Hủy
                             </button>
                             <button className="cashier-btn cashier-btn-danger cashier-btn-sm" onClick={() => confirmRefund(tx)} disabled={refundBusy}>
-                              {refundBusy ? 'Đang xử lý…' : 'Xác nhận hoàn tiền'}
+                              {refundBusy ? 'Đang xử lý…' : 'Xác nhận đã hoàn'}
                             </button>
                           </div>
                         </td>

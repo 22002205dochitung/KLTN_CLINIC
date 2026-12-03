@@ -120,7 +120,8 @@
   margin-bottom: 14px;
 }
 
-.dq-stats div {
+.dq-stats div,
+.dq-stats button {
   padding: 12px;
   border: 1px solid #e2e8f0;
   border-radius: 12px;
@@ -334,4 +335,28 @@
   .dq-btn.is-call {
     width: 100%;
   }
+}
+
+/* counters open the list of those patients */
+.dq-stats button { font: inherit; color: inherit; cursor: pointer; text-align: center; transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease; }
+.dq-stats button:hover { transform: translateY(-2px); border-color: #108578; box-shadow: 0 6px 16px rgba(16, 133, 120, 0.15); }
+.dq-stats button:focus-visible { outline: 3px solid #26a69a; outline-offset: 2px; }
+.dq-modal { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 16px; background: rgba(15, 23, 42, 0.5); }
+.dq-modal-box { width: min(980px, 100%); max-height: 86vh; overflow: auto; padding: 18px 20px; border-radius: 16px; background: #fff; box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25); }
+.dq-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.dq-modal-head h2 { margin: 0; font-size: 20px; }
+.dq-table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+.dq-table th { padding: 9px 10px; text-align: left; font-size: 12.5px; color: #64748b; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+.dq-table td { padding: 10px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+.dq-table td small { display: block; color: #64748b; font-size: 12.5px; }
+.dq-table .nowrap { white-space: nowrap; }
+.dq-table tr.is-missed td { background: #fffbeb; }
+.dq-state { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #eef6f4; color: #0b6b60; white-space: nowrap; }
+.dq-state.is-missed { background: #fef3c7; color: #92400e; }
+.dq-state.is-done { background: #dcfce7; color: #166534; }
+.dq-state.is-serving { background: #dbeafe; color: #1e40af; }
+@media (max-width: 700px) {
+  .dq-table thead { display: none; }
+  .dq-table tr { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; padding: 10px 0; border-bottom: 1px solid #e2e8f0; }
+  .dq-table td { border: 0; padding: 0; }
 }

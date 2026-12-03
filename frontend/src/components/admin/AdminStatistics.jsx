@@ -4,6 +4,7 @@ import './AdminStatistics.css';
 import { API_BASE } from '../../config/api';
 import ReportExport from './ReportExport';
 
+import NoShowCharts from './NoShowCharts';
 import Icon from '../common/Icon';
 /**
  * AdminStatistics Component
@@ -470,6 +471,9 @@ const AdminStatistics = ({ onBack }) => {
             </div>
           </div>
         </div>
+
+        {/* Charts: outcome split, rate per department, rate per day */}
+        <NoShowCharts data={noShowStats} />
 
         {/* By Department */}
         <div className="stats-table">

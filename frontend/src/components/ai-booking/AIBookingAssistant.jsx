@@ -392,7 +392,7 @@ const ResultCard = ({ appointment, redirecting = false, payError = '' }) => {
         </p>
       ) : fee > 0 && (
         <p className="aib-result-fee">
-          Phí khám <b>{money(fee)}</b> · {online ? 'chuyển khoản qua SePay / VietQR' : 'trả tại quầy'}
+          Phí khám <b>{money(fee)}</b> · {paid && online ? <b style={{ color: '#166534' }}>✓ Chuyển khoản thành công</b> : online ? 'chuyển khoản qua SePay / VietQR' : 'trả tại quầy'}
         </p>
       )}
       {online && (redirecting ? (

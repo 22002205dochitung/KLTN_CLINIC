@@ -65,7 +65,7 @@ class PaymentController {
             }
 
             const [rows] = await pool.execute(
-                `SELECT id, doctor_id, status, consultation_fee, payment_status, transfer_reported_at,
+                `SELECT id, booking_code, doctor_id, status, consultation_fee, payment_status, transfer_reported_at,
                         (hold_expires_at IS NOT NULL AND hold_expires_at < NOW()) AS hold_over
                  FROM appointments WHERE id = ?`,
                 [appointmentId]
@@ -102,6 +102,7 @@ class PaymentController {
                 success: true,
                 data: {
                     appointment_id: appointment.id,
+                    booking_code: appointment.booking_code || null,
                     appointment_status: appointment.status,
                     payment_status: appointment.payment_status,
                     transfer_reported_at: appointment.transfer_reported_at,
@@ -462,7 +463,7 @@ class PaymentController {
                 userId: req.user.id,
                 ...clientInfo(req)
             });
-            res.json({ success: true, message: 'Hoàn tiền thành công', ...result });
+            res.json({ success: true, message: 'Đã ghi nhận hoàn tiền. Hệ thống không tự chuyển tiền – hãy chuyển khoản trả lại cho bệnh nhân qua ngân hàng.', ...result });
         } catch (error) {
             handleError(res, error, 'Refund transaction', 'Không thể hoàn tiền giao dịch');
         }

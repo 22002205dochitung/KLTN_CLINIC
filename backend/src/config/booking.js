@@ -24,6 +24,11 @@ const AVG_EXAM_MINUTES = Number.isInteger(parsedAvg) && parsedAvg >= 2 && parsed
  * weekday. Remove the line (or set 0) to go back to the normal opening hours below.
  */
 const OPEN_24H = ['1', 'true', 'yes', 'on'].includes(String(process.env.CLINIC_OPEN_24H || '').trim().toLowerCase());
+/**
+ * ALLOW_PAST_SLOTS_TODAY=1 (testing): keep the normal opening hours (06:30-18:00) but let today's slots that
+ * already ended be booked too, so a booking can be made and checked in at any time of the day.
+ */
+const ALLOW_PAST_SLOTS_TODAY = ['1', 'true', 'yes', 'on'].includes(String(process.env.ALLOW_PAST_SLOTS_TODAY || '').trim().toLowerCase());
 
 const rawClosed = process.env.CLINIC_CLOSED_WEEKDAYS;
 const CLINIC_CLOSED_WEEKDAYS = OPEN_24H ? [] : (rawClosed === undefined ? '0' : rawClosed)
@@ -76,7 +81,7 @@ const isSlotOver = (ymd, timeSlot, now = new Date()) => {
   if (String(ymd) < today) return true;
   if (String(ymd) > today || !timeSlot) return false;
   // Test mode (CLINIC_OPEN_24H=1): every slot of today stays bookable, even the hours already passed
-  if (OPEN_24H) return false;
+  if (OPEN_24H || ALLOW_PAST_SLOTS_TODAY) return false;
   const parts = String(timeSlot).split('-');
   const end = toMinutes(parts[1] || parts[0]);
   return end <= now.getHours() * 60 + now.getMinutes();
@@ -140,6 +145,7 @@ module.exports = {
   AVG_EXAM_MINUTES,
   CLINIC_CLOSED_WEEKDAYS,
   OPEN_24H,
+  ALLOW_PAST_SLOTS_TODAY,
   TIME_SLOTS,
   OPENING_HOURS,
   WEEKDAY_NAMES,

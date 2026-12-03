@@ -139,7 +139,7 @@ const FollowUpRebook = ({ appointment, onBook, onBooked }) => {
             <BankTransferQR appointmentId={booked.id} onPaid={() => { setPaid(true); if (onBooked) onBooked(); }} />
           </>
         ) : (
-          <div style={{ color: '#166534', fontSize: 14 }}>✓ Đã thanh toán. Đưa mã QR trong mục "Mã QR của tôi" cho lễ tân khi đến khám.</div>
+          <div style={{ color: '#166534', fontSize: 14 }}>✓ Chuyển khoản thành công. Đưa mã QR trong mục "Mã QR của tôi" cho lễ tân khi đến khám.</div>
         )}
       </div>
     );

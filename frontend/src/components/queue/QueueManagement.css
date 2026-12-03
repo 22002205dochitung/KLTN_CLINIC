@@ -50,3 +50,15 @@
   .qm-totals { grid-template-columns: repeat(2, 1fr); }
   .qm-grid { grid-template-columns: 1fr; }
 }
+
+/* names never squeezed by the buttons: buttons drop below the name when the card is narrow */
+.qm-serving, .qm-list li { flex-wrap: wrap; }
+.qm-who { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+.qm-who b { white-space: normal; }
+.qm-row-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.qm-list li .qm-row-actions { flex: 1 1 100%; }
+.qm-list li .qm-row-actions .qm-btn { flex: 1 1 140px; white-space: nowrap; }
+.qm-serving .qm-row-actions .qm-btn { white-space: nowrap; }
+.qm-btn.is-ghost:disabled { opacity: 0.55; }
+.qm-btn:disabled { background: #94a3b8; border-color: #94a3b8; color: #fff; }
+.qm-btn.is-ghost:disabled, .qm-btn.is-warn:disabled { background: #fff; color: #94a3b8; border-color: #cbd5e1; }

@@ -76,7 +76,7 @@ export const SepayPayButton = ({ appointmentId }) => {
 };
 
 const RESULT_TEXT = {
-  paid: [<Icon name="checkCircle" size="1em" className="ic-inline" />, 'Thanh toán thành công', 'Phí khám đã được ghi nhận. Bạn không cần thanh toán lại tại quầy.'],
+  paid: [<Icon name="checkCircle" size="1em" className="ic-inline" />, 'Chuyển khoản thành công', 'Phí khám đã được ghi nhận. Bạn không cần thanh toán lại tại quầy.'],
   already_paid: [<Icon name="checkCircle" size="1em" className="ic-inline" />, 'Lịch hẹn đã được thanh toán', 'Phí khám đã được ghi nhận trước đó.'],
   pending: [<Icon name="hourglass" size="1em" className="ic-inline" />, 'Đang chờ SePay xác nhận', 'Giao dịch chưa hoàn tất. Nếu bạn đã trả tiền, hệ thống sẽ tự cập nhật trong ít phút.'],
   cancel: [<Icon name="back" size="1em" className="ic-inline" />, 'Bạn đã huỷ thanh toán', 'Lịch hẹn vẫn được giữ. Bạn có thể thanh toán lại trong "Lịch hẹn của tôi" hoặc trả tại quầy.'],

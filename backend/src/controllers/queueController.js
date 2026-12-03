@@ -19,7 +19,7 @@ const maskName = (name) => {
  *  - missed   : called but did not show up (doctor pressed "Vắng mặt"); can be called again
  *  - waiting  : checked in, not called yet
  */
-/** Payload of the TV screens: one card per doctor queue + the latest calls (names are masked). */
+/** Payload of the TV screens: one card per doctor queue + the latest calls (full patient names, clinic's choice). */
 const boardPayload = (groups) => {
   const doctors = groups.map((g) => ({
     doctor_id: g.doctor_id,
@@ -29,17 +29,16 @@ const boardPayload = (groups) => {
     serving: g.current
       ? {
         number: g.current.number,
-        name: maskName(g.current.patient_name),
-        // full name only for the patient being called in: it is read out on the loudspeaker
-        // (the screen keeps showing the masked name)
+        name: String(g.current.patient_name || '').trim(),
         speak_name: String(g.current.patient_name || '').trim(),
         announce: announceText(g.current.number, g.current.patient_name, g.room, Number(g.current.call_count) || 1),
         called_at: g.current.called_at,
         call_count: Number(g.current.call_count) || 0
       }
       : null,
-    waiting: g.waiting.map((t) => ({ number: t.number, name: maskName(t.patient_name) })),
-    missed: g.missed.map((t) => ({ number: t.number, name: maskName(t.patient_name) })),
+    waiting: g.waiting.map((t) => ({ number: t.number, name: String(t.patient_name || '').trim() })),
+    // appointment_id lets a signed-in receptionist call the patient again from the TV screen
+    missed: g.missed.map((t) => ({ number: t.number, name: String(t.patient_name || '').trim(), appointment_id: t.id })),
     waiting_count: g.waiting.length,
     done_count: g.done_count,
     last_number: g.tickets.length
@@ -679,6 +678,9 @@ class QueueController {
           current: g?.current ? view(g.current) : null,
           waiting: g ? g.waiting.map(view) : [],
           missed: g ? g.missed.map(view) : [],
+          // for the counters on the doctor's screen: who was examined, and every ticket of the day
+          done: g ? g.tickets.filter((t) => t.state === 'done').map(view) : [],
+          all: g ? g.tickets.map(view) : [],
           done_count: g ? g.done_count : 0,
           total: g ? g.tickets.length : 0
         }
@@ -730,13 +732,14 @@ class QueueController {
    *   recall  - announce the patient being called in again (TV + loudspeaker)
    *   absent  - the called patient is not there: move to the "lỡ lượt" list
    *   restore - a "lỡ lượt" patient came back: put them back in the waiting list (original place)
+   *   call    - a "lỡ lượt" patient came back: call them into the room now (TV + loudspeaker), when the room is free
    * The doctor still decides who is called in; the desk only fixes the queue.
    */
   async receptionAction(req, res) {
     try {
       const action = req.params.action;
       const appointmentId = parseInt(req.body && req.body.appointmentId, 10);
-      if (!['recall', 'absent', 'restore'].includes(action) || !appointmentId) {
+      if (!['recall', 'absent', 'restore', 'call'].includes(action) || !appointmentId) {
         return res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Yêu cầu không hợp lệ' } });
       }
       const [[appt]] = await db.pool.execute('SELECT doctor_id FROM appointments WHERE id = ?', [appointmentId]);
@@ -755,6 +758,16 @@ class QueueController {
         if (t.state !== 'serving') return wrongState('Chỉ đánh dấu vắng mặt được bệnh nhân đang được mời vào khám.');
         await db.pool.execute('UPDATE appointments SET skipped_at = NOW() WHERE id = ?', [t.id]);
         message = `Số ${pad2(t.number)} – ${t.patient_name} vắng mặt, đã chuyển sang danh sách lỡ lượt`;
+      } else if (action === 'call') {
+        if (t.state !== 'missed') return wrongState('Chỉ gọi lại được bệnh nhân đang ở danh sách lỡ lượt.');
+        if (g.current) {
+          return wrongState(`Phòng ${g.room} đang mời số ${pad2(g.current.number)} – ${g.current.patient_name}. Chờ bác sĩ khám xong, hoặc bấm "Đưa lại hàng chờ".`);
+        }
+        await db.pool.execute(
+          "UPDATE appointments SET called_at = NOW(), call_count = call_count + 1, skipped_at = NULL WHERE id = ? AND status = 'checked_in'",
+          [t.id]
+        );
+        message = `Đã gọi lại số ${pad2(t.number)} – ${t.patient_name} vào phòng ${g.room} (màn hình sảnh và loa sẽ đọc)`;
       } else {
         if (t.state !== 'missed') return wrongState('Chỉ đưa lại hàng chờ được bệnh nhân đang ở danh sách lỡ lượt.');
         await db.pool.execute("UPDATE appointments SET skipped_at = NULL, called_at = NULL WHERE id = ? AND status = 'checked_in'", [t.id]);

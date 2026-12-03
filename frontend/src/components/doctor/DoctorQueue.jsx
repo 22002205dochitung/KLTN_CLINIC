@@ -27,6 +27,8 @@ const DoctorQueue = ({ onStartExam, onOpenBoard }) => {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
+  // counter the doctor opened: 'waiting' | 'missed' | 'done' | 'all' (list of those patients)
+  const [listOf, setListOf] = useState(null);
 
   const load = useCallback(async () => {
     try {
@@ -92,11 +94,59 @@ const DoctorQueue = ({ onStartExam, onOpenBoard }) => {
       </header>
 
       <div className="dq-stats">
-        <div><b>{waiting.length}</b><span>Đang chờ</span></div>
-        <div className={missed.length ? 'is-warn' : ''}><b>{missed.length}</b><span>Lỡ lượt</span></div>
-        <div><b>{data.done_count}</b><span>Đã khám</span></div>
-        <div><b>{data.total}</b><span>Đã cấp số</span></div>
+        <button type="button" onClick={() => setListOf('waiting')} title="Xem danh sách đang chờ"><b>{waiting.length}</b><span>Đang chờ</span></button>
+        <button type="button" className={missed.length ? 'is-warn' : ''} onClick={() => setListOf('missed')} title="Xem bệnh nhân vắng mặt / lỡ lượt"><b>{missed.length}</b><span>Lỡ lượt</span></button>
+        <button type="button" onClick={() => setListOf('done')} title="Xem bệnh nhân đã khám"><b>{data.done_count}</b><span>Đã khám</span></button>
+        <button type="button" onClick={() => setListOf('all')} title="Xem tất cả số đã cấp hôm nay"><b>{data.total}</b><span>Đã cấp số</span></button>
       </div>
+
+      {listOf && (() => {
+        const TITLES = { waiting: 'Bệnh nhân đang chờ', missed: 'Bệnh nhân vắng mặt / lỡ lượt', done: 'Bệnh nhân đã khám', all: 'Tất cả số đã cấp hôm nay' };
+        const STATE = { waiting: 'Đang chờ', missed: 'Vắng mặt', done: 'Đã khám', serving: 'Đang khám' };
+        const rows = listOf === 'waiting' ? waiting : listOf === 'missed' ? missed : listOf === 'done' ? (data.done || []) : (data.all || []);
+        return (
+          <div className="dq-modal" role="dialog" aria-modal="true" aria-label={TITLES[listOf]} onMouseDown={(e) => e.target === e.currentTarget && setListOf(null)}>
+            <div className="dq-modal-box">
+              <div className="dq-modal-head">
+                <h2>{TITLES[listOf]} ({rows.length})</h2>
+                <button type="button" className="dq-btn is-ghost is-small" onClick={() => setListOf(null)}>Đóng</button>
+              </div>
+              {rows.length === 0 ? (
+                <p className="dq-muted">Không có bệnh nhân nào.</p>
+              ) : (
+                <table className="dq-table">
+                  <thead>
+                    <tr><th>Số</th><th>Bệnh nhân</th><th>Khung giờ</th><th>Check-in</th><th>Gọi</th><th>Trạng thái</th><th /></tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((p) => (
+                      <tr key={p.appointment_id} className={`is-${p.state || listOf}`}>
+                        <td><span className="dq-num">{pad(p.number)}</span></td>
+                        <td><b>{p.patient_name}</b><small>{p.patient_phone || ''}{p.symptoms ? ` · ${p.symptoms}` : ''}</small></td>
+                        <td className="nowrap">{p.time_slot}</td>
+                        <td className="nowrap">{hhmm(p.checked_in_at)}</td>
+                        <td className="nowrap">{p.call_count ? `${p.call_count} lần · ${hhmm(p.called_at)}` : '—'}</td>
+                        <td><span className={`dq-state is-${p.state || listOf}`}>{STATE[p.state || listOf] || p.state}</span></td>
+                        <td>
+                          {(p.state || listOf) === 'missed' && (
+                            <button
+                              type="button"
+                              className="dq-btn is-small"
+                              disabled={busy || !!current}
+                              title={current ? 'Đang có bệnh nhân trong phòng' : 'Bệnh nhân đã quay lại'}
+                              onClick={() => { setListOf(null); act(`call/${p.appointment_id}`); }}
+                            >Gọi vào khám</button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {msg && <div className={`dq-msg is-${msg.type}`} role="status">{msg.text}</div>}
 

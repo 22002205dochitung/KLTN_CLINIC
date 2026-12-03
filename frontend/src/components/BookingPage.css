@@ -24,6 +24,8 @@
   background: rgba(255, 255, 255, 0.05);
   border-radius: 50%;
   transform: translateX(30%);
+  /* decoration only: it lies over the right side of the form and used to swallow clicks on the time slots */
+  pointer-events: none;
 }
 
 .booking-header {

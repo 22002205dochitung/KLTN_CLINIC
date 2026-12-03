@@ -1,0 +1,39 @@
+.nsc { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 16px 0 20px; }
+.nsc-card { min-width: 0; padding: 16px 18px; border: 1px solid #e2e8f0; border-radius: 14px; background: #fcfcfb; }
+.nsc-card.is-wide { grid-column: 1 / -1; }
+.nsc-card h3 { margin: 0 0 12px; font-size: 16px; color: #0b0b0b; }
+.nsc-empty { margin: 0; color: #64748b; font-size: 14px; }
+
+/* outcome bar */
+.nsc-headline { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.nsc-headline b { font-size: 32px; line-height: 1; }
+.nsc-headline span { color: #52514e; font-size: 14px; }
+.nsc-stack { display: flex; gap: 2px; height: 34px; border-radius: 4px; overflow: hidden; background: #fcfcfb; }
+.nsc-seg { display: flex; align-items: center; justify-content: center; min-width: 4px; color: #fff; font-size: 13px; font-weight: 700; cursor: default; }
+.nsc-seg span { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); }
+.nsc-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 14px; color: #52514e; }
+.nsc-legend li { display: flex; align-items: center; gap: 6px; }
+.nsc-legend li.is-on { color: #0b0b0b; }
+.nsc-legend i { width: 12px; height: 12px; border-radius: 3px; }
+.nsc-legend b { color: #0b0b0b; }
+
+/* department bars */
+.nsc-bars { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.nsc-bars li { display: grid; grid-template-columns: minmax(90px, 32%) minmax(0, 1fr) auto; align-items: center; gap: 10px; font-size: 13.5px; }
+.nsc-bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #0b0b0b; }
+.nsc-bar-track { height: 14px; border-radius: 4px; background: #f0efec; overflow: hidden; }
+.nsc-bar-fill { display: block; height: 100%; min-width: 2px; border-radius: 0 4px 4px 0; }
+.nsc-bar-value { white-space: nowrap; color: #0b0b0b; }
+.nsc-bar-value small { color: #52514e; }
+
+/* trend line */
+.nsc-trend svg { display: block; width: 100%; height: auto; }
+.nsc-grid { stroke: #e7e5e0; stroke-width: 1; }
+.nsc-cross { stroke: #b4b2a9; stroke-width: 1; stroke-dasharray: 3 3; }
+.nsc-axis { fill: #52514e; font-size: 11px; }
+.nsc-tip { min-height: 22px; margin-top: 6px; font-size: 13.5px; color: #0b0b0b; }
+.nsc-tip span { color: #64748b; }
+
+@media (max-width: 860px) {
+  .nsc { grid-template-columns: minmax(0, 1fr); }
+}
