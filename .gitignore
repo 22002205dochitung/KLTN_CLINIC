@@ -99,6 +99,7 @@ uploads/
 
 # Không đưa lên GitHub: tài liệu / hướng dẫn, cấu hình test, script dev (vẫn giữ trên máy)
 *.md
+!/README.md
 frontend/src/setupTests.js
 backend/jest.config.js
 backend/jest.setup.js

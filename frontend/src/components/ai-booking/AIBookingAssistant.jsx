@@ -124,7 +124,7 @@ const ConfirmCard = ({ summary, user, onBooked, onEdit }) => {
       .catch(() => {});
     return () => { alive = false; };
   }, [hasSelf, insurance, summary.date]);
-  const cardKnown = insurance && INSURANCE_REGEX.test(form.insuranceNumber) && form.insuranceExpiry && !editSelf;
+  const cardKnown = Boolean(insurance && INSURANCE_REGEX.test(form.insuranceNumber) && form.insuranceExpiry);
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const fee = summary.fee != null ? Number(summary.fee) : null;
 
@@ -279,7 +279,7 @@ const ConfirmCard = ({ summary, user, onBooked, onEdit }) => {
         </p>
       )}
       {staff && <p className="aib-note">Bạn đang đặt hộ bệnh nhân – nhập họ tên và số điện thoại của người đi khám.</p>}
-      {(askPerson || askBirth || (insurance && !cardKnown)) && (
+      {(askPerson || askBirth || insurance) && (
         <div className="aib-fields">
           {hasSelf && editSelf && (
             <>
@@ -296,7 +296,7 @@ const ConfirmCard = ({ summary, user, onBooked, onEdit }) => {
           {askBirth && (
             <label>{staff ? 'Ngày sinh bệnh nhân' : 'Ngày sinh của bạn'}<input type="date" value={birthDate} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setBirthDate(e.target.value)} /></label>
           )}
-          {insurance && !cardKnown && (
+          {insurance && (
             <>
               <label>Số thẻ BHYT (không bắt buộc)<input value={form.insuranceNumber} placeholder="15 ký tự – hoặc nhập tại quầy" onChange={(e) => set('insuranceNumber', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 15))} /></label>
               <label>Hạn thẻ<input type="date" value={form.insuranceExpiry} onChange={(e) => set('insuranceExpiry', e.target.value)} /></label>
