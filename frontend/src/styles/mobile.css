@@ -289,6 +289,14 @@
     overflow-wrap: anywhere;
   }
 
+  /* second line under a name (email · phone) is cut with "…" in the wide table; in a card it wraps */
+  .app table.m-cards.m-cards td :is(.cell-main, .cell-sub) {
+    max-width: 100%;
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+  }
+
   .app table.m-cards.m-cards td :is([class*='badge'], [class*='status'], [class*='pill'], [class*='chip']) {
     white-space: normal;
     overflow-wrap: anywhere;

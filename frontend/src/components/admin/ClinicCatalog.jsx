@@ -11,6 +11,8 @@ import { DoctorProfile } from '../doctors/DoctorDirectory';
 const authHeader = () => ({ Authorization: `Bearer ${localStorage.getItem('auth_token')}` });
 const errorText = (err, fallback) =>
   err?.response?.data?.error?.message || err?.response?.data?.message || fallback;
+// so "nguyen" finds "Nguyễn" and "dung" finds "Dũng"
+const fold = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 
 /**
  * ClinicCatalog - Quản lý chuyên khoa & bác sĩ (Admin)
@@ -202,6 +204,8 @@ const DoctorsTab = ({ onNavigate }) => {
   const [message, setMessage] = useState('');
   const [profileOf, setProfileOf] = useState(null);
   const [viewOf, setViewOf] = useState(null); // doctor shown as the patient sees it (read-only)
+  const [query, setQuery] = useState('');
+  const [deptFilter, setDeptFilter] = useState(''); // '' = all, 'none' = no department yet, else department id
 
   const load = useCallback(async () => {
     try {
@@ -250,6 +254,19 @@ const DoctorsTab = ({ onNavigate }) => {
 
   const unassigned = doctors.filter((d) => !d.department_id).length;
 
+  const q = fold(query.trim());
+  const digits = query.replace(/\D/g, '');
+  const roomQ = q.replace(/^phong\s*/, ''); // "phòng 101" or "101"
+  const shown = doctors.filter((d) => {
+    if (deptFilter === 'none' && d.department_id) return false;
+    if (deptFilter && deptFilter !== 'none' && String(d.department_id) !== deptFilter) return false;
+    if (!q) return true;
+    return fold(`${d.fullname} ${d.email} ${d.degree || ''}`).includes(q)
+      || (Boolean(d.room) && Boolean(roomQ) && fold(d.room) === roomQ)
+      || (digits.length >= 3 && String(d.phone || '').includes(digits));
+  });
+  const filtering = Boolean(query.trim() || deptFilter);
+
   return (
     <>
       <p className="cashier-subtitle" style={{ margin: '0 0 12px', fontSize: 14 }}>
@@ -260,13 +277,48 @@ const DoctorsTab = ({ onNavigate }) => {
         đổi vai trò tài khoản thành "Bác sĩ", rồi gán chuyên khoa tại đây. Bác sĩ chưa có chuyên khoa sẽ không xuất hiện khi đặt lịch.
       </p>
       {unassigned > 0 && (
-        <div className="cashier-alert cashier-alert-error"><Icon name="alert" size="1em" className="ic-inline" /> {unassigned} bác sĩ chưa được gán chuyên khoa</div>
+        <div className="cashier-alert cashier-alert-error">
+          <Icon name="alert" size="1em" className="ic-inline" /> {unassigned} bác sĩ chưa được gán chuyên khoa{' '}
+          {deptFilter !== 'none' && (
+            <button type="button" className="cashier-btn cashier-btn-ghost cashier-btn-sm" onClick={() => { setDeptFilter('none'); setQuery(''); }}>
+              Xem các bác sĩ này
+            </button>
+          )}
+        </div>
       )}
       {message && <div className="cashier-alert cashier-alert-success">✓ {message}</div>}
       {error && <div className="cashier-alert cashier-alert-error"><Icon name="alert" size="1em" className="ic-inline" /> {error}</div>}
 
+      <div className="cashier-filters" role="search">
+        <input
+          type="search"
+          className="cashier-input cashier-search"
+          placeholder="Tìm theo tên, SĐT, email, phòng…"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          aria-label="Tìm bác sĩ"
+        />
+        <select className="cashier-input" value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)} aria-label="Lọc theo chuyên khoa">
+          <option value="">Tất cả chuyên khoa</option>
+          <option value="none">— Chưa gán chuyên khoa —</option>
+          {departments.map((dep) => <option key={dep.id} value={String(dep.id)}>{dep.name}</option>)}
+        </select>
+        {filtering && (
+          <button type="button" className="cashier-btn cashier-btn-ghost" onClick={() => { setQuery(''); setDeptFilter(''); }}>
+            Xoá lọc
+          </button>
+        )}
+      </div>
+      {!loading && filtering && (
+        <p className="cashier-subtitle" style={{ margin: '-6px 0 12px', fontSize: 14 }} aria-live="polite">
+          Tìm thấy {shown.length} / {doctors.length} bác sĩ
+        </p>
+      )}
+
       {loading ? (
         <div className="cashier-empty">Đang tải…</div>
+      ) : shown.length === 0 ? (
+        <div className="cashier-empty">Không tìm thấy bác sĩ phù hợp. Thử tên không dấu hoặc vài số cuối của số điện thoại.</div>
       ) : (
         <div className="cashier-table-wrap">
           <table className="cashier-table">
@@ -279,7 +331,7 @@ const DoctorsTab = ({ onNavigate }) => {
               </tr>
             </thead>
             <tbody>
-              {doctors.map((doc) => {
+              {shown.map((doc) => {
                 const draft = draftOf(doc);
                 const changed = String(draft.department_id) !== String(doc.department_id ?? '') || (draft.degree || '') !== (doc.degree || '');
                 return (
