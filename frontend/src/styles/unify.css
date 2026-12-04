@@ -72,6 +72,8 @@
   box-shadow: none;
   color: var(--ink, #0f172a);
   text-align: left;
+  /* some pages stack their header in a centred column on phones; keep title left, actions beside it */
+  flex-direction: row;
 }
 
 /* wrappers around the title are flattened so title / subtitle / actions line up */
@@ -501,3 +503,12 @@
   border: 1px solid #e1eeec;
 }
 .app .dashboard-card:hover .card-icon { background: #0f766e; color: #fff; border-color: #0f766e; }
+
+/* Hồ sơ: App.css tô .section-title bằng chữ gradient của trang chủ cũ -> trông mờ; dùng chữ đậm thường */
+.app .profile-card .section-title {
+  background: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  -webkit-text-fill-color: currentColor;
+  color: var(--ink, #0f172a);
+}

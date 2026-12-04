@@ -26,7 +26,7 @@ const MyMedicalProfile = ({ focusRecordId = null, onBookFollowUp = null }) => {
   if (openId) return <MedicalRecordDetails medicalRecordId={openId} onBack={() => setOpenId(null)} />;
 
   return (
-    <div className="container" style={{ maxWidth: 1100, margin: '0 auto', padding: '24px 16px' }}>
+    <div className="container" style={{ maxWidth: 1100, margin: '0 auto', padding: '0 0 24px' }}>
       {error && <div className="ppc-empty" role="alert" style={{ color: '#c53030' }}>{error}</div>}
       {loading && !data && <div className="ppc-empty">Đang tải hồ sơ…</div>}
       {data && (

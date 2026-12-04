@@ -911,59 +911,6 @@
   }
 }
 
-/* Dark mode support */
-@media (prefers-color-scheme: dark) {
-  .profile-view-container,
-  .profile-edit-container,
-  .change-password-container {
-    background: linear-gradient(135deg, #1a202c 0%, #2d3748 100%);
-  }
-
-  .profile-card,
-  .profile-edit-card,
-  .change-password-card {
-    background: #2d3748;
-    color: #e2e8f0;
-  }
-
-  .section-title {
-    color: #f7fafc;
-    border-color: #4a5568;
-  }
-
-  .info-label {
-    color: #cbd5e0;
-  }
-
-  .info-value {
-    color: #f7fafc;
-  }
-
-  .form-group input,
-  .form-group select {
-    background: #4a5568;
-    border-color: #718096;
-    color: #f7fafc;
-  }
-
-  .form-group input::placeholder {
-    color: #a0aec0;
-  }
-
-  .form-group input:focus,
-  .form-group select:focus {
-    background: #4a5568;
-    border-color: #26a69a;
-  }
-
-  .error-content h3 {
-    color: #f7fafc;
-  }
-
-  .error-content {
-    color: #cbd5e0;
-  }
-}
 /* Xác minh email tại trang Hồ sơ */
 .ev-info { color: #0f766e; font-weight: 500; }
 .ev-error { color: #c53030; font-weight: 500; }
