@@ -48,7 +48,8 @@ app.use(cors({
     ];
     
     // production domains, e.g. CORS_ORIGINS=https://thctclinic.vn,https://www.thctclinic.vn
-    String(process.env.CORS_ORIGINS || process.env.APP_URL || '')
+    // (gộp cả APP_URL / FRONTEND_URL: host tự truyền địa chỉ giao diện qua 2 biến này)
+    [process.env.CORS_ORIGINS, process.env.APP_URL, process.env.FRONTEND_URL].filter(Boolean).join(',')
       .split(',').map((o) => o.trim().replace(/\/$/, '')).filter(Boolean)
       .forEach((o) => allowedOrigins.push(o));
 
