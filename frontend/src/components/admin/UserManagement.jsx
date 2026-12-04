@@ -20,16 +20,18 @@ const UserManagement = ({ onBack }) => {
   const [filterRole, setFilterRole] = useState('all');
 
   // Form state for adding new user
-  const [newUser, setNewUser] = useState({
+  const emptyUser = {
     email: '',
     password: '',
     fullName: '',
-    phone: '', // Changed from phoneNumber to phone
+    phone: '',
     role: 'patient',
     dateOfBirth: '',
-    gender: 'male',
-    address: ''
-  });
+    gender: 'male'
+  };
+  const [newUser, setNewUser] = useState(emptyUser);
+  const [addErrors, setAddErrors] = useState({}); // field -> message from the server
+  const [adding, setAdding] = useState(false);
 
   const roles = [
     { value: 'patient', label: 'Bệnh nhân', icon: <Icon name="user" size="1em" className="ic-inline" />, color: '#10b981' },
@@ -60,32 +62,43 @@ const UserManagement = ({ onBack }) => {
     }
   };
 
+  const openAddModal = () => {
+    setNewUser(emptyUser);
+    setAddErrors({});
+    setShowAddModal(true);
+  };
+
+  const updateField = (field, value) => {
+    setNewUser((u) => ({ ...u, [field]: value }));
+    setAddErrors((errs) => (errs[field] ? { ...errs, [field]: undefined } : errs));
+  };
+
   const handleAddUser = async (e) => {
     e.preventDefault();
     try {
-      // Use public register endpoint (no token needed for registration)
-      const response = await axios.post(
-        `${API_BASE}/auth/register`,
-        newUser
-      );
+      setAdding(true);
+      setAddErrors({});
+      // Admin endpoint: keeps the chosen role (the public sign-up always creates a patient)
+      const token = localStorage.getItem('auth_token');
+      const response = await axios.post(`${API_BASE}/users/manage`, newUser, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
 
       if (response.data.success) {
-        alert('Thêm người dùng thành công!');
+        alert(response.data.message || 'Thêm người dùng thành công!');
         setShowAddModal(false);
-        setNewUser({
-          email: '',
-          password: '',
-          fullName: '',
-          phone: '',
-          role: 'patient',
-          dateOfBirth: '',
-          gender: 'male',
-          address: ''
-        });
+        setNewUser(emptyUser);
         fetchUsers();
       }
     } catch (err) {
-      alert(err.response?.data?.error?.message || err.response?.data?.message || 'Không thể thêm người dùng');
+      const apiError = err.response?.data?.error;
+      if (apiError?.details && typeof apiError.details === 'object') {
+        setAddErrors(apiError.details);
+      } else {
+        alert(apiError?.message || err.response?.data?.message || 'Không thể thêm người dùng');
+      }
+    } finally {
+      setAdding(false);
     }
   };
 
@@ -157,7 +170,7 @@ const UserManagement = ({ onBack }) => {
           <h1>Quản lý người dùng</h1>
           <p>Quản lý tài khoản và phân quyền hệ thống</p>
         </div>
-        <button className="btn-add-user" onClick={() => setShowAddModal(true)}>
+        <button className="btn-add-user" onClick={openAddModal}>
           <span>+</span> Thêm người dùng
         </button>
       </div>
@@ -282,60 +295,77 @@ const UserManagement = ({ onBack }) => {
                 Đóng
               </button>
             </div>
-            <form onSubmit={handleAddUser} className="add-user-form">
+            <form onSubmit={handleAddUser} className="add-user-form" autoComplete="off">
               <div className="form-row">
                 <div className="form-group">
-                  <label>Họ và tên *</label>
+                  <label htmlFor="nu-fullname">Họ và tên *</label>
                   <input
+                    id="nu-fullname"
                     type="text"
                     value={newUser.fullName}
-                    onChange={(e) => setNewUser({...newUser, fullName: e.target.value})}
+                    onChange={(e) => updateField('fullName', e.target.value)}
                     required
                     placeholder="Nhập họ và tên"
+                    autoComplete="off"
                   />
+                  {addErrors.fullName && <small className="field-error">{addErrors.fullName}</small>}
                 </div>
                 <div className="form-group">
-                  <label>Email *</label>
+                  <label htmlFor="nu-email">Email *</label>
                   <input
+                    id="nu-email"
                     type="email"
+                    name="new-user-email"
                     value={newUser.email}
-                    onChange={(e) => setNewUser({...newUser, email: e.target.value})}
+                    onChange={(e) => updateField('email', e.target.value)}
                     required
                     placeholder="example@email.com"
+                    autoComplete="off"
                   />
+                  {addErrors.email && <small className="field-error">{addErrors.email}</small>}
                 </div>
               </div>
 
               <div className="form-row">
                 <div className="form-group">
-                  <label>Mật khẩu *</label>
+                  <label htmlFor="nu-password">Mật khẩu *</label>
                   <input
+                    id="nu-password"
                     type="password"
+                    name="new-user-password"
                     value={newUser.password}
-                    onChange={(e) => setNewUser({...newUser, password: e.target.value})}
+                    onChange={(e) => updateField('password', e.target.value)}
                     required
-                    placeholder="Tối thiểu 8 ký tự"
+                    placeholder="8+ ký tự, có chữ hoa, chữ thường và số"
                     minLength="8"
+                    autoComplete="new-password"
                   />
+                  {addErrors.password && <small className="field-error">{addErrors.password}</small>}
                 </div>
                 <div className="form-group">
-                  <label>Số điện thoại *</label>
+                  <label htmlFor="nu-phone">Số điện thoại *</label>
                   <input
+                    id="nu-phone"
                     type="tel"
+                    inputMode="numeric"
                     value={newUser.phone}
-                    onChange={(e) => setNewUser({...newUser, phone: e.target.value})}
+                    onChange={(e) => updateField('phone', e.target.value.replace(/[^\d+]/g, ''))}
                     required
-                    placeholder="0123456789"
+                    placeholder="10 số, VD: 0912345678"
+                    maxLength="12"
+                    autoComplete="off"
                   />
+                  {addErrors.phone && <small className="field-error">{addErrors.phone}</small>}
                 </div>
               </div>
 
               <div className="form-row">
                 <div className="form-group">
-                  <label>Vai trò *</label>
+                  <label htmlFor="nu-role">Vai trò *</label>
                   <select
+                    id="nu-role"
                     value={newUser.role}
-                    onChange={(e) => setNewUser({...newUser, role: e.target.value})}
+                    onChange={(e) => updateField('role', e.target.value)}
                     required
                   >
                     {roles.map(role => (
@@ -349,7 +379,7 @@ const UserManagement = ({ onBack }) => {
                   <label>Giới tính</label>
                   <select
                     value={newUser.gender}
-                    onChange={(e) => setNewUser({...newUser, gender: e.target.value})}
+                    onChange={(e) => updateField('gender', e.target.value)}
                   >
                     <option value="male">Nam</option>
                     <option value="female">Nữ</option>
@@ -359,30 +389,32 @@ const UserManagement = ({ onBack }) => {
               </div>
 
               <div className="form-group">
-                <label>Ngày sinh</label>
+                <label htmlFor="nu-dob">Ngày sinh{newUser.role === 'patient' ? ' *' : ''}</label>
                 <input
+                  id="nu-dob"
                   type="date"
                   value={newUser.dateOfBirth}
-                  onChange={(e) => setNewUser({...newUser, dateOfBirth: e.target.value})}
+                  onChange={(e) => updateField('dateOfBirth', e.target.value)}
+                  required={newUser.role === 'patient'}
+                  max={new Date().toISOString().slice(0, 10)}
                 />
+                {addErrors.dateOfBirth && <small className="field-error">{addErrors.dateOfBirth}</small>}
               </div>
 
-              <div className="form-group">
-                <label>Địa chỉ</label>
-                <textarea
-                  value={newUser.address}
-                  onChange={(e) => setNewUser({...newUser, address: e.target.value})}
-                  placeholder="Nhập địa chỉ"
-                  rows="2"
-                />
-              </div>
+              {addErrors.role && <div className="field-error">{addErrors.role}</div>}
+              {newUser.role !== 'patient' && (
+                <p className="add-user-hint">
+                  Tài khoản nhân viên dùng được ngay, không cần xác minh email.
+                  {newUser.role === 'doctor' && ' Sau khi tạo, vào mục Bác sĩ để gán chuyên khoa.'}
+                </p>
+              )}
 
               <div className="modal-footer">
                 <button type="button" className="btn-cancel" onClick={() => setShowAddModal(false)}>
                   Hủy
                 </button>
-                <button type="submit" className="btn-submit">
-                  Thêm người dùng
+                <button type="submit" className="btn-submit" disabled={adding}>
+                  {adding ? 'Đang tạo…' : 'Thêm người dùng'}
                 </button>
               </div>
             </form>

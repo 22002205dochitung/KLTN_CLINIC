@@ -334,6 +334,24 @@
   font-size: 0.9rem;
 }
 
+/* server-side validation message under a field */
+.add-user-form .field-error {
+  display: block;
+  margin-top: 0.35rem;
+  color: #c53030;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.add-user-hint {
+  margin: 0 0 1rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 8px;
+  background: #ebf8ff;
+  color: #2c5282;
+  font-size: 0.88rem;
+}
+
 .form-group input,
 .form-group select,
 .form-group textarea {
@@ -436,5 +454,35 @@
 
   .modal-content {
     width: 95%;
+  }
+
+  /* phones: the submit label wrapped to 3 lines inside the theme's fixed 46px button */
+  .app .add-user-form {
+    padding: 1.25rem 1rem;
+  }
+
+  .app .add-user-form .modal-footer {
+    padding: 1rem 0 0;
+    gap: 0.75rem;
+  }
+
+  .app .add-user-form .modal-footer .btn-cancel {
+    flex: 0 0 auto;
+    width: auto;
+    min-height: 46px;
+    padding: 0.6rem 1rem;
+  }
+
+  .app .add-user-form .modal-footer .btn-submit {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+    height: auto;
+    min-height: 46px;
+    margin-top: 0;
+    padding: 0.6rem 0.75rem;
+    font-size: 15px;
+    letter-spacing: 0;
+    white-space: nowrap;
   }
 }

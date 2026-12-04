@@ -737,6 +737,108 @@ class UserController {
     }
 
     /**
+     * Admin creates an account with any role - POST /api/users/manage
+     * Body: { fullName, email, phone, password, role, gender?, dateOfBirth? }
+     *
+     * Unlike the public sign-up (always a patient, OTP by email), the account is usable at once:
+     * email marked verified, no OTP. A doctor also gets an empty `doctors` profile so the admin
+     * can assign the department in "Bác sĩ". Date of birth is required for patients only
+     * (the BHYT share depends on the age).
+     */
+    async createUserByAdmin(req, res) {
+        const fail = (status, code, message, details) =>
+            res.status(status).json({ success: false, error: { code, message, ...(details ? { details } : {}) } });
+        try {
+            const body = req.body || {};
+            const role = String(body.role || 'patient').toLowerCase();
+            const fullName = String(body.fullName || '').trim();
+            const email = String(body.email || '').trim();
+            const phone = String(body.phone || '').trim();
+            const password = String(body.password || '');
+            const dateOfBirth = String(body.dateOfBirth || '').trim();
+            const gender = ['male', 'female', 'other'].includes(body.gender) ? body.gender : null;
+
+            const errors = {};
+            if (!validators.validateUserRole(role).isValid) errors.role = 'Vai trò không hợp lệ';
+            const name = validators.validateAndSanitizeName(fullName);
+            const cleanName = name.sanitized || '';
+            let nameOk = name.isValid;
+            // a staff desk account may carry a number ("Lễ Tân 2", "Quầy thuốc 1"); a patient's name may not
+            if (!nameOk && role !== 'patient' && cleanName.length >= 2 && cleanName.length <= 100
+                && /^[a-zA-ZÀ-ỹ0-9\s.-]+$/.test(cleanName) && /[a-zA-ZÀ-ỹ]/.test(cleanName)) {
+                nameOk = true;
+            }
+            if (!nameOk) {
+                errors.fullName = cleanName.length < 2 || cleanName.length > 100
+                    ? 'Họ tên phải có từ 2 đến 100 ký tự'
+                    : `Họ tên chỉ gồm chữ cái${role !== 'patient' ? ', số' : ''}, khoảng trắng, dấu chấm và gạch nối`;
+            }
+            if (!validators.validateEmail(email).isValid) errors.email = 'Email không hợp lệ';
+            const phoneCheck = validators.validateVietnamesePhone(phone);
+            if (!phoneCheck.isValid) errors.phone = 'Số điện thoại không hợp lệ – gồm 10 số, VD: 0912345678';
+            const pw = validators.validatePassword(password);
+            if (!pw.isValid) {
+                errors.password = pw.errors.some((e) => /weak patterns/.test(e))
+                    ? 'Mật khẩu quá dễ đoán (không bắt đầu bằng password, admin, 123, abc…)'
+                    : 'Mật khẩu cần ít nhất 8 ký tự, có chữ hoa, chữ thường và số';
+            }
+            if (dateOfBirth || role === 'patient') {
+                if (!validators.validateDateOfBirth(dateOfBirth).isValid) {
+                    errors.dateOfBirth = role === 'patient' && !dateOfBirth
+                        ? 'Bệnh nhân cần có ngày sinh (để tính mức BHYT theo tuổi)'
+                        : 'Ngày sinh không hợp lệ';
+                }
+            }
+            if (Object.keys(errors).length > 0) {
+                return fail(400, 'VALIDATION_ERROR', Object.values(errors).join('. '), errors);
+            }
+
+            const normalizedEmail = email.toLowerCase();
+            if (await queryFirst('SELECT id FROM users WHERE email = ?', [normalizedEmail])) {
+                return fail(409, 'DUPLICATE_EMAIL', `Email ${normalizedEmail} đã có tài khoản`, { email: 'Email đã được sử dụng' });
+            }
+            if (await queryFirst('SELECT id FROM users WHERE phone = ?', [phoneCheck.formatted])) {
+                return fail(409, 'DUPLICATE_PHONE', `Số điện thoại ${phoneCheck.formatted} đã có tài khoản`, { phone: 'Số điện thoại đã được sử dụng' });
+            }
+
+            const hashedPassword = await passwordService.hashPassword(password);
+            const userId = await transaction(async (connection) => {
+                const [result] = await connection.execute(
+                    `INSERT INTO users (fullname, email, phone, password, date_of_birth, gender, role, email_verified, otp_required, created_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0, NOW())`,
+                    [cleanName, normalizedEmail, phoneCheck.formatted, hashedPassword, dateOfBirth || null, gender, role]
+                );
+                if (role === 'doctor') {
+                    await connection.execute(
+                        'INSERT INTO doctors (user_id, department_id, degree) VALUES (?, NULL, NULL)',
+                        [result.insertId]
+                    );
+                }
+                return result.insertId;
+            });
+
+            await auditLogService.logActivity({
+                userId: req.user.userId || req.user.id,
+                eventType: 'admin_create_user',
+                eventDetails: { createdUserId: userId, role, email: normalizedEmail },
+                ipAddress: req.ip || null,
+                userAgent: req.get ? req.get('User-Agent') : null
+            }).catch(() => {});
+
+            res.status(201).json({
+                success: true,
+                message: `Đã tạo tài khoản ${cleanName}`
+                    + (role === 'doctor' ? '. Vào mục Bác sĩ để gán chuyên khoa cho bác sĩ này.' : ''),
+                user: { id: userId, fullName: cleanName, email: normalizedEmail, phone: phoneCheck.formatted, role }
+            });
+        } catch (error) {
+            console.error('Admin create user error:', error);
+            if (error.code === 'ER_DUP_ENTRY') return fail(409, 'DUPLICATE_DATA', 'Email hoặc số điện thoại đã được sử dụng');
+            fail(500, 'INTERNAL_ERROR', 'Lỗi server khi tạo tài khoản');
+        }
+    }
+
+    /**
      * Search patients (staff) - GET /api/users/search?query=
      * Matches name, phone or email. Used by the receptionist "patient records lookup".
      */

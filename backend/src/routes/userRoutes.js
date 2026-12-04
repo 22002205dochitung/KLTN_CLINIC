@@ -125,6 +125,14 @@ router.get('/manage',
     userController.getUserManagement
 );
 
+// POST /api/users/manage - admin creates an account with any role (lễ tân, bác sĩ, admin, bệnh nhân)
+router.post('/manage',
+    verifyToken,
+    requireRole('admin'),
+    globalRateLimit,
+    userController.createUserByAdmin
+);
+
 /**
  * PUT /api/users/:id/role
  * Update another user's role (admin only)
