@@ -5,6 +5,30 @@ const paymentService = require('./paymentService');
 const { PaymentError } = paymentService;
 
 /**
+ * THUOC<medical record id>: the patient paid the medicines with the cashier's VietQR. The money is
+ * only noted on the record - the cashier's "Tiền thuốc" screen shows it arrived and the cashier
+ * still confirms (medicines handed over, then the payment is recorded).
+ */
+const noteMedicationTransfer = async ({ recordId, amount, reference }) => {
+  const [rows] = await pool.execute(
+    'SELECT id, medication_payment_status, medication_transfer_ref FROM medical_records WHERE id = ?',
+    [recordId]
+  );
+  if (rows.length === 0) return { matched: false, reason: 'unknown medical record' };
+  const record = rows[0];
+  if (record.medication_payment_status === 'paid') return { matched: false, reason: 'medication already paid' };
+  if (reference && record.medication_transfer_ref === reference) return { matched: false, reason: 'already recorded' };
+  await pool.execute(
+    `UPDATE medical_records
+     SET medication_transfer_amount = COALESCE(medication_transfer_amount, 0) + ?,
+         medication_transfer_ref = ?, medication_transfer_at = NOW()
+     WHERE id = ?`,
+    [amount, reference, recordId]
+  );
+  return { matched: true, medical_record_id: recordId };
+};
+
+/**
  * Match one incoming bank transfer to a booking and mark it paid.
  * Shared by the SePay webhook (SePay pushes to us, needs a public URL) and the SePay
  * polling job (we ask SePay, works on localhost).
@@ -28,7 +52,11 @@ const applyIncomingTransfer = async ({ amount, content, accountNumber, reference
   if (!Number.isFinite(amount) || amount <= 0) return ignore('invalid amount');
 
   const appointmentId = bank.parseTransferContent(content);
-  if (!appointmentId) return ignore('no THCT code in description');
+  if (!appointmentId) {
+    const recordId = bank.parseMedicationTransferContent(content);
+    if (recordId) return noteMedicationTransfer({ recordId, amount, reference });
+    return ignore('no THCT / THUOC code in description');
+  }
 
   const [rows] = await pool.execute(
     'SELECT id, doctor_id, status, payment_status, consultation_fee FROM appointments WHERE id = ?',

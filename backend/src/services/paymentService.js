@@ -1,5 +1,7 @@
 const db = require('../config/database');
 const AuditLogService = require('./auditLogService');
+const bank = require('../config/bank');
+const insuranceDiscount = require('./insuranceDiscountService');
 
 /**
  * Payment Service
@@ -48,6 +50,32 @@ const audit = (userId, eventType, ipAddress, userAgent, details = null) =>
         ipAddress: ipAddress || 'system',
         userAgent: userAgent || 'payment-service'
     });
+
+/**
+ * Medicines of a BHYT visit: the insurance pays the share of the clinic's age table
+ * ("BHYT theo tuổi", insurance_age_discounts; age = năm hiện tại − năm sinh), the patient the rest.
+ * A khám dịch vụ visit, a card the desk marked invalid or an unknown birth date -> the patient pays it all.
+ * @param {{ exam_type, insurance_verify_status, insurance_number, patient_dob }} row
+ */
+const medicationInsurance = async (row) => {
+    const isBhyt = row.exam_type === 'insurance';
+    const base = { exam_type: isBhyt ? 'insurance' : 'service', insurance_number: isBhyt ? row.insurance_number || null : null };
+    if (!isBhyt) return { ...base, applies: false, percent: 0, age: null, rule_label: null, reason: null };
+    if (row.insurance_verify_status === 'invalid') {
+        return { ...base, applies: false, percent: 0, age: null, rule_label: null, reason: 'Thẻ BHYT đã bị đánh dấu không hợp lệ – bệnh nhân tự trả tiền thuốc' };
+    }
+    const q = await insuranceDiscount.quote(100, row.patient_dob);
+    if (!q.known) {
+        return { ...base, applies: false, percent: 0, age: null, rule_label: null, reason: 'Chưa có ngày sinh của bệnh nhân – không tính được mức BHYT chi trả' };
+    }
+    return { ...base, applies: q.percent > 0, percent: q.percent, age: q.age, rule_label: q.rule ? q.rule.label : null, reason: q.percent > 0 ? null : 'Độ tuổi này chưa có mức BHYT chi trả' };
+};
+
+/** total -> { insurance_amount, patient_amount } */
+const splitMedicationTotal = (total, percent) => {
+    const insuranceAmount = Math.round(Number(total) * (Number(percent) || 0) / 100);
+    return { insurance_amount: insuranceAmount, patient_amount: Math.max(0, Math.round(Number(total)) - insuranceAmount) };
+};
 
 class PaymentService {
     // ===================== CONSULTATION FEES =====================
@@ -326,8 +354,11 @@ class PaymentService {
                 mr.id, mr.appointment_id, mr.diagnosis, mr.created_at,
                 mr.medication_total, mr.medication_payment_status,
                 mr.medication_payment_method, mr.medication_paid_at,
-                a.patient_id, a.appointment_date, a.time_slot,
+                mr.medication_transfer_amount, mr.medication_transfer_ref, mr.medication_transfer_at,
+                a.patient_id, a.appointment_date, a.time_slot, a.booking_code,
+                a.exam_type, a.insurance_number, a.insurance_verify_status,
                 p.fullname AS patient_name, p.phone AS patient_phone,
+                DATE_FORMAT(p.date_of_birth, '%Y-%m-%d') AS patient_dob,
                 du.fullname AS doctor_name, dep.name AS department_name
              FROM medical_records mr
              JOIN appointments a ON mr.appointment_id = a.id
@@ -375,11 +406,41 @@ class PaymentService {
             };
         });
 
+        const configured = bank.isConfigured();
+        const sepayPoll = require('../jobs/sepayPollJob');
+        const content = bank.medicationTransferContent(record.id);
+        const {
+            medication_transfer_amount: transferAmount,
+            medication_transfer_ref: transferRef,
+            medication_transfer_at: transferAt,
+            ...rest
+        } = record;
+
         return {
-            ...record,
+            ...rest,
             medication_total: parseFloat(record.medication_total || 0),
             items: normalizedItems,
-            computed_total: normalizedItems.reduce((sum, i) => sum + i.line_total, 0)
+            computed_total: normalizedItems.reduce((sum, i) => sum + i.line_total, 0),
+            // Khám BHYT / khám dịch vụ and the share the insurance pays for the medicines
+            insurance: await medicationInsurance(record),
+            // VietQR for paying the medicines by bank transfer (content THUOC<record id>)
+            transfer: {
+                content,
+                configured,
+                auto_confirm: configured && (bank.isWebhookEnabled() || sepayPoll.isEnabled()),
+                bank: configured
+                    ? {
+                        bin: bank.BANK.bin,
+                        code: bank.BANK.code,
+                        bank_name: bank.BANK.bankName,
+                        account_no: bank.BANK.accountNo,
+                        account_name: bank.BANK.accountName
+                    }
+                    : null,
+                received: transferAt
+                    ? { amount: parseFloat(transferAmount || 0), reference: transferRef, at: transferAt }
+                    : null
+            }
         };
     }
 
@@ -387,6 +448,10 @@ class PaymentService {
      * Process medication payment at the cashier desk.
      * If `items` ([{ prescription_id, unit_price }]) are given, unit prices are saved
      * and the total is computed server-side; otherwise `amount` is used.
+     *
+     * The cashier first confirms the patient received the medicines (`dispensed_confirmed`).
+     * Khám BHYT: the insurance share (age table) is taken off and only the rest is collected;
+     * when the insurance pays everything the medicines are handed over with no payment recorded.
      */
     async processMedicationPayment(paymentInfo) {
         const {
@@ -394,22 +459,28 @@ class PaymentService {
             items = null,
             amount = null,
             payment_method,
+            dispensed_confirmed = false,
             created_by,
             notes = null,
             ipAddress,
             userAgent
         } = paymentInfo;
 
-        assertPaymentMethod(payment_method);
+        if (dispensed_confirmed !== true) {
+            throw new PaymentError('NOT_DISPENSED', 'Hãy xác nhận bệnh nhân đã nhận đủ thuốc trước khi thu tiền');
+        }
 
         const connection = await db.pool.getConnection();
         try {
             await connection.beginTransaction();
 
             const [records] = await connection.execute(
-                `SELECT mr.id, mr.medication_payment_status, a.patient_id
+                `SELECT mr.id, mr.medication_payment_status, mr.medication_transfer_ref, a.patient_id,
+                        a.exam_type, a.insurance_number, a.insurance_verify_status,
+                        DATE_FORMAT(p.date_of_birth, '%Y-%m-%d') AS patient_dob
                  FROM medical_records mr
                  JOIN appointments a ON mr.appointment_id = a.id
+                 LEFT JOIN users p ON a.patient_id = p.id
                  WHERE mr.id = ? FOR UPDATE`,
                 [medical_record_id]
             );
@@ -514,32 +585,66 @@ class PaymentService {
                 throw new PaymentError('INVALID_AMOUNT', 'Tổng tiền thuốc phải lớn hơn 0');
             }
 
+            // Khám BHYT: the insurance share is not collected at the desk
+            const insurance = await medicationInsurance(record);
+            const { insurance_amount: insuranceAmount, patient_amount: patientAmount } =
+                splitMedicationTotal(total, insurance.applies ? insurance.percent : 0);
+            const collect = patientAmount > 0;
+            if (collect) assertPaymentMethod(payment_method);
+            const method = collect ? payment_method : null;
+
             await connection.execute(
                 `UPDATE medical_records
                  SET medication_total = ?,
                      medication_payment_status = 'paid',
                      medication_payment_method = ?,
-                     medication_paid_at = NOW()
+                     medication_paid_at = NOW(),
+                     medication_insurance_percent = ?,
+                     medication_insurance_amount = ?,
+                     medication_dispensed_at = NOW(),
+                     medication_dispensed_by = ?
                  WHERE id = ?`,
-                [total, payment_method, medical_record_id]
+                [total, method, insurance.applies ? insurance.percent : null, insuranceAmount, created_by || null, medical_record_id]
             );
 
-            const [transactionResult] = await connection.execute(
-                `INSERT INTO payment_transactions
-                 (transaction_type, reference_id, patient_id, amount,
-                  payment_method, payment_status, paid_at, notes, created_by)
-                 VALUES ('medication', ?, ?, ?, ?, 'completed', NOW(), ?, ?)`,
-                [medical_record_id, record.patient_id, total, payment_method, notes, created_by]
-            );
+            let transactionId = null;
+            if (collect) {
+                // a transfer SePay already matched to THUOC<id>: keep its bank reference (unique per transfer)
+                let bankReference = method === 'bank_transfer' ? record.medication_transfer_ref || null : null;
+                if (bankReference) {
+                    const [used] = await connection.execute('SELECT id FROM payment_transactions WHERE bank_reference = ?', [bankReference]);
+                    if (used.length > 0) bankReference = null;
+                }
+                const [transactionResult] = await connection.execute(
+                    `INSERT INTO payment_transactions
+                     (transaction_type, reference_id, patient_id, amount,
+                      payment_method, payment_status, paid_at, notes, created_by, bank_reference)
+                     VALUES ('medication', ?, ?, ?, ?, 'completed', NOW(), ?, ?, ?)`,
+                    [medical_record_id, record.patient_id, patientAmount, method, notes, created_by, bankReference]
+                );
+                transactionId = transactionResult.insertId;
+            }
 
             await connection.commit();
-            audit(created_by, 'medication_payment', ipAddress, userAgent, { medicalRecordId: Number(medical_record_id), amount: total, paymentMethod: payment_method, transactionId: transactionResult.insertId });
+            audit(created_by, collect ? 'medication_payment' : 'medication_dispensed', ipAddress, userAgent, {
+                medicalRecordId: Number(medical_record_id),
+                total,
+                insurancePercent: insurance.applies ? insurance.percent : 0,
+                insuranceAmount,
+                amount: patientAmount,
+                paymentMethod: method,
+                transactionId
+            });
 
             return {
                 success: true,
-                transaction_id: transactionResult.insertId,
+                transaction_id: transactionId,
                 patient_id: record.patient_id,
-                amount: total
+                amount: patientAmount,
+                total,
+                insurance_percent: insurance.applies ? insurance.percent : 0,
+                insurance_amount: insuranceAmount,
+                exam_type: insurance.exam_type
             };
         } catch (error) {
             await connection.rollback();
@@ -583,7 +688,7 @@ class PaymentService {
                 );
             } else if (tx.transaction_type === 'medication') {
                 await connection.execute(
-                    `UPDATE medical_records SET medication_payment_status = 'refunded' WHERE id = ?`,
+                    `UPDATE medical_records SET medication_payment_status = 'refunded', medication_dispensed_at = NULL WHERE id = ?`,
                     [tx.reference_id]
                 );
                 // medicines handed back -> return them to stock
@@ -637,6 +742,8 @@ class PaymentService {
         const like = term ? `%${term}%` : null;
         // a bare number is the appointment / record number; "THCT151" (the bank-transfer note) is appointment 151
         const transferId = /^THCT\d+$/i.test(term) ? toInt(term.slice(4), 0) : 0;
+        // "THUOC12" (the medicines' bank-transfer note) is medical record 12
+        const medicationTransferId = /^THUOC\d+$/i.test(term) ? toInt(term.slice(5), 0) : 0;
         const numberId = /^\d+$/.test(term) ? toInt(term, 0) : 0;
 
         // ---- Consultations ----
@@ -697,13 +804,16 @@ class PaymentService {
         }
         if (like) {
             medicationWhere += ' AND (p.fullname LIKE ? OR p.phone LIKE ? OR a.booking_code LIKE ? OR mr.id = ?)';
-            medicationParams.push(like, like, like, numberId);
+            medicationParams.push(like, like, like, medicationTransferId || numberId);
         }
 
         const [medications] = await db.pool.execute(
             `SELECT
                 mr.id AS medical_record_id, mr.appointment_id, a.booking_code, mr.diagnosis, mr.created_at,
                 mr.medication_payment_status, a.patient_id,
+                mr.medication_transfer_amount, mr.medication_transfer_at,
+                a.exam_type, a.insurance_number, a.insurance_verify_status,
+                DATE_FORMAT(p.date_of_birth, '%Y-%m-%d') AS patient_dob,
                 p.fullname AS patient_name, p.phone AS patient_phone,
                 du.fullname AS doctor_name, dep.name AS department_name,
                 COUNT(pr.id) AS item_count,
@@ -718,20 +828,30 @@ class PaymentService {
              LEFT JOIN departments dep ON doc.department_id = dep.id
              ${medicationWhere}
              GROUP BY mr.id
-             ORDER BY mr.created_at DESC
+             ORDER BY (mr.medication_transfer_at IS NULL) ASC, mr.medication_transfer_at ASC, mr.created_at DESC
              LIMIT 200`,
             medicationParams
         );
 
-        return {
-            consultations,
-            medications: medications.map(m => ({
+        const medicationRows = [];
+        for (const m of medications) {
+            const insurance = await medicationInsurance(m); // rules are cached, no query per row
+            const estimated = parseFloat(m.estimated_total || 0);
+            const percent = insurance.applies ? insurance.percent : 0;
+            medicationRows.push({
                 ...m,
                 item_count: Number(m.item_count),
                 unpriced_items: Number(m.unpriced_items || 0),
-                estimated_total: parseFloat(m.estimated_total || 0)
-            }))
-        };
+                estimated_total: estimated,
+                insurance_percent: percent,
+                // what the patient pays after the BHYT share (= estimated_total for khám dịch vụ)
+                patient_estimate: splitMedicationTotal(estimated, percent).patient_amount,
+                transfer_content: bank.medicationTransferContent(m.medical_record_id),
+                medication_transfer_amount: m.medication_transfer_amount === null ? null : parseFloat(m.medication_transfer_amount)
+            });
+        }
+
+        return { consultations, medications: medicationRows };
     }
 
     // ===================== HISTORY & REPORTS =====================

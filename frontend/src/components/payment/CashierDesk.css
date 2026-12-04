@@ -619,3 +619,320 @@
   color: #b45309 !important;
   font-weight: 600;
 }
+
+/* ===== Tiền thuốc: BHYT / dịch vụ, 2 bước phát thuốc & thu tiền ===== */
+.cashier-chip.chip-bhyt {
+  background: #e8f1fc;
+  color: #1d5fae;
+}
+
+.cashier-chip.chip-service {
+  background: #f3f0fb;
+  color: #5b3fa8;
+}
+
+.cashier-table td .cashier-chip {
+  margin-top: 4px;
+}
+
+.cashier-alert-warn {
+  background: #fff8eb;
+  color: #8a4b0b;
+  border: 1px solid #f6dcae;
+}
+
+.cashier-steps {
+  display: flex;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 16px;
+  counter-reset: none;
+}
+
+.cashier-steps li {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--pm-surface-2, #f6f7f9);
+  color: var(--pm-muted, #8a909c);
+  font-size: 14px;
+  font-weight: 600;
+  min-width: 0;
+}
+
+.cashier-steps li.is-active {
+  background: #e3f2ec;
+  color: var(--pm-primary, #108578);
+}
+
+.cashier-steps li.is-done {
+  color: var(--pm-text-2, #5b6170);
+}
+
+.cashier-step-no {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  background: #fff;
+  border: 1px solid currentColor;
+}
+
+.cashier-steps li.is-active .cashier-step-no {
+  background: var(--pm-primary, #108578);
+  border-color: var(--pm-primary, #108578);
+  color: #fff;
+}
+
+.cashier-med-summary {
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--pm-border, #e3e6eb);
+  border-radius: 10px;
+  background: var(--pm-surface-2, #f6f7f9);
+  font-size: 14px;
+}
+
+.med-sum-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 3px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.med-sum-row span:last-child,
+.med-sum-row strong {
+  white-space: nowrap;
+}
+
+.med-sum-row.is-bhyt {
+  color: #1d5fae;
+}
+
+.med-sum-row small {
+  color: var(--pm-muted, #8a909c);
+  font-size: 12px;
+}
+
+.med-sum-row.is-total {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--pm-border, #e3e6eb);
+  font-size: 16px;
+}
+
+.med-sum-row.is-total strong {
+  font-size: 20px;
+  color: var(--pm-primary, #108578);
+}
+
+.cashier-handover {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--pm-border, #e3e6eb);
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.cashier-handover li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--pm-border, #e3e6eb);
+}
+
+.cashier-handover li:last-child {
+  border-bottom: none;
+}
+
+.handover-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 500;
+}
+
+.handover-qty {
+  flex: 0 0 auto;
+  color: var(--pm-text-2, #5b6170);
+  font-variant-numeric: tabular-nums;
+}
+
+.cashier-confirm {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border: 2px dashed #f0b65a;
+  border-radius: 10px;
+  background: #fffaf0;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.cashier-confirm input {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  accent-color: var(--pm-primary, #108578);
+}
+
+.cashier-confirm.is-checked {
+  border-style: solid;
+  border-color: #9fd6c0;
+  background: #ecf7f2;
+  color: #17634a;
+}
+
+.cashier-qr {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  margin: 12px 0 0;
+  padding: 14px;
+  border: 1px solid #bfdbfe;
+  border-radius: 12px;
+  background: #f5f9ff;
+}
+
+.cashier-qr-image {
+  flex: 0 0 auto;
+  margin: 0;
+  text-align: center;
+}
+
+.cashier-qr-image img {
+  display: block;
+  width: 200px;
+  height: 200px;
+  border-radius: 8px;
+  background: #fff;
+  border: 1px solid #dbe5f3;
+}
+
+.cashier-qr-image figcaption {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--pm-text-2, #5b6170);
+  max-width: 200px;
+}
+
+.cashier-qr-side {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.cashier-qr-info {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+
+.cashier-qr-info dt {
+  color: var(--pm-muted, #8a909c);
+}
+
+.cashier-qr-info dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.cashier-qr-content {
+  font-family: ui-monospace, Consolas, monospace;
+  letter-spacing: 0.5px;
+  color: #1e3a8a;
+}
+
+.cashier-qr-status {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #fff;
+  border: 1px solid #dbe5f3;
+  font-size: 13px;
+  color: var(--pm-text-2, #5b6170);
+}
+
+.cashier-qr-status.is-waiting {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #1e40af;
+}
+
+.cashier-qr-status.is-done {
+  background: #ecf7f2;
+  border-color: #c6e6d7;
+  color: #17634a;
+  font-weight: 600;
+}
+
+.cashier-qr-status.is-short {
+  background: #fff8eb;
+  border-color: #f6dcae;
+  color: #8a4b0b;
+}
+
+.cashier-pulse {
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #3b82f6;
+  animation: cashier-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes cashier-pulse {
+  0%, 100% { opacity: 0.35; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1.1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cashier-pulse { animation: none; }
+}
+
+.receipt-sub {
+  margin-top: 2px;
+  color: #1d5fae;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .cashier-steps li {
+    padding: 6px 8px;
+    font-size: 13px;
+  }
+  .cashier-qr {
+    flex-direction: column;
+    align-items: center;
+  }
+  .cashier-qr-side {
+    width: 100%;
+  }
+  .cashier-qr-info {
+    grid-template-columns: max-content 1fr;
+  }
+  .cashier-modal-footer .cashier-btn {
+    flex: 1 1 auto;
+    min-height: 44px;
+    white-space: normal;
+  }
+}
+
+@media print {
+  .cashier-qr-status.is-waiting { display: none; }
+}

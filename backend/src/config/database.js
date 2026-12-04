@@ -94,6 +94,28 @@ const ensureAppointmentColumns = async () => {
     }
 };
 
+// Cashier "Tiền thuốc": BHYT share of a prescription, who handed the medicines over, and a bank
+// transfer (VietQR, content THUOC<record id>) seen by SePay before the cashier confirms.
+const ensureMedicalRecordColumns = async () => {
+    const [columns] = await pool.execute('SHOW COLUMNS FROM medical_records');
+    const have = new Set(columns.map(column => column.Field));
+    const additions = [
+        ['medication_insurance_percent', "TINYINT UNSIGNED NULL COMMENT 'Khám BHYT: % tiền thuốc BHYT chi trả'"],
+        ['medication_insurance_amount', "DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT 'Tiền thuốc BHYT chi trả'"],
+        ['medication_dispensed_at', "DATETIME NULL COMMENT 'Thu ngân xác nhận bệnh nhân đã nhận thuốc'"],
+        ['medication_dispensed_by', 'INT NULL'],
+        ['medication_transfer_amount', "DECIMAL(10,2) NULL COMMENT 'Tiền chuyển khoản (ND THUOC<id>) đã về'"],
+        ['medication_transfer_ref', 'VARCHAR(100) NULL'],
+        ['medication_transfer_at', 'DATETIME NULL']
+    ];
+    for (const [name, definition] of additions) {
+        if (!have.has(name)) {
+            await pool.execute(`ALTER TABLE medical_records ADD COLUMN ${name} ${definition}`);
+            console.log(`✅ Added missing column to medical_records: ${name}`);
+        }
+    }
+};
+
 const ensurePaymentTransactionsTable = async () => {
     const createSql = `
         CREATE TABLE IF NOT EXISTS payment_transactions (
@@ -138,6 +160,7 @@ const ensureClinicSchemaCompatibility = async () => {
     try {
         await ensurePaymentTransactionsTable();
         await ensureAppointmentColumns();
+        await ensureMedicalRecordColumns();
         await removeSystemNotes();
     } catch (error) {
         console.warn('⚠️ Schema compatibility check warning:', error.message);

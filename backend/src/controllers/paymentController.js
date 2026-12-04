@@ -350,14 +350,16 @@ class PaymentController {
      *   payment_method: String,
      *   items?: [{ prescription_id, unit_price }],   // preferred: total computed server-side
      *   amount?: Number,                             // used when no items are given
+     *   dispensed_confirmed: true,                   // the patient received the medicines
      *   notes?: String
      * }
+     * payment_method may be left out when BHYT pays the whole prescription.
      */
     async processMedicationPayment(req, res) {
         try {
-            const { medical_record_id, amount, payment_method, items, notes } = req.body;
+            const { medical_record_id, amount, payment_method, items, notes, dispensed_confirmed } = req.body;
 
-            if (!medical_record_id || !payment_method || (!amount && !(Array.isArray(items) && items.length))) {
+            if (!medical_record_id || (!amount && !(Array.isArray(items) && items.length))) {
                 return res.status(400).json({
                     success: false,
                     error: { code: 'VALIDATION_ERROR', message: 'Thiếu thông tin thanh toán' }
@@ -369,6 +371,7 @@ class PaymentController {
                 items,
                 amount,
                 payment_method,
+                dispensed_confirmed: dispensed_confirmed === true,
                 notes: notes || null,
                 created_by: req.user.id,
                 ...clientInfo(req)
@@ -376,9 +379,13 @@ class PaymentController {
 
             res.json({
                 success: true,
-                message: 'Thanh toán tiền thuốc thành công',
+                message: result.transaction_id ? 'Thanh toán tiền thuốc thành công' : 'Đã phát thuốc – BHYT chi trả toàn bộ',
                 transaction_id: result.transaction_id,
-                amount: result.amount
+                amount: result.amount,
+                total: result.total,
+                insurance_percent: result.insurance_percent,
+                insurance_amount: result.insurance_amount,
+                exam_type: result.exam_type
             });
         } catch (error) {
             handleError(res, error, 'Process medication payment', 'Không thể xử lý thanh toán. Vui lòng thử lại sau.');

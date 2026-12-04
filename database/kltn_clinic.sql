@@ -353,6 +353,13 @@ CREATE TABLE `medical_records` (
   `medication_paid_at` timestamp NULL DEFAULT NULL,
   `followup_reminded_at` datetime DEFAULT NULL COMMENT 'Đã gửi mail nhắc tái khám (KetQuaKham.daNhacTaiKham)',
   `followup_notified_at` datetime DEFAULT NULL COMMENT 'Đã gửi mail báo bác sĩ hẹn tái khám',
+  `medication_insurance_percent` tinyint(3) unsigned DEFAULT NULL COMMENT 'Khám BHYT: % tiền thuốc BHYT chi trả',
+  `medication_insurance_amount` decimal(10,2) NOT NULL DEFAULT 0.00 COMMENT 'Tiền thuốc BHYT chi trả',
+  `medication_dispensed_at` datetime DEFAULT NULL COMMENT 'Thu ngân xác nhận bệnh nhân đã nhận thuốc',
+  `medication_dispensed_by` int(11) DEFAULT NULL,
+  `medication_transfer_amount` decimal(10,2) DEFAULT NULL COMMENT 'Tiền chuyển khoản (ND THUOC<id>) đã về',
+  `medication_transfer_ref` varchar(100) DEFAULT NULL,
+  `medication_transfer_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `appointment_id` (`appointment_id`),
   KEY `idx_medical_payment` (`medication_payment_status`,`created_at`),
@@ -720,7 +727,7 @@ UNLOCK TABLES;
 
 LOCK TABLES `medical_records` WRITE;
 /*!40000 ALTER TABLE `medical_records` DISABLE KEYS */;
-INSERT INTO `medical_records` VALUES (1,1,'đau ruột thừa','đau ruột thừa cấp 1',NULL,'2026-12-05','2026-12-02 10:41:28',0.00,'unpaid',NULL,NULL,NULL,'2026-12-02 17:41:28'),(13,33,'Đau nhức vùng xương chậu trái','viêm cơ quanh mô xương chậu',NULL,'2026-12-05','2026-12-03 04:04:04',0.00,'unpaid',NULL,NULL,'2026-12-03 11:06:28','2026-12-03 11:04:04');
+INSERT INTO `medical_records` VALUES (1,1,'đau ruột thừa','đau ruột thừa cấp 1',NULL,'2026-12-05','2026-12-02 10:41:28',0.00,'unpaid',NULL,NULL,NULL,'2026-12-02 17:41:28',NULL,0.00,NULL,NULL,NULL,NULL,NULL),(13,33,'Đau nhức vùng xương chậu trái','viêm cơ quanh mô xương chậu',NULL,'2026-12-05','2026-12-03 04:04:04',0.00,'unpaid',NULL,NULL,'2026-12-03 11:06:28','2026-12-03 11:04:04',NULL,0.00,NULL,NULL,NULL,NULL,NULL);
 /*!40000 ALTER TABLE `medical_records` ENABLE KEYS */;
 UNLOCK TABLES;
 

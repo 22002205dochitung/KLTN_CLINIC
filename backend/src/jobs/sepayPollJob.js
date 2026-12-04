@@ -74,7 +74,9 @@ const pollOnce = async () => {
             source: 'poll'
           });
           if (result.matched) {
-            console.log(`💸 SePay: nhận ${amountIn}đ – lịch hẹn ${result.appointment_id} đã thanh toán`);
+            console.log(result.medical_record_id
+              ? `💸 SePay: nhận ${amountIn}đ tiền thuốc – hồ sơ ${result.medical_record_id} (chờ thu ngân xác nhận)`
+              : `💸 SePay: nhận ${amountIn}đ – lịch hẹn ${result.appointment_id} đã thanh toán`);
           }
         } catch (error) {
           // leave lastId before this transfer so it is tried again next round

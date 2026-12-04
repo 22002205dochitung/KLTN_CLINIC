@@ -50,6 +50,14 @@ const parseTransferContent = (content) => {
   return match ? parseInt(match[1], 10) : null;
 };
 
+/** Transfer description for a prescription paid at the cashier ("Tiền thuốc"): THUOC<medical record id> */
+const medicationTransferContent = (medicalRecordId) => `THUOC${medicalRecordId}`;
+
+const parseMedicationTransferContent = (content) => {
+  const match = String(content || '').match(/THUOC\s*(\d{1,10})/i);
+  return match ? parseInt(match[1], 10) : null;
+};
+
 /**
  * Optional automatic confirmation through SePay (https://sepay.vn, free tier supports MB Bank).
  * SEPAY_API_KEY  the key you enter in SePay's webhook settings ("Authorization: Apikey <key>").
@@ -69,6 +77,8 @@ module.exports = {
   transferContent,
   vietQrUrl,
   parseTransferContent,
+  medicationTransferContent,
+  parseMedicationTransferContent,
   isWebhookEnabled,
   checkWebhookKey
 };
