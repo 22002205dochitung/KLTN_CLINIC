@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   paymentApi,
   getErrorMessage,
@@ -205,6 +205,11 @@ const RevenueTab = () => {
             <DailyRevenueChart data={stats.by_day} range={range.value} />
           </section>
 
+          <div className="pm-grid-charts">
+            <CumulativeAreaChart data={stats.by_day} range={range.value} />
+            <RevenueDonut stats={stats} byType={byType} />
+          </div>
+
           <div className="pm-grid-2">
             <section className="pm-card">
               <h3>Theo phương thức thanh toán</h3>
@@ -302,7 +307,9 @@ const DailyRevenueChart = ({ data, range }) => {
                 {d.consultation > 0 && <div className="pm-seg pm-seg-1" style={{ flexGrow: d.consultation }} />}
               </div>
               {i % labelEvery === 0 && (
-                <span className="pm-bar-label">{d.date.slice(8, 10)}/{d.date.slice(5, 7)}</span>
+                <span className={`pm-bar-label ${(i / labelEvery) % 2 ? 'pm-bar-label-alt' : ''}`}>
+                  {d.date.slice(8, 10)}/{d.date.slice(5, 7)}
+                </span>
               )}
               {hover === i && (
                 <div className={`pm-tooltip ${i > days.length / 2 ? 'left' : ''}`}>
@@ -317,6 +324,303 @@ const DailyRevenueChart = ({ data, range }) => {
         </div>
       </div>
     </div>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// Area chart: revenue added up day by day over the selected range
+// ---------------------------------------------------------------------------
+
+const TIP_W = 200;
+
+const CumulativeAreaChart = ({ data, range }) => {
+  const plotRef = useRef(null);
+  const [hover, setHover] = useState(null); // { i, w } – day index + plot width in px
+  const days = useMemo(() => {
+    let run = 0;
+    return fillDays(data || [], range).map((d) => {
+      run += Number(d.revenue) || 0;
+      return { ...d, cum: run };
+    });
+  }, [data, range]);
+
+  const n = days.length;
+  const total = n ? days[n - 1].cum : 0;
+
+  let body;
+  if (!n || total <= 0) {
+    body = <div className="pm-chart-empty">Chưa có doanh thu trong khoảng thời gian này</div>;
+  } else {
+    const { top, step } = niceScale(total);
+    const ticks = [];
+    for (let v = 0; v <= top + 1; v += step) ticks.push(v);
+
+    const xAt = (i) => (n === 1 ? 50 : (i / (n - 1)) * 100);
+    const yAt = (v) => 100 - (v / top) * 100;
+    const pts = n === 1
+      ? [[0, yAt(days[0].cum)], [100, yAt(days[0].cum)]]
+      : days.map((d, i) => [xAt(i), yAt(d.cum)]);
+    const line = pts.map(([x, y], k) => `${k ? 'L' : 'M'}${x.toFixed(2)},${y.toFixed(2)}`).join(' ');
+    const area = `${line} L${pts[pts.length - 1][0]},100 L${pts[0][0]},100 Z`;
+    const labelEvery = Math.ceil(n / 6);
+
+    const pick = (e) => {
+      const r = plotRef.current?.getBoundingClientRect();
+      if (!r || !r.width) return;
+      const i = n === 1 ? 0 : Math.round(((e.clientX - r.left) / r.width) * (n - 1));
+      setHover({ i: Math.max(0, Math.min(n - 1, i)), w: r.width });
+    };
+    const step1 = (delta) => {
+      const w = plotRef.current?.clientWidth || 0;
+      setHover((h) => ({ i: Math.max(0, Math.min(n - 1, (h ? h.i : n - 1) + delta)), w }));
+    };
+
+    let tip = null;
+    if (hover && days[hover.i]) {
+      const d = days[hover.i];
+      const xp = xAt(hover.i);
+      const yp = yAt(d.cum);
+      const px = (xp / 100) * hover.w;
+      // keep the tooltip beside the crosshair, inside the card
+      let left = px + 12;
+      if (left + TIP_W > hover.w) left = px - 12 - TIP_W >= 0 ? px - 12 - TIP_W : Math.max(hover.w - TIP_W, -46);
+      const place = yp < 45 ? { bottom: 8, top: 'auto' } : { top: 4, bottom: 'auto' };
+      tip = (
+        <>
+          <div className="pm-crosshair" style={{ left: `${xp}%` }} />
+          <div className="pm-area-dot" style={{ left: `${xp}%`, top: `${yp}%` }} />
+          <div className="pm-tooltip pm-area-tip" style={{ left, ...place }}>
+            <div className="pm-tooltip-title">{formatDate(d.date)}</div>
+            <div className="pm-tooltip-row"><span><span className="pm-swatch pm-swatch-total" />Lũy kế</span><b>{formatCurrency(d.cum)}</b></div>
+            <div className="pm-tooltip-row"><span>Trong ngày</span><b>+{formatCurrency(d.revenue)}</b></div>
+          </div>
+        </>
+      );
+    }
+
+    body = (
+      <div className="pm-chart pm-area">
+        <div className="pm-chart-y">
+          {ticks.slice().reverse().map((t) => <span key={t}>{formatCompact(t)}</span>)}
+        </div>
+        <div
+          ref={plotRef}
+          className="pm-chart-plot pm-area-plot"
+          tabIndex={0}
+          aria-label={`Doanh thu lũy kế đến ${formatDate(days[n - 1].date)}: ${formatCurrency(total)}. Dùng phím mũi tên để xem từng ngày.`}
+          onPointerDown={pick}
+          onPointerMove={pick}
+          onPointerLeave={(e) => { if (e.pointerType === 'mouse') setHover(null); }}
+          onFocus={() => setHover((h) => h || { i: n - 1, w: plotRef.current?.clientWidth || 0 })}
+          onBlur={() => setHover(null)}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowLeft') { e.preventDefault(); step1(-1); }
+            else if (e.key === 'ArrowRight') { e.preventDefault(); step1(1); }
+            else if (e.key === 'Escape') setHover(null);
+          }}
+        >
+          <div className="pm-chart-grid">
+            {ticks.map((t) => <div key={t} className="pm-gridline" style={{ bottom: `${(t / top) * 100}%` }} />)}
+          </div>
+          <svg className="pm-area-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <path className="pm-area-fill" d={area} />
+            <path className="pm-area-line" d={line} vectorEffect="non-scaling-stroke" />
+          </svg>
+          {days.map((d, i) => {
+            if (i % labelEvery !== 0) return null;
+            const x = xAt(i);
+            const shift = i === 0 && n > 1 ? 'none' : x > 92 ? 'translateX(-100%)' : 'translateX(-50%)';
+            return (
+              <span key={d.date} className="pm-area-label" style={{ left: `${x}%`, transform: shift }}>
+                {d.date.slice(8, 10)}/{d.date.slice(5, 7)}
+              </span>
+            );
+          })}
+          {tip}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <section className="pm-card pm-card-flex">
+      <div className="pm-card-head">
+        <h3>Doanh thu lũy kế</h3>
+        <span className="pm-head-note">Cộng dồn trong kỳ: <b>{formatCurrency(total)}</b></span>
+      </div>
+      {body}
+    </section>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// Donut: share of revenue by department / payment method / type
+// ---------------------------------------------------------------------------
+
+// categorical slots 3–7 (slots 1–2 already mean Phí khám / Tiền thuốc on this page)
+const DONUT_SLOTS = ['#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6'];
+const DONUT_OTHER = '#b8bcc4';
+const METHOD_ORDER = ['cash', 'bank_transfer', 'card', 'momo', 'vnpay'];
+const DONUT_MODES = [['department', 'Chuyên khoa'], ['method', 'Phương thức'], ['type', 'Loại thu']];
+
+const arcPath = (a0, a1, R = 92, r = 60, c = 100) => {
+  if (a1 - a0 >= Math.PI * 2 - 1e-6) {
+    // a single 100% slice: outer ring clockwise, hole counter-clockwise
+    return `M${c + R},${c} A${R},${R} 0 1 1 ${c - R},${c} A${R},${R} 0 1 1 ${c + R},${c} Z `
+      + `M${c + r},${c} A${r},${r} 0 1 0 ${c - r},${c} A${r},${r} 0 1 0 ${c + r},${c} Z`;
+  }
+  const pt = (rad, a) => `${(c + rad * Math.cos(a)).toFixed(3)},${(c + rad * Math.sin(a)).toFixed(3)}`;
+  const large = a1 - a0 > Math.PI ? 1 : 0;
+  return `M${pt(R, a0)} A${R},${R} 0 ${large} 1 ${pt(R, a1)} L${pt(r, a1)} A${r},${r} 0 ${large} 0 ${pt(r, a0)} Z`;
+};
+
+const RevenueDonut = ({ stats, byType }) => {
+  const [mode, setMode] = useState('department');
+  const [active, setActive] = useState(null);
+  const deptSlots = useRef(new Map()); // department name -> colour slot, so a department keeps its colour
+
+  const slices = useMemo(() => {
+    if (mode === 'type') {
+      return [
+        { key: 'consultation', label: 'Phí khám', value: Number(byType.consultation.revenue) || 0, count: Number(byType.consultation.count) || 0, color: 'var(--series-1)' },
+        { key: 'medication', label: 'Tiền thuốc', value: Number(byType.medication.revenue) || 0, count: Number(byType.medication.count) || 0, color: 'var(--series-2)' }
+      ].filter((s) => s.value > 0);
+    }
+
+    if (mode === 'method') {
+      const out = [];
+      const other = { value: 0, count: 0 };
+      for (const m of stats.by_method || []) {
+        const v = Number(m.revenue) || 0;
+        if (v <= 0) continue;
+        const k = METHOD_ORDER.indexOf(m.payment_method);
+        if (k < 0) { other.value += v; other.count += Number(m.count) || 0; continue; }
+        out.push({ key: m.payment_method, label: PAYMENT_METHOD_LABELS[m.payment_method], value: v, count: Number(m.count) || 0, color: DONUT_SLOTS[k] });
+      }
+      out.sort((a, b) => b.value - a.value);
+      if (other.value > 0) out.push({ key: '_other', label: 'Khác', ...other, color: DONUT_OTHER });
+      return out;
+    }
+
+    const rows = (stats.by_department || [])
+      .map((d) => ({ name: d.department_name || 'Khác', value: Number(d.revenue) || 0, count: Number(d.count) || 0 }))
+      .filter((d) => d.value > 0)
+      .sort((a, b) => b.value - a.value);
+    const top = rows.filter((d) => d.name !== 'Khác').slice(0, DONUT_SLOTS.length);
+    const rest = rows.filter((d) => !top.includes(d));
+
+    // colour follows the department, not its rank: keep its previous slot while it is free
+    const prev = deptSlots.current;
+    const next = new Map();
+    const used = new Set();
+    top.forEach((d) => {
+      const s = prev.get(d.name);
+      if (s !== undefined && !used.has(s)) { next.set(d.name, s); used.add(s); }
+    });
+    top.forEach((d) => {
+      if (next.has(d.name)) return;
+      const s = DONUT_SLOTS.findIndex((_, k) => !used.has(k));
+      next.set(d.name, s);
+      used.add(s);
+    });
+    prev.forEach((s, name) => { if (!next.has(name) && !used.has(s)) next.set(name, s); });
+    deptSlots.current = next;
+
+    const out = top.map((d) => ({ key: d.name, label: d.name, value: d.value, count: d.count, color: DONUT_SLOTS[next.get(d.name)] }));
+    if (rest.length) {
+      out.push({
+        key: '_other',
+        label: rest.length === 1 ? rest[0].name : `Khác (${rest.length} mục)`,
+        value: rest.reduce((s, d) => s + d.value, 0),
+        count: rest.reduce((s, d) => s + d.count, 0),
+        color: DONUT_OTHER
+      });
+    }
+    return out;
+  }, [mode, stats, byType]);
+
+  const total = slices.reduce((s, x) => s + x.value, 0);
+  const count = slices.reduce((s, x) => s + x.count, 0);
+  const share = (v) => {
+    const p = (v / total) * 100;
+    return p > 0 && p < 1 ? '<1%' : `${Math.round(p)}%`;
+  };
+  let angle = -Math.PI / 2;
+  const arcs = slices.map((s) => {
+    const a0 = angle;
+    angle += (s.value / (total || 1)) * Math.PI * 2;
+    return { ...s, d: arcPath(a0, angle) };
+  });
+  const cur = active != null ? slices[active] : null;
+
+  return (
+    <section className="pm-card pm-card-flex">
+      <div className="pm-card-head">
+        <h3>Cơ cấu doanh thu</h3>
+        <div className="pm-segmented pm-segmented-sm" role="group" aria-label="Chia theo">
+          {DONUT_MODES.map(([id, label]) => (
+            <button key={id} className={mode === id ? 'active' : ''} onClick={() => { setMode(id); setActive(null); }}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {total <= 0 ? (
+        <div className="pm-chart-empty">Chưa có dữ liệu</div>
+      ) : (
+        <div className="pm-donut-wrap">
+          <div className="pm-donut">
+            <svg viewBox="0 0 200 200" aria-hidden="true" onClick={() => setActive(null)} onMouseLeave={() => setActive(null)}>
+              {arcs.map((s, i) => (
+                <path
+                  key={s.key}
+                  d={s.d}
+                  className={`pm-donut-slice ${active != null && active !== i ? 'dim' : ''}`}
+                  style={{ fill: s.color }}
+                  onMouseEnter={() => setActive(i)}
+                  onClick={(e) => { e.stopPropagation(); setActive(i); }}
+                />
+              ))}
+            </svg>
+            <div className="pm-donut-center">
+              {cur ? (
+                <>
+                  <span className="pm-donut-big">{share(cur.value)}</span>
+                  <span className="pm-donut-name">{cur.label}</span>
+                  <span className="pm-donut-sub">{formatCompact(cur.value)}</span>
+                </>
+              ) : (
+                <>
+                  <span className="pm-donut-name">Tổng</span>
+                  <span className="pm-donut-big">{formatCompact(total)}</span>
+                  <span className="pm-donut-sub">{count} giao dịch</span>
+                </>
+              )}
+            </div>
+          </div>
+          <ul className="pm-donut-legend">
+            {slices.map((s, i) => (
+              <li
+                key={s.key}
+                className={active === i ? 'active' : ''}
+                tabIndex={0}
+                title={`${s.count} giao dịch`}
+                onMouseEnter={() => setActive(i)}
+                onMouseLeave={() => setActive(null)}
+                onFocus={() => setActive(i)}
+                onBlur={() => setActive(null)}
+                onClick={() => setActive(i)}
+              >
+                <span className="pm-swatch" style={{ background: s.color }} />
+                <span className="pm-donut-label">{s.label}</span>
+                <span className="pm-donut-value">{formatCurrency(s.value)}</span>
+                <span className="pm-donut-share">{share(s.value)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
   );
 };
 
