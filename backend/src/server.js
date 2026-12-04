@@ -1,6 +1,9 @@
 const express = require('express');
 const cors = require('cors');
 require('dotenv').config();
+// Giờ Việt Nam cho mọi phép tính ngày/giờ (khung giờ đã qua, mã đặt lịch, nhắc lịch...).
+// Máy chủ host chạy giờ UTC, lệch 7 tiếng so với máy phát triển.
+process.env.TZ = process.env.TZ || 'Asia/Ho_Chi_Minh';
 
 // Import security middleware
 const { securityMiddleware, securityAuditMiddleware } = require('./middleware/securityMiddleware');

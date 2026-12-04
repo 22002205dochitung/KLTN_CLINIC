@@ -41,9 +41,11 @@ const pool = mysql.createPool(dbConfig);
 
 // MySQL 8 / TiDB enable ONLY_FULL_GROUP_BY by default; the reports were written for MariaDB
 // (XAMPP), so every connection uses the same, MariaDB-like SQL mode.
+// NOW()/CURDATE() in SQL run on Vietnam time too: a host MySQL runs in UTC (Vietnam has no DST,
+// so the fixed offset is exact and needs no time zone tables).
 if (typeof pool.on === 'function') pool.on('connection', (connection) => {
     connection.query(
-        "SET SESSION sql_mode = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'",
+        "SET SESSION sql_mode = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION', time_zone = '+07:00'",
         () => undefined
     );
 });
