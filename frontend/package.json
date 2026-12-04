@@ -6,7 +6,7 @@
   "scripts": {
     "test": "react-scripts test",
     "start": "set HOST=0.0.0.0&& react-scripts start",
-    "build": "react-scripts build",
+    "build": "node -e \"process.env.PUBLIC_URL='';require('react-scripts/scripts/build')\"",
     "start:https": "node scripts/https-proxy.js"
   },
   "keywords": [],
