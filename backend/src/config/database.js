@@ -118,10 +118,22 @@ const ensurePaymentTransactionsTable = async () => {
     await ensureTableExists('payment_transactions', createSql);
 };
 
+// Payments confirmed automatically used to get a technical note ("Tự động xác nhận qua SePay ...").
+// Drop those parts from the notes; anything else (e.g. "Hoàn tiền: ...") is kept.
+const removeSepayNotes = async () => {
+    const [rows] = await pool.query("SELECT id, notes FROM payment_transactions WHERE notes LIKE '%sepay%'");
+    for (const row of rows) {
+        const kept = String(row.notes).split(' | ').filter((part) => !/sepay/i.test(part)).join(' | ').trim();
+        // updated_at = updated_at: cleaning a note is not a change of the payment itself
+        await pool.execute('UPDATE payment_transactions SET notes = ?, updated_at = updated_at WHERE id = ?', [kept || null, row.id]);
+    }
+};
+
 const ensureClinicSchemaCompatibility = async () => {
     try {
         await ensurePaymentTransactionsTable();
         await ensureAppointmentColumns();
+        await removeSepayNotes();
     } catch (error) {
         console.warn('⚠️ Schema compatibility check warning:', error.message);
     }

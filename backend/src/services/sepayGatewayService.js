@@ -169,7 +169,7 @@ const confirmInvoice = async (invoice, source = 'confirm') => {
       appointment_id: appointmentId,
       amount: order.amount,
       payment_method: method,
-      notes: `Cổng SePay (${source}) · đơn ${invoice}${order.tx?.transaction_id ? ` · GD ${order.tx.transaction_id}` : ''}`,
+      notes: null,
       bank_reference: reference.slice(0, 100),
       user_id: null,
       ipAddress: 'sepay-gateway',

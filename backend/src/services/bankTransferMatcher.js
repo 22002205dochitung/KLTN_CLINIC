@@ -48,7 +48,8 @@ const applyIncomingTransfer = async ({ amount, content, accountNumber, reference
       appointment_id: appointmentId,
       amount,
       payment_method: 'bank_transfer',
-      notes: `Tự động xác nhận qua SePay (${source}) · ref ${reference || 'n/a'} · "${content.slice(0, 120)}"`,
+      // no note: the bank reference already has its own column, the notes are for staff/patients
+      notes: null,
       bank_reference: reference,
       user_id: null,
       ipAddress: ipAddress || 'sepay',
