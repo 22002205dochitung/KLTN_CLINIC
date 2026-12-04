@@ -632,8 +632,12 @@ class PaymentService {
      * @param {Object} filters - { search, date }
      */
     async getPendingPayments(filters = {}) {
-        const { search, date } = filters;
-        const like = search ? `%${search.trim()}%` : null;
+        const { date } = filters;
+        const term = String(filters.search || '').trim();
+        const like = term ? `%${term}%` : null;
+        // a bare number is the appointment / record number; "THCT151" (the bank-transfer note) is appointment 151
+        const transferId = /^THCT\d+$/i.test(term) ? toInt(term.slice(4), 0) : 0;
+        const numberId = /^\d+$/.test(term) ? toInt(term, 0) : 0;
 
         // ---- Consultations ----
         let consultationWhere = `WHERE a.status <> 'cancelled' AND a.payment_status = 'unpaid'`;
@@ -643,13 +647,14 @@ class PaymentService {
             consultationParams.push(date);
         }
         if (like) {
-            consultationWhere += ' AND (p.fullname LIKE ? OR p.phone LIKE ? OR a.id = ?)';
-            consultationParams.push(like, like, toInt(search, 0));
+            // booking code is what the patient's ticket shows (e.g. 261205-NTQ-003)
+            consultationWhere += ' AND (p.fullname LIKE ? OR p.phone LIKE ? OR a.booking_code LIKE ? OR a.id = ?)';
+            consultationParams.push(like, like, like, transferId || numberId);
         }
 
         const [consultations] = await db.pool.execute(
             `SELECT
-                a.id AS appointment_id, a.appointment_date, a.time_slot, a.status,
+                a.id AS appointment_id, a.booking_code, a.appointment_date, a.time_slot, a.status,
                 a.consultation_fee, a.patient_id, a.payment_method, a.transfer_reported_at,
                 CONCAT('THCT', a.id) AS transfer_content,
                 p.fullname AS patient_name, p.phone AS patient_phone,
@@ -691,13 +696,13 @@ class PaymentService {
             medicationParams.push(date);
         }
         if (like) {
-            medicationWhere += ' AND (p.fullname LIKE ? OR p.phone LIKE ? OR mr.id = ?)';
-            medicationParams.push(like, like, toInt(search, 0));
+            medicationWhere += ' AND (p.fullname LIKE ? OR p.phone LIKE ? OR a.booking_code LIKE ? OR mr.id = ?)';
+            medicationParams.push(like, like, like, numberId);
         }
 
         const [medications] = await db.pool.execute(
             `SELECT
-                mr.id AS medical_record_id, mr.appointment_id, mr.diagnosis, mr.created_at,
+                mr.id AS medical_record_id, mr.appointment_id, a.booking_code, mr.diagnosis, mr.created_at,
                 mr.medication_payment_status, a.patient_id,
                 p.fullname AS patient_name, p.phone AS patient_phone,
                 du.fullname AS doctor_name, dep.name AS department_name,

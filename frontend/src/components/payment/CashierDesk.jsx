@@ -80,7 +80,7 @@ const CashierDesk = ({ onBack }) => {
         <input
           type="search"
           className="cashier-input cashier-search"
-          placeholder="Tìm theo tên, số điện thoại hoặc mã…"
+          placeholder="Tìm theo tên, SĐT, mã lịch hẹn…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -173,7 +173,7 @@ const ConsultationTable = ({ items, onCollect }) => {
         <tbody>
           {items.map((c) => (
             <tr key={c.appointment_id} className={c.transfer_reported_at ? 'row-reported' : undefined}>
-              <td data-label="Mã LH">{c.appointment_id}</td>
+              <td data-label="Mã LH">{c.booking_code || c.appointment_id}</td>
               <td data-label="Bệnh nhân">
                 <div className="cell-main">{c.patient_name || '—'}</div>
                 <div className="cell-sub">{c.patient_phone}</div>
@@ -236,7 +236,10 @@ const MedicationTable = ({ items, onCollect }) => {
         <tbody>
           {items.map((m) => (
             <tr key={m.medical_record_id}>
-              <td data-label="Mã HS">{m.medical_record_id}</td>
+              <td data-label="Mã HS">
+                <div className="cell-main">{m.medical_record_id}</div>
+                {m.booking_code && <div className="cell-sub">LH {m.booking_code}</div>}
+              </td>
               <td data-label="Bệnh nhân">
                 <div className="cell-main">{m.patient_name || '—'}</div>
                 <div className="cell-sub">{m.patient_phone}</div>
@@ -327,7 +330,7 @@ const ConsultationCheckout = ({ item, onClose, onPaid }) => {
 
   return (
     <Modal
-      title={`Thu phí khám · Lịch hẹn ${item.appointment_id}`}
+      title={`Thu phí khám · Lịch hẹn ${item.booking_code || item.appointment_id}`}
       onClose={onClose}
       footer={
         <>
