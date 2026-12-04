@@ -11,8 +11,8 @@ const maskName = (name) => {
 
 /**
  * Today's queue of one or more doctors, hospital style.
- * Ticket number = rank of the check-in among today's check-ins with that doctor (finished
- * patients included, so a number never changes during the day).
+ * Ticket number = rank of the check-in among all of today's check-ins at the clinic (finished
+ * patients included, so a number never changes during the day and no two rooms share a number).
  * State of a ticket:
  *  - done     : examination completed
  *  - serving  : called by the doctor (latest call, not marked absent) – "đang mời vào phòng"
@@ -36,12 +36,17 @@ const boardPayload = (groups) => {
         call_count: Number(g.current.call_count) || 0
       }
       : null,
-    waiting: g.waiting.map((t) => ({ number: t.number, name: String(t.patient_name || '').trim() })),
+    // one line per booking: the same patient with two bookings gets two numbers, each with its own slot
+    waiting: g.waiting.map((t) => ({
+      number: t.number,
+      name: String(t.patient_name || '').trim(),
+      time_slot: t.time_slot || ''
+    })),
     // appointment_id lets a signed-in receptionist call the patient again from the TV screen
     missed: g.missed.map((t) => ({ number: t.number, name: String(t.patient_name || '').trim(), appointment_id: t.id })),
     waiting_count: g.waiting.length,
     done_count: g.done_count,
-    last_number: g.tickets.length
+    last_number: g.tickets.length ? g.tickets[g.tickets.length - 1].number : 0
   }));
 
   const recent_calls = groups
@@ -49,7 +54,9 @@ const boardPayload = (groups) => {
       .filter((t) => t.called_at)
       .map((t) => ({ number: t.number, room: g.room, doctor_name: g.doctor_name, called_at: t.called_at, state: t.state })))
     .sort((a, b) => new Date(b.called_at) - new Date(a.called_at))
-    .slice(0, 6);
+    .slice(0, 6)
+    // the 6 latest calls, listed top to bottom from the smallest number
+    .sort((a, b) => a.number - b.number);
 
   return { generated_at: new Date().toISOString(), doctors, recent_calls, voice: ttsService.isConfigured() ? 'fpt' : 'browser' };
 };
@@ -67,13 +74,19 @@ const loadQueues = async (doctorId = null, conn = db.pool) => {
      JOIN users du ON du.id = d.user_id
      LEFT JOIN departments dep ON dep.id = d.department_id
      WHERE a.appointment_date = CURDATE() AND a.status IN ('checked_in', 'completed')
-       ${doctorId ? 'AND a.doctor_id = ?' : ''}
-     ORDER BY dep.name, du.fullname, a.doctor_id, queue_time, a.id`,
-    doctorId ? [doctorId] : []
+     ORDER BY queue_time, a.id`
   );
 
+  // One number sequence for the whole clinic: 01, 02, 03… in check-in order, never repeated
+  // between rooms. All of today's check-ins are read even for one doctor, or the numbers would differ.
+  // Every list is built in number order (small to large), and the rooms are ordered by their first
+  // number of the day, which never changes, so the cards on the screens do not jump around.
+  const ordered = [...rows].sort((x, y) => (new Date(x.queue_time) - new Date(y.queue_time)) || (x.id - y.id));
+  const numberOf = new Map(ordered.map((r, i) => [r.id, i + 1]));
+
   const byDoctor = new Map();
-  rows.forEach((r) => {
+  ordered.forEach((r) => {
+    if (doctorId && Number(r.doctor_id) !== Number(doctorId)) return;
     if (!byDoctor.has(r.doctor_id)) {
       byDoctor.set(r.doctor_id, {
         doctor_id: r.doctor_id,
@@ -84,7 +97,7 @@ const loadQueues = async (doctorId = null, conn = db.pool) => {
       });
     }
     const g = byDoctor.get(r.doctor_id);
-    g.tickets.push({ ...r, number: g.tickets.length + 1 });
+    g.tickets.push({ ...r, number: numberOf.get(r.id) });
   });
 
   byDoctor.forEach((g) => {

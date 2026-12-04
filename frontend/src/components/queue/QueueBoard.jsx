@@ -365,7 +365,11 @@ const QueueBoard = ({ onExit, mine = false, canManage = false }) => {
                   ) : (
                     <ol>
                       {d.waiting.slice(0, 4).map((t) => (
-                        <li key={t.number}><b>{pad(t.number)}</b> {t.name}</li>
+                        <li key={t.number}>
+                          <b>{pad(t.number)}</b>
+                          <span className="qb-next-name">{t.name}</span>
+                          {t.time_slot && <small className="qb-next-slot">Hẹn {String(t.time_slot).split('-')[0]}</small>}
+                        </li>
                       ))}
                       {d.waiting.length > 4 && <li className="qb-more">+{d.waiting.length - 4} người nữa</li>}
                     </ol>

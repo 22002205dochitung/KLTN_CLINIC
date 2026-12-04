@@ -579,9 +579,22 @@ body.is-queue-board .install-banner {
 
 .qb-next { display: flex; flex-direction: column; justify-content: center; padding: 8px 14px; min-width: 0; }
 .qb-next .qb-label { font-size: 11px; letter-spacing: 1.5px; }
-.qb-next ol { flex-direction: row; flex-wrap: wrap; margin-top: 6px; gap: 6px; }
-.qb-next li { padding: 6px 12px; font-size: 22px; font-weight: 600; gap: 10px; }
-.qb-next li b { min-width: 0; font-size: 24px; }
+/* one waiting number per line: two bookings of the same patient show as two separate lines */
+.qb-next ol { flex-direction: column; margin-top: 6px; gap: 6px; }
+.qb-next li { align-items: center; padding: 6px 12px; font-size: 22px; font-weight: 600; gap: 12px; }
+.qb-next li b { min-width: 34px; font-size: 24px; }
+.qb-next-name { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
+.qb-next-slot {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #dbeafe;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .qb-none { padding: 2px 0; font-size: 16px; }
 .qb-missed { margin-top: 6px; }
 
@@ -622,6 +635,7 @@ body.is-queue-board .install-banner {
 .qb-grid.is-room .qb-next { padding: 16px 26px; }
 .qb-grid.is-room .qb-next li { padding: 8px 18px; font-size: 26px; }
 .qb-grid.is-room .qb-next li b { font-size: 32px; }
+.qb-grid.is-room .qb-next-slot { font-size: 20px; }
 .qb-grid.is-room .qb-none { font-size: 26px; }
 .qb-grid.is-room .qb-stats {
   flex-direction: row; justify-content: space-around;

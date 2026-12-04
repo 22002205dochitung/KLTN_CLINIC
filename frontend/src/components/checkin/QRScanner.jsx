@@ -89,7 +89,7 @@ const QRScanner = () => {
   const [notice, setNotice] = useState('');
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [sound, setSound] = useState(readSoundPref);
-  const [history, setHistory] = useState([]);     // check-ins of this session (newest first)
+  const [history, setHistory] = useState([]);     // check-ins of this session (newest first; shown by number)
   const cameraQueue = useRef(Promise.resolve());
   const lastCode = useRef({ code: '', at: 0 });
   const soundRef = useRef(sound);
@@ -444,7 +444,10 @@ const QRScanner = () => {
           <div className="ck-history-title">Đã check-in trong phiên này: <b>{history.length}</b></div>
           {history.length > 0 && (
             <ul>
-              {history.map((h, i) => (
+              {/* listed by ticket number, smallest at the top */}
+              {[...history]
+                .sort((a, b) => ((a.number ?? Infinity) - (b.number ?? Infinity)) || (a.at - b.at))
+                .map((h, i) => (
                 <li key={`${h.at.getTime()}-${i}`}>
                   <span className="ck-history-time">{pad2(h.at.getHours())}:{pad2(h.at.getMinutes())}</span>
                   <span className="ck-history-name">{h.name || 'Bệnh nhân'}</span>
