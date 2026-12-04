@@ -118,12 +118,17 @@ const ensurePaymentTransactionsTable = async () => {
     await ensureTableExists('payment_transactions', createSql);
 };
 
-// Payments confirmed automatically used to get a technical note ("Tự động xác nhận qua SePay ...").
-// Drop those parts from the notes; anything else (e.g. "Hoàn tiền: ...") is kept.
-const removeSepayNotes = async () => {
-    const [rows] = await pool.query("SELECT id, notes FROM payment_transactions WHERE notes LIKE '%sepay%'");
+// The system used to write its own notes on payments: "Tự động xác nhận qua SePay ..." when a
+// transfer was confirmed and "Hoàn tiền: <reason>" on a refund. Drop those parts; notes typed by
+// staff are kept.
+const isSystemNote = (part) => /sepay/i.test(part) || /^ho[aà]n ti[eề]n/i.test(part.trim());
+const removeSystemNotes = async () => {
+    const [rows] = await pool.query(
+        "SELECT id, notes FROM payment_transactions WHERE notes LIKE '%sepay%' OR notes LIKE '%hoàn tiền%'"
+    );
     for (const row of rows) {
-        const kept = String(row.notes).split(' | ').filter((part) => !/sepay/i.test(part)).join(' | ').trim();
+        const kept = String(row.notes).split(' | ').filter((part) => !isSystemNote(part)).join(' | ').trim();
+        if (kept === String(row.notes).trim()) continue;
         // updated_at = updated_at: cleaning a note is not a change of the payment itself
         await pool.execute('UPDATE payment_transactions SET notes = ?, updated_at = updated_at WHERE id = ?', [kept || null, row.id]);
     }
@@ -133,7 +138,7 @@ const ensureClinicSchemaCompatibility = async () => {
     try {
         await ensurePaymentTransactionsTable();
         await ensureAppointmentColumns();
-        await removeSepayNotes();
+        await removeSystemNotes();
     } catch (error) {
         console.warn('⚠️ Schema compatibility check warning:', error.message);
     }

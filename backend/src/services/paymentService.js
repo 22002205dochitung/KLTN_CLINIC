@@ -570,10 +570,10 @@ class PaymentService {
                 throw new PaymentError('INVALID_STATE', 'Chỉ có thể hoàn tiền giao dịch đã thanh toán', 409);
             }
 
-            const note = [tx.notes, `Hoàn tiền${reason ? ': ' + reason : ''}`].filter(Boolean).join(' | ');
+            // notes stay as they were: the status already shows "Đã hoàn tiền" and the reason is in the audit log
             await connection.execute(
-                `UPDATE payment_transactions SET payment_status = 'refunded', notes = ? WHERE id = ?`,
-                [note, transactionId]
+                `UPDATE payment_transactions SET payment_status = 'refunded' WHERE id = ?`,
+                [transactionId]
             );
 
             if (tx.transaction_type === 'consultation') {
