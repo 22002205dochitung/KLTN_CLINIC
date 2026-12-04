@@ -47,9 +47,15 @@ const fixLocalhostForOtherDevices = (base) => {
   return base;
 };
 
-export const API_BASE = fixLocalhostForOtherDevices(
+// Host (Vibe Host) truyền địa chỉ backend không kèm /api -> tự thêm cho đúng đường dẫn API
+const ensureApiSuffix = (base) => {
+  const trimmed = base.replace(/\/$/, '');
+  return /\/api$/.test(trimmed) ? trimmed : `${trimmed}/api`;
+};
+
+export const API_BASE = ensureApiSuffix(fixLocalhostForOtherDevices(
   process.env.REACT_APP_API_BASE || fromLegacy || sameHostBackend()
-).replace(/\/$/, '');
+));
 export const API_ORIGIN = API_BASE.replace(/\/api$/, '');
 
 export default API_BASE;
