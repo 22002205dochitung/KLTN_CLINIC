@@ -34,6 +34,10 @@ const PatientRecordsLookup = ({ initialPatient = null }) => {
   const [loadingRecords, setLoadingRecords] = useState(false);
   const [selectedRecordId, setSelectedRecordId] = useState(null);
   const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(null); // patient id waiting for "Xác nhận xoá"
+  const [deleting, setDeleting] = useState(false);
+  const isAdmin = role === 'admin';
 
   const search = async (e) => {
     e?.preventDefault();
@@ -44,6 +48,8 @@ const PatientRecordsLookup = ({ initialPatient = null }) => {
     try {
       setSearching(true);
       setError('');
+      setMessage('');
+      setConfirmDelete(null);
       const res = await axios.get(`${API_BASE}/users/search`, { params: { query: query.trim() }, headers: authHeader() });
       setResults(res.data.users || []);
       setSearched(true);
@@ -51,6 +57,23 @@ const PatientRecordsLookup = ({ initialPatient = null }) => {
       setError(errorText(err, 'Không thể tìm kiếm bệnh nhân'));
     } finally {
       setSearching(false);
+    }
+  };
+
+  // Admin only. The server refuses patients with appointments or payments so no visit history is lost.
+  const removePatient = async (u) => {
+    try {
+      setDeleting(true);
+      setError('');
+      setMessage('');
+      await axios.delete(`${API_BASE}/users/${u.id}`, { headers: authHeader() });
+      setResults((list) => list.filter((x) => x.id !== u.id));
+      setMessage(`Đã xoá bệnh nhân ${u.fullName} (${u.phone || 'không có SĐT'})`);
+    } catch (err) {
+      setError(errorText(err, 'Không thể xoá bệnh nhân'));
+    } finally {
+      setDeleting(false);
+      setConfirmDelete(null);
     }
   };
 
@@ -101,6 +124,7 @@ const PatientRecordsLookup = ({ initialPatient = null }) => {
       </div>
 
       {error && <div className="cashier-alert cashier-alert-error"><Icon name="alert" size="1em" className="ic-inline" /> {error}</div>}
+      {message && !patient && <div className="cashier-alert cashier-alert-success">✓ {message}</div>}
 
       {!patient && (
         <>
@@ -120,6 +144,12 @@ const PatientRecordsLookup = ({ initialPatient = null }) => {
 
           {searched && results.length === 0 && (
             <div className="cashier-empty">Không tìm thấy bệnh nhân phù hợp</div>
+          )}
+
+          {results.length > 0 && isAdmin && (
+            <p className="cashier-hint" style={{ margin: '0 0 8px' }}>
+              Chỉ xoá được bệnh nhân chưa có lịch hẹn hay giao dịch (vd. hồ sơ tạo trùng). Bệnh nhân đã khám được giữ lại để không mất lịch sử khám.
+            </p>
           )}
 
           {results.length > 0 && (
@@ -145,9 +175,35 @@ const PatientRecordsLookup = ({ initialPatient = null }) => {
                       <td className="num">{u.appointmentCount}</td>
                       <td>{formatDate(u.lastAppointmentDate)}</td>
                       <td className="actions">
-                        <button className="cashier-btn cashier-btn-primary cashier-btn-sm" onClick={() => setPatient(u)}>
-                          Xem hồ sơ
-                        </button>
+                        {confirmDelete === u.id ? (
+                          <>
+                            <button className="cashier-btn cashier-btn-secondary cashier-btn-sm" onClick={() => setConfirmDelete(null)} disabled={deleting}>
+                              Không
+                            </button>{' '}
+                            <button className="cashier-btn cashier-btn-danger cashier-btn-sm" onClick={() => removePatient(u)} disabled={deleting}>
+                              {deleting ? 'Đang xoá…' : 'Xác nhận xoá'}
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <button className="cashier-btn cashier-btn-primary cashier-btn-sm" onClick={() => setPatient(u)}>
+                              Xem hồ sơ
+                            </button>
+                            {isAdmin && (
+                              <>
+                                {' '}
+                                <button
+                                  className="cashier-btn cashier-btn-danger cashier-btn-sm"
+                                  disabled={u.appointmentCount > 0}
+                                  title={u.appointmentCount > 0 ? 'Bệnh nhân đã có lịch hẹn – giữ lại để không mất lịch sử khám' : 'Xoá bệnh nhân này'}
+                                  onClick={() => { setConfirmDelete(u.id); setMessage(''); setError(''); }}
+                                >
+                                  Xoá
+                                </button>
+                              </>
+                            )}
+                          </>
+                        )}
                       </td>
                     </tr>
                   ))}
