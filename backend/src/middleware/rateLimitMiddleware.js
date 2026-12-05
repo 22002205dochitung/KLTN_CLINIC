@@ -147,20 +147,39 @@ const authRateLimit = rateLimit({
  * - Applies to all /api/* routes
  * - More lenient than auth limiter
  */
-const globalRateLimit = rateLimit({
+// Requests per IP in 15 minutes. Several screens on one clinic network share one IP, so this is
+// generous; override with API_RATE_LIMIT_MAX=<n>.
+const GLOBAL_MAX = (() => {
+  const fromEnv = parseInt(process.env.API_RATE_LIMIT_MAX, 10);
+  return Number.isInteger(fromEnv) && fromEnv > 0 ? fromEnv : 3000;
+})();
+
+// Screens that refresh themselves every few seconds (TV queue board, queue consoles, the
+// bank-transfer page waiting for the money, notification bell). Reading them must never use up
+// the quota and block a booking.
+const POLLING_PATHS = [
+  /\/queue\/(board|my-board|console|overview|(estimate|position|my-position|doctor)\/\d+)$/,
+  /\/payments\/bank-transfer\/\d+$/,
+  /\/notifications\/?$/,
+];
+const isPolling = (req) => req.method === 'GET'
+  && POLLING_PATHS.some((re) => re.test(req.originalUrl.split('?')[0]));
+
+const globalLimiter = rateLimit({
   store: newStore(),
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 1000, // Limit each IP to 1000 requests per windowMs
+  max: GLOBAL_MAX,
   message: createRateLimitMessage({
     windowMs: 15 * 60 * 1000,
-    max: 1000,
+    max: GLOBAL_MAX,
     type: 'API requests'
   }),
-  
+  skip: isPolling,
+
   // Count all requests
   skipSuccessfulRequests: false,
   skipFailedRequests: false,
-  
+
   // Custom handler for rate limit exceeded
   handler: (req, res, next, options) => {
     rateLimitHandler(req, res, next, {
@@ -175,6 +194,13 @@ const globalRateLimit = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
 });
+
+// Mounted on /api and again on many routes: count each request once, not twice
+const globalRateLimit = (req, res, next) => {
+  if (req.globalRateCounted) return next();
+  req.globalRateCounted = true;
+  return globalLimiter(req, res, next);
+};
 
 /**
  * Aggressive Rate Limiter for Suspicious Activity
