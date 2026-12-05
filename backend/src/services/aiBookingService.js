@@ -231,12 +231,12 @@ async function validateDraft(input) {
   return { draft, notes };
 }
 
-/** BHYT: the doctor of the department with the most room at that time (then the best rated) */
+/** BHYT: a random doctor among those of the department still free at that time */
 async function pickDoctorForSlot(departmentId, date, timeSlot) {
   const { bySlot } = await departmentFreeSlots(departmentId, date);
   const free = bySlot.get(timeSlot) || [];
-  free.sort((a, b) => (b.remaining - a.remaining) || ((Number(b.rating) || 0) - (Number(a.rating) || 0)) || (a.id - b.id));
-  return free[0] || null;
+  if (!free.length) return null;
+  return free[require('crypto').randomInt(free.length)];
 }
 
 const doctorOption = (d) => ({
