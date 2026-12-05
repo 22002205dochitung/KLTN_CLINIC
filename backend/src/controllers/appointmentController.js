@@ -1096,19 +1096,22 @@ class AppointmentController {
       if (!phone || !/^0[0-9]{9}$/.test(String(phone).trim())) {
         return res.status(400).json({ success: false, message: 'Số điện thoại không hợp lệ (10 chữ số, bắt đầu bằng 0)' });
       }
-      // Khám BHYT: the patient picks department + day + time, the system assigns the doctor.
-      // A doctor sent by the client (old page, API call) is never used - only its department.
+      // Khám BHYT: the patient picks department + day + time, the system assigns the doctor
+      // (the least booked one, shown on the form / chat before confirming). The doctor sent back is the
+      // one the system showed: kept only if it is of that department and still free at that time,
+      // otherwise the system assigns again.
       let insuranceDeptId = isInsurance ? Number(req.body.departmentId) || null : null;
       if (isInsurance && !insuranceDeptId && doctorId) {
         const [[d]] = await db.pool.execute('SELECT department_id FROM doctors WHERE id = ?', [Number(doctorId) || 0]);
         insuranceDeptId = d ? d.department_id : null;
       }
-      if (isInsurance) doctorId = null;
       if (isInsurance && insuranceDeptId && appointmentDate && timeSlot
         && validator.isDate(String(appointmentDate), { format: 'YYYY-MM-DD', strictMode: true })
         && TIME_SLOT_REGEX.test(String(timeSlot))) {
-        const picked = await require('../services/aiBookingService')
-          .pickDoctorForSlot(insuranceDeptId, String(appointmentDate), String(timeSlot));
+        const ai = require('../services/aiBookingService');
+        const { bySlot } = await ai.departmentFreeSlots(insuranceDeptId, String(appointmentDate));
+        const shown = (bySlot.get(String(timeSlot)) || []).find((d) => d.id === Number(doctorId));
+        const picked = shown || ai.bestFreeDoctor(bySlot, String(timeSlot));
         if (!picked) {
           return res.status(409).json({
             success: false,

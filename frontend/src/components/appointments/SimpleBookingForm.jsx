@@ -233,6 +233,26 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
     return () => { cancelled = true; };
   }, [insuranceFlow, formData.departmentId, formData.doctorId, formData.appointmentDate, slotsNonce]);
 
+  // Khám BHYT: once department + day + time are chosen, the system assigns the doctor
+  // (the least booked one of the department at that time) and shows it under the times
+  const [assigned, setAssigned] = useState({ loading: false, doctor: null, error: '' });
+  useEffect(() => {
+    if (!insuranceFlow || !formData.departmentId || !formData.appointmentDate || !formData.timeSlot) {
+      setAssigned({ loading: false, doctor: null, error: '' });
+      return undefined;
+    }
+    let cancelled = false;
+    setAssigned({ loading: true, doctor: null, error: '' });
+    axios.get(`${API_BASE}/appointments/insurance-doctor`, {
+      params: { departmentId: formData.departmentId, date: formData.appointmentDate, timeSlot: formData.timeSlot }
+    })
+      .then((res) => { if (!cancelled) setAssigned({ loading: false, doctor: res.data?.doctor || null, error: '' }); })
+      .catch((err) => {
+        if (!cancelled) setAssigned({ loading: false, doctor: null, error: err.response?.data?.message || 'Không phân được bác sĩ, vui lòng chọn lại giờ' });
+      });
+    return () => { cancelled = true; };
+  }, [insuranceFlow, formData.departmentId, formData.appointmentDate, formData.timeSlot, slotsNonce]);
+
   const askBirth = Boolean(isStaff || (isPatient && accountBirth === ''));
 
   // Recommended slots for the chosen doctor/day (patient habit, fewer people, earliest)
@@ -333,8 +353,8 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
         {
           fullName: formData.fullName.trim(),
           phone: formData.phone.trim(),
-          // BHYT: no doctor - the server assigns a free doctor of the department
-          doctorId: insuranceFlow ? undefined : Number(formData.doctorId),
+          // BHYT: the doctor the system assigned (shown above); the server re-assigns if it is no longer free
+          doctorId: insuranceFlow ? (assigned.doctor ? assigned.doctor.id : undefined) : Number(formData.doctorId),
           departmentId: Number(formData.departmentId),
           appointmentDate: formData.appointmentDate,
           timeSlot: formData.timeSlot,
@@ -853,7 +873,23 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
                   </>
                 )}
                 {insuranceFlow && formData.timeSlot && (
-                  <p className="insurance-note"><Icon name="doctor" size="1em" className="ic-inline" /> Hệ thống sẽ tự phân bác sĩ còn trống lúc {formData.timeSlot} khi bạn xác nhận lịch.</p>
+                  assigned.loading ? (
+                    <p className="insurance-note">Đang phân bác sĩ…</p>
+                  ) : assigned.doctor ? (
+                    <div className="assigned-doctor" role="status">
+                      <span className="assigned-doctor-icon" aria-hidden="true"><Icon name="doctor" size="1.4em" /></span>
+                      <div>
+                        <small>Bác sĩ khám (hệ thống phân)</small>
+                        <strong>{assigned.doctor.fullname}</strong>
+                        <span>
+                          {[assigned.doctor.degree, assigned.doctor.room ? `Phòng ${assigned.doctor.room}` : null, `${formData.timeSlot} · ${formatDate(formData.appointmentDate)}`]
+                            .filter(Boolean).join(' · ')}
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="insurance-note is-error">{assigned.error}</p>
+                  )
                 )}
               </div>
             )}

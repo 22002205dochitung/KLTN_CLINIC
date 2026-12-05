@@ -231,12 +231,29 @@ async function validateDraft(input) {
   return { draft, notes };
 }
 
-/** BHYT: a random doctor among those of the department still free at that time */
-async function pickDoctorForSlot(departmentId, date, timeSlot) {
-  const { bySlot } = await departmentFreeSlots(departmentId, date);
+/**
+ * BHYT: the doctor of the department to assign at that time - among those still free then,
+ * the one with the most free places left that day (the least booked), then the most free at
+ * that time; a tie is drawn at random so equal doctors share the patients.
+ */
+function bestFreeDoctor(bySlot, timeSlot) {
   const free = bySlot.get(timeSlot) || [];
   if (!free.length) return null;
-  return free[require('crypto').randomInt(free.length)];
+  const dayFree = new Map();
+  for (const list of bySlot.values()) {
+    list.forEach((d) => dayFree.set(d.id, (dayFree.get(d.id) || 0) + Number(d.remaining || 0)));
+  }
+  const scored = free.map((d) => ({ d, day: dayFree.get(d.id) || 0, now: Number(d.remaining || 0) }));
+  const maxDay = Math.max(...scored.map((s) => s.day));
+  const leastBooked = scored.filter((s) => s.day === maxDay);
+  const maxNow = Math.max(...leastBooked.map((s) => s.now));
+  const best = leastBooked.filter((s) => s.now === maxNow).map((s) => s.d);
+  return best[require('crypto').randomInt(best.length)];
+}
+
+async function pickDoctorForSlot(departmentId, date, timeSlot) {
+  const { bySlot } = await departmentFreeSlots(departmentId, date);
+  return bestFreeDoctor(bySlot, timeSlot);
 }
 
 const doctorOption = (d) => ({
@@ -378,9 +395,7 @@ async function nextStep(draft) {
     doctor = (bySlot.get(draft.timeSlot) || []).find((d) => d.id === draft.doctorId) || null;
   }
   if (!doctor) {
-    const free = [...(bySlot.get(draft.timeSlot) || [])]
-      .sort((a, b) => (b.remaining - a.remaining) || ((Number(b.rating) || 0) - (Number(a.rating) || 0)) || (a.id - b.id));
-    doctor = free[0] || null;
+    doctor = bestFreeDoctor(bySlot, draft.timeSlot); // same rule as the booking form
     if (!doctor) {
       return {
         step: 'time',
@@ -949,6 +964,7 @@ async function chat({ messages = [], draft: rawDraft = {}, action = null } = {})
 module.exports = {
   chat,
   pickDoctorForSlot,
+  bestFreeDoctor,
   departmentFreeSlots,
   nextStep,
   validateDraft,

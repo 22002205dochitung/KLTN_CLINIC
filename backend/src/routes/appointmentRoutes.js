@@ -100,6 +100,37 @@ router.get('/department-slots',
 );
 
 /**
+ * GET /api/appointments/insurance-doctor?departmentId=&date=&timeSlot=
+ * Khám BHYT: the doctor the system assigns for that department + time (random among the free ones),
+ * shown on the form under the time. Booking with it keeps it while it is still free.
+ */
+router.get('/insurance-doctor',
+    globalRateLimit,
+    async (req, res) => {
+        try {
+            const departmentId = parseInt(req.query.departmentId, 10);
+            const date = String(req.query.date || '');
+            const timeSlot = String(req.query.timeSlot || '');
+            const { TIME_SLOTS } = require('../config/booking');
+            if (!departmentId || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !TIME_SLOTS.includes(timeSlot)) {
+                return res.status(400).json({ success: false, message: 'Thiếu chuyên khoa, ngày hoặc giờ khám' });
+            }
+            const doc = await require('../services/aiBookingService').pickDoctorForSlot(departmentId, date, timeSlot);
+            if (!doc) {
+                return res.status(409).json({ success: false, message: 'Khung giờ này của chuyên khoa đã hết chỗ, vui lòng chọn giờ khác' });
+            }
+            res.json({
+                success: true,
+                doctor: { id: doc.id, fullname: doc.fullname, degree: doc.degree, room: doc.room, experience_years: doc.experience_years }
+            });
+        } catch (error) {
+            console.error('Insurance doctor error:', error);
+            res.status(500).json({ success: false, message: 'Không phân được bác sĩ, vui lòng thử lại' });
+        }
+    }
+);
+
+/**
  * POST /api/appointments/public/create
  * Create public appointment
  * - Public access (no authentication required)

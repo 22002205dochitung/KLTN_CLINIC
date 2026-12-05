@@ -732,6 +732,51 @@
   color: #991b1b;
 }
 
+/* BHYT: the doctor the system assigned, under the times */
+.assigned-doctor {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: 1px solid #a7f3d0;
+  border-radius: 10px;
+  background: #ecfdf5;
+  color: #065f46;
+}
+
+.assigned-doctor-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 50%;
+  background: #d1fae5;
+}
+
+.assigned-doctor small,
+.assigned-doctor strong,
+.assigned-doctor span {
+  display: block;
+}
+
+.assigned-doctor small {
+  font-size: 12px;
+  color: #047857;
+}
+
+.assigned-doctor strong {
+  font-size: 16px;
+  color: #064e3b;
+}
+
+.assigned-doctor span {
+  font-size: 13px;
+  color: #065f46;
+}
+
 /* payment hold countdown (online transfer) */
 .hold-countdown {
   margin: 10px 0;
