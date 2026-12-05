@@ -1096,12 +1096,19 @@ class AppointmentController {
       if (!phone || !/^0[0-9]{9}$/.test(String(phone).trim())) {
         return res.status(400).json({ success: false, message: 'Số điện thoại không hợp lệ (10 chữ số, bắt đầu bằng 0)' });
       }
-      // Khám BHYT: the patient picks department + day + time, the system assigns the doctor
-      if (!doctorId && isInsurance && req.body.departmentId && appointmentDate && timeSlot
+      // Khám BHYT: the patient picks department + day + time, the system assigns the doctor.
+      // A doctor sent by the client (old page, API call) is never used - only its department.
+      let insuranceDeptId = isInsurance ? Number(req.body.departmentId) || null : null;
+      if (isInsurance && !insuranceDeptId && doctorId) {
+        const [[d]] = await db.pool.execute('SELECT department_id FROM doctors WHERE id = ?', [Number(doctorId) || 0]);
+        insuranceDeptId = d ? d.department_id : null;
+      }
+      if (isInsurance) doctorId = null;
+      if (isInsurance && insuranceDeptId && appointmentDate && timeSlot
         && validator.isDate(String(appointmentDate), { format: 'YYYY-MM-DD', strictMode: true })
         && TIME_SLOT_REGEX.test(String(timeSlot))) {
         const picked = await require('../services/aiBookingService')
-          .pickDoctorForSlot(Number(req.body.departmentId), String(appointmentDate), String(timeSlot));
+          .pickDoctorForSlot(insuranceDeptId, String(appointmentDate), String(timeSlot));
         if (!picked) {
           return res.status(409).json({
             success: false,
