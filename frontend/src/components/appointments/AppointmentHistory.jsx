@@ -506,19 +506,16 @@ const AppointmentHistory = ({ onBack, initialFilter, onBookFollowUp }) => {
                     </small>
                   ) : (
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(100px, 1fr))', gap: 6 }}>
-                      {rescheduleSlots.slots.map((slot) => (
+                      {rescheduleSlots.slots.filter((slot) => slot.available).map((slot) => (
                         <button
                           key={slot.time_slot}
                           type="button"
-                          disabled={!slot.available}
                           onClick={() => setReschedule((r) => ({ ...r, timeSlot: slot.time_slot }))}
-                          style={slotButtonStyle(reschedule.timeSlot === slot.time_slot, slot.available)}
+                          style={slotButtonStyle(reschedule.timeSlot === slot.time_slot, true)}
                         >
                           {slot.time_slot}
-                          {slot.capacity > 1 && !slot.past && (
-                            <span className="slot-remaining">
-                              {slot.full ? 'Đã đủ' : `còn ${slot.remaining}/${slot.capacity}`}
-                            </span>
+                          {slot.capacity > 1 && (
+                            <span className="slot-remaining">còn {slot.remaining}/{slot.capacity}</span>
                           )}
                         </button>
                       ))}

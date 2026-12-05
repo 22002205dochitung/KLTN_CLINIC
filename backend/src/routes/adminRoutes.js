@@ -65,6 +65,36 @@ router.post('/reminders/run', async (req, res) => {
   } catch (e) { console.error('Reminder run error:', e); res.status(500).json({ success: false, error: { code: 'INTERNAL_ERROR', message: 'Không gửi được email nhắc lịch' } }); }
 });
 
+/**
+ * Cấu hình đặt lịch
+ * GET /api/admin/booking-settings  - { slot_capacity, default_slot_capacity, min, max, updated_at }
+ * PUT /api/admin/booking-settings  - { slotCapacity }: patients one doctor takes in one 30-minute slot
+ */
+const bookingSettings = require('../services/bookingSettingsService');
+const auditLogService = require('../services/auditLogService');
+router.get('/booking-settings', async (req, res) => {
+  try { res.json({ success: true, data: await bookingSettings.getSettings() }); }
+  catch (e) { console.error('Booking settings error:', e); res.status(500).json({ success: false, error: { code: 'INTERNAL_ERROR', message: 'Không tải được cấu hình đặt lịch' } }); }
+});
+router.put('/booking-settings', async (req, res) => {
+  try {
+    const before = await bookingSettings.getSlotCapacity();
+    const value = await bookingSettings.setSlotCapacity(req.body?.slotCapacity, req.user.id);
+    auditLogService.logActivity({
+      userId: req.user.id,
+      eventType: 'booking_settings_updated',
+      eventDetails: { slot_capacity: { from: before, to: value } },
+      ipAddress: req.ip,
+      userAgent: req.get('user-agent')
+    }).catch(() => undefined);
+    res.json({ success: true, message: `Đã lưu: mỗi bác sĩ nhận tối đa ${value} bệnh nhân / khung giờ`, data: await bookingSettings.getSettings() });
+  } catch (e) {
+    if (e.code === 'VALIDATION_ERROR') return res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: e.message } });
+    console.error('Save booking settings error:', e);
+    res.status(500).json({ success: false, error: { code: 'INTERNAL_ERROR', message: 'Không lưu được cấu hình đặt lịch' } });
+  }
+});
+
 // Department management (Requirements 16.1-16.7)
 router.get('/departments', adminController.getDepartments);
 router.post('/departments', adminController.createDepartment);

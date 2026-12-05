@@ -196,20 +196,18 @@ const FollowUpRebook = ({ appointment, onBook, onBooked }) => {
             <small style={{ color: '#b91c1c' }}>{slots.closed ? slots.closed.message : 'Bác sĩ không còn khung trống ngày này, hãy chọn ngày hoặc bác sĩ khác.'}</small>
           ) : (
             <div className="fu-slots">
-              {slots.list.map((slot) => (
+              {free.map((slot) => (
                 <button
                   key={slot.time_slot}
                   type="button"
-                  disabled={!slot.available}
                   onClick={() => setTimeSlot(timeSlot === slot.time_slot ? '' : slot.time_slot)}
                   style={{
                     padding: '6px 4px',
                     borderRadius: 6,
                     border: timeSlot === slot.time_slot ? '2px solid #108578' : '1px solid #d1d5db',
-                    background: timeSlot === slot.time_slot ? '#d9f5f0' : slot.available ? '#fff' : '#f3f4f6',
-                    color: slot.available ? '#111827' : '#9ca3af',
-                    textDecoration: slot.available ? 'none' : 'line-through',
-                    cursor: slot.available ? 'pointer' : 'not-allowed',
+                    background: timeSlot === slot.time_slot ? '#d9f5f0' : '#fff',
+                    color: '#111827',
+                    cursor: 'pointer',
                     fontSize: 13
                   }}
                 >

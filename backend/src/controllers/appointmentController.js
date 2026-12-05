@@ -4,7 +4,7 @@ const db = require('../config/database');
 const validator = require('validator');
 const AuditLogService = require('../services/auditLogService');
 const paymentService = require('../services/paymentService');
-const { SLOT_CAPACITY } = require('../config/booking');
+const { getSlotCapacity } = require('../services/bookingSettingsService');
 
 const TIME_SLOT_REGEX = /^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$/;
 
@@ -437,7 +437,7 @@ class AppointmentController {
           success: false,
           error: {
             code: 'SLOT_NOT_AVAILABLE',
-            message: `Khung giờ này đã đủ ${SLOT_CAPACITY} bệnh nhân. Vui lòng chọn khung giờ khác.`,
+            message: `Khung giờ này đã đủ ${await getSlotCapacity()} bệnh nhân. Vui lòng chọn khung giờ khác.`,
             details: {
               doctorId: req.body.doctorId || req.body.doctor_id,
               date: req.body.appointmentDate || req.body.appointment_date,
@@ -762,7 +762,7 @@ class AppointmentController {
           success: false,
           error: {
             code: 'SLOT_NOT_AVAILABLE',
-            message: `Khung giờ này đã đủ ${SLOT_CAPACITY} bệnh nhân. Vui lòng chọn khung giờ khác.`
+            message: `Khung giờ này đã đủ ${await getSlotCapacity()} bệnh nhân. Vui lòng chọn khung giờ khác.`
           }
         });
       }
@@ -1303,8 +1303,8 @@ class AppointmentController {
       if (error.message === 'SLOT_NOT_AVAILABLE') {
         return res.status(409).json({
           success: false,
-          message: `Khung giờ này đã đủ ${SLOT_CAPACITY} bệnh nhân. Vui lòng chọn khung giờ khác.`,
-          error: { code: 'SLOT_NOT_AVAILABLE', message: `Khung giờ này đã đủ ${SLOT_CAPACITY} bệnh nhân. Vui lòng chọn khung giờ khác.` }
+          message: `Khung giờ này đã đủ ${await getSlotCapacity()} bệnh nhân. Vui lòng chọn khung giờ khác.`,
+          error: { code: 'SLOT_NOT_AVAILABLE', message: `Khung giờ này đã đủ ${await getSlotCapacity()} bệnh nhân. Vui lòng chọn khung giờ khác.` }
         });
       }
       console.error('Public booking error:', error);

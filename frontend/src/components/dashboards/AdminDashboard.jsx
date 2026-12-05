@@ -154,6 +154,14 @@ const AdminDashboard = ({ onNavigate }) => {
       action: () => onNavigate && onNavigate('doctor-shifts')
     },
     {
+      id: 'booking-settings',
+      title: 'Cấu hình đặt lịch',
+      description: 'Số bệnh nhân tối đa mỗi bác sĩ trong 1 khung giờ khám',
+      icon: <Icon name="users" size="1em" className="ic-inline" />,
+      color: '#0ea5e9',
+      action: () => onNavigate && onNavigate('booking-settings')
+    },
+    {
       id: 'recommendation-settings',
       title: 'Gợi ý lịch khám thông minh',
       description: 'Cấu hình luật gợi ý, từ khoá triệu chứng, chạy thử và đo hiệu quả',

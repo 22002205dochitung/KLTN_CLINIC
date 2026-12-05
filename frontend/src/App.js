@@ -11,6 +11,7 @@ import MyMedicalProfile from './components/medical-records/MyMedicalProfile';
 import DoctorPrescriptionTemplates from './components/medical-records/DoctorPrescriptionTemplates';
 import ClinicCatalog from './components/admin/ClinicCatalog';
 import RecommendationSettings from './components/admin/RecommendationSettings';
+import BookingSettings from './components/admin/BookingSettings';
 import MedicineCatalog from './components/admin/MedicineCatalog';
 import DoctorShifts from './components/admin/DoctorShifts';
 import DoctorDirectory from './components/doctors/DoctorDirectory';
@@ -965,6 +966,10 @@ function AppContent() {
     'recommendation-settings': {
       roles: ['admin'],
       render: () => <RecommendationSettings onBack={() => setCurrentPage('dashboard')} />
+    },
+    'booking-settings': {
+      roles: ['admin'],
+      render: () => <BookingSettings onBack={() => setCurrentPage('dashboard')} />
     },
     'doctor-shifts': {
       roles: ['admin'],

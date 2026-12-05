@@ -3,7 +3,9 @@
  *
  * SLOT_CAPACITY: how many patients one doctor accepts in the same 30-minute slot.
  * Patients who booked the same slot are seen in check-in order (the queue).
- * Override with SLOT_CAPACITY=<n> in backend/.env (1-50). Default 10.
+ * The admin sets it on the "Cấu hình đặt lịch" page (clinic_settings.slot_capacity, read through
+ * services/bookingSettingsService.getSlotCapacity). This value is only the fallback when that row
+ * is missing: SLOT_CAPACITY=<n> in backend/.env (1-50), default 10.
  */
 const parsed = parseInt(process.env.SLOT_CAPACITY, 10);
 const SLOT_CAPACITY = Number.isInteger(parsed) && parsed >= 1 && parsed <= 50 ? parsed : 10;

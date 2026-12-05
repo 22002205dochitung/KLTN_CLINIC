@@ -511,6 +511,22 @@ CREATE TABLE `recommendation_settings` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `clinic_settings`
+--
+
+DROP TABLE IF EXISTS `clinic_settings`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `clinic_settings` (
+  `setting_key` varchar(50) NOT NULL,
+  `setting_value` varchar(100) NOT NULL,
+  `updated_by` int(11) DEFAULT NULL,
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`setting_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `stock_movements`
 --
 
@@ -779,6 +795,16 @@ LOCK TABLES `recommendation_settings` WRITE;
 /*!40000 ALTER TABLE `recommendation_settings` DISABLE KEYS */;
 INSERT INTO `recommendation_settings` VALUES ('child_age','16','Dưới tuổi này gợi ý Khoa Nhi',NULL,'2026-11-22 16:49:35'),('enabled','1','Bật chức năng gợi ý lịch khám',NULL,'2026-11-22 16:49:35'),('history_months','12','Khoảng lịch sử khám được phân tích (tháng)',NULL,'2026-11-22 16:49:35'),('max_suggestions','3','Số chuyên khoa gợi ý tối đa',NULL,'2026-11-22 16:49:35'),('min_score','20','Điểm tối thiểu để hiển thị gợi ý',NULL,'2026-11-22 16:49:35'),('recency_days','90','Thế nào là \"gần đây\" (ngày)',NULL,'2026-11-22 16:49:35'),('slot_suggestions','3','Số khung giờ gợi ý tối đa',NULL,'2026-11-22 16:49:35'),('w_chronic','35','Điểm: bệnh mạn tính liên quan chuyên khoa',NULL,'2026-11-22 16:49:35'),('w_followup','100','Điểm: có hẹn tái khám từ bác sĩ',NULL,'2026-11-22 16:49:35'),('w_frequency','25','Điểm cho mỗi lần đã khám ở chuyên khoa',NULL,'2026-11-22 16:49:35'),('w_profile','25','Điểm: phù hợp độ tuổi / giới tính',NULL,'2026-11-22 16:49:35'),('w_recency','20','Điểm: vừa khám chuyên khoa này gần đây',NULL,'2026-11-22 16:49:35'),('w_symptom','30','Điểm cho mỗi từ khoá triệu chứng khớp',NULL,'2026-11-22 16:49:35');
 /*!40000 ALTER TABLE `recommendation_settings` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Dumping data for table `clinic_settings`
+--
+
+LOCK TABLES `clinic_settings` WRITE;
+/*!40000 ALTER TABLE `clinic_settings` DISABLE KEYS */;
+INSERT INTO `clinic_settings` VALUES ('slot_capacity','10',NULL,'2026-12-06 00:00:00');
+/*!40000 ALTER TABLE `clinic_settings` ENABLE KEYS */;
 UNLOCK TABLES;
 
 --

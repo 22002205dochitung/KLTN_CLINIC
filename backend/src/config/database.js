@@ -156,9 +156,20 @@ const removeSystemNotes = async () => {
     }
 };
 
+// Settings the admin edits on the "Cấu hình đặt lịch" page (slot_capacity, ...)
+const ensureClinicSettingsTable = () => ensureTableExists('clinic_settings', `
+    CREATE TABLE IF NOT EXISTS clinic_settings (
+        setting_key VARCHAR(50) NOT NULL PRIMARY KEY,
+        setting_value VARCHAR(100) NOT NULL,
+        updated_by INT NULL,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+`);
+
 const ensureClinicSchemaCompatibility = async () => {
     try {
         await ensurePaymentTransactionsTable();
+        await ensureClinicSettingsTable();
         await ensureAppointmentColumns();
         await ensureMedicalRecordColumns();
         await removeSystemNotes();

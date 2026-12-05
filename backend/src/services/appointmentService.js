@@ -2,7 +2,8 @@ const db = require('../config/database');
 const qrService = require('./qrService');
 const shiftService = require('./shiftService');
 const { assignBookingCode } = require('./bookingCodeService');
-const { SLOT_CAPACITY, isClinicClosed, weekdayOf, WEEKDAY_NAMES, isSlotOver } = require('../config/booking');
+const { isClinicClosed, weekdayOf, WEEKDAY_NAMES, isSlotOver } = require('../config/booking');
+const { getSlotCapacity } = require('./bookingSettingsService');
 
 /**
  * Appointment Service - Business logic for appointment management
@@ -78,8 +79,8 @@ class AppointmentService {
       `;
 
       const [results] = await db.pool.execute(query, [doctorId, date, timeSlot]);
-      
-      return results[0].count < SLOT_CAPACITY;
+
+      return results[0].count < await getSlotCapacity();
     } catch (error) {
       console.error('Error checking slot availability:', error);
       throw new Error('Failed to check slot availability');
@@ -132,7 +133,7 @@ class AppointmentService {
         [doctorId, appointmentDate, timeSlot]
       );
 
-      if (slotResults[0].count >= SLOT_CAPACITY) {
+      if (slotResults[0].count >= await getSlotCapacity()) {
         throw new Error('SLOT_NOT_AVAILABLE');
       }
 
@@ -625,7 +626,7 @@ class AppointmentService {
       if (Number(slotCheck[0].mine) > 0) {
         throw new Error('DUPLICATE_BOOKING');
       }
-      if (slotCheck[0].count >= SLOT_CAPACITY) {
+      if (slotCheck[0].count >= await getSlotCapacity()) {
         throw new Error('SLOT_NOT_AVAILABLE');
       }
 
@@ -703,6 +704,7 @@ class AppointmentService {
       const [bookedSlots] = await db.pool.execute(query, [doctorId, date]);
       const dayBlock = await this.getDayBlock(doctorId, date);
       const shiftWindows = await shiftService.getWindows(doctorId, date);
+      const capacity = await getSlotCapacity();
       const takenBySlot = {};
       bookedSlots.forEach((row) => { takenBySlot[row.time_slot] = Number(row.taken); });
 
@@ -714,7 +716,7 @@ class AppointmentService {
       // Mark availability
       const availableSlots = slots.filter((slot) => shiftService.slotInWindows(slot, shiftWindows)).map(slot => {
         const taken = takenBySlot[slot] || 0;
-        const isFull = taken >= SLOT_CAPACITY;
+        const isFull = taken >= capacity;
         let isPast = false;
 
         if (isToday) {
@@ -729,8 +731,8 @@ class AppointmentService {
           booked: isFull, // kept for older clients: true means "no place left"
           full: isFull,
           taken,
-          capacity: SLOT_CAPACITY,
-          remaining: Math.max(SLOT_CAPACITY - taken, 0),
+          capacity,
+          remaining: Math.max(capacity - taken, 0),
           past: isPast
         };
       });

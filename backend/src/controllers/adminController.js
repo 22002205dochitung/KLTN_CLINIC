@@ -1073,7 +1073,7 @@ class AdminController {
      * - Completed appointments are read-only (they have a medical record and payments).
      * - Checked-in appointments are in today's queue: only symptoms can be edited.
      * - A new doctor/date/slot goes through the normal booking rules: not in the past, clinic
-     *   open, doctor not on leave, slot not full (SLOT_CAPACITY), no second booking of the same
+     *   open, doctor not on leave, slot not full (slot_capacity, admin setting), no second booking of the same
      *   patient with the same doctor in that slot.
      */
     async updateAppointment(req, res) {
@@ -1097,7 +1097,8 @@ class AdminController {
 
         const { pool } = require('../config/database');
         const appointmentService = require('../services/appointmentService');
-        const { SLOT_CAPACITY, isSlotOver } = require('../config/booking');
+        const { isSlotOver } = require('../config/booking');
+        const { getSlotCapacity } = require('../services/bookingSettingsService');
         const conn = await pool.getConnection();
         try {
             await conn.beginTransaction();
@@ -1162,9 +1163,10 @@ class AdminController {
                     await conn.rollback();
                     return fail(409, 'DUPLICATE_BOOKING', 'Bệnh nhân đã có lịch khác với bác sĩ này trong khung giờ đó');
                 }
-                if (Number(slot.taken) >= SLOT_CAPACITY) {
+                const capacity = await getSlotCapacity();
+                if (Number(slot.taken) >= capacity) {
                     await conn.rollback();
-                    return fail(409, 'SLOT_NOT_AVAILABLE', `Khung giờ ${next.time_slot} đã đủ ${SLOT_CAPACITY} bệnh nhân – chọn khung khác`);
+                    return fail(409, 'SLOT_NOT_AVAILABLE', `Khung giờ ${next.time_slot} đã đủ ${capacity} bệnh nhân – chọn khung khác`);
                 }
             }
 

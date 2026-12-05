@@ -833,38 +833,35 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
                     </p>
                   )}
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: 8 }}>
-                    {slots.map(slot => {
+                    {/* full / past slots are hidden: only bookable times are listed */}
+                    {slots.filter((slot) => slot.available).map(slot => {
                       const selected = formData.timeSlot === slot.time_slot;
                       return (
                         <button
                           key={slot.time_slot}
                           type="button"
-                          disabled={!slot.available}
                           onClick={() => handleChange('timeSlot', slot.time_slot)}
-                          title={slot.past ? 'Đã qua' : slot.full || slot.booked ? 'Đã đủ người' : slot.capacity ? `Còn ${slot.remaining}/${slot.capacity} chỗ` : 'Còn trống'}
+                          title={slot.capacity ? `Còn ${slot.remaining}/${slot.capacity} chỗ` : 'Còn trống'}
                           style={{
                             padding: '8px 6px',
                             borderRadius: 8,
                             border: selected ? '2px solid #108578' : '1px solid #d1d5db',
-                            background: selected ? '#d9f5f0' : slot.available ? '#fff' : '#f3f4f6',
-                            color: slot.available ? '#111827' : '#9ca3af',
-                            textDecoration: slot.available ? 'none' : 'line-through',
-                            cursor: slot.available ? 'pointer' : 'not-allowed',
+                            background: selected ? '#d9f5f0' : '#fff',
+                            color: '#111827',
+                            cursor: 'pointer',
                             fontWeight: selected ? 700 : 500,
                             fontSize: 14
                           }}
                         >
-                          {slotRecs.some((r) => r.time_slot === slot.time_slot) && slot.available && (
+                          {slotRecs.some((r) => r.time_slot === slot.time_slot) && (
                             <span className="slot-star"><Icon name="star" size="1em" className="ic-inline" /> Gợi ý</span>
                           )}
                           {slot.time_slot}
-                          {slot.free_doctors != null && slot.available && (
+                          {slot.free_doctors != null && (
                             <span className="slot-remaining">{slot.free_doctors} BS trống</span>
                           )}
-                          {slot.capacity > 1 && !slot.past && (
-                            <span className="slot-remaining">
-                              {slot.full ? 'Đã đủ' : `còn ${slot.remaining}/${slot.capacity}`}
-                            </span>
+                          {slot.capacity > 1 && (
+                            <span className="slot-remaining">còn {slot.remaining}/{slot.capacity}</span>
                           )}
                         </button>
                       );
