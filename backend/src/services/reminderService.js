@@ -328,30 +328,7 @@ const notifyFollowupScheduled = async (recordId) => {
   }
 };
 
-/**
- * Right after a booking is made: e-mail the confirmation with the appointment details and the QR code
- * (the same code as "Mã QR của tôi"). Never throws: a mail problem must not break the booking.
- */
-const sendBookingConfirmation = async (appointmentId) => {
-  try {
-    const [[a]] = await pool.execute(
-      `${APPT_SELECT} WHERE a.id = ? AND a.status = 'booked' AND ${REAL_EMAIL}`,
-      [appointmentId]
-    );
-    if (!a) return null;
-    try {
-      const QRCode = require('qrcode');
-      a.qr_png = await QRCode.toBuffer(String(a.qr_code_token), { width: 360, margin: 1 });
-      a.qr_cid = `qr-${a.id}@thct`;
-    } catch (qrError) {
-      console.error('Booking mail without QR image:', qrError.message);
-    }
-    const result = await mail.sendMail({ to: a.email, ...appointmentMail(a, 'booked') });
-    return result.mode;
-  } catch (error) {
-    console.error('Booking confirmation mail failed:', error.message);
-    return 'failed';
-  }
-};
+// No confirmation e-mail right after booking: the booking shows up at once for the receptionist,
+// the doctor and the admin (notification bell + appointment lists).
 
-module.exports = { runReminders, status, appointmentMail, followupMail, notifyFollowupScheduled, sendBookingConfirmation, settings };
+module.exports = { runReminders, status, appointmentMail, followupMail, notifyFollowupScheduled, settings };

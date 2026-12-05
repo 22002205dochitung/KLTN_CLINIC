@@ -7,6 +7,7 @@ import AppointmentEditModal from './AppointmentEditModal';
 import { API_BASE } from '../../config/api';
 
 import Icon from '../common/Icon';
+import { examPayment } from '../../utils/examPayment';
 /**
  * AdminAppointments Component - Full appointment management for admin
  * 
@@ -371,6 +372,7 @@ const AdminAppointments = ({ onNavigate, initialFilters }) => {
                     <th>Chuyên khoa</th>
                     <th>Ngày khám</th>
                     <th>Giờ khám</th>
+                    <th>Loại khám / Thanh toán</th>
                     <th>Trạng thái</th>
                     <th>Ngày tạo</th>
                     {isAdmin && <th>Thao tác</th>}
@@ -388,6 +390,18 @@ const AdminAppointments = ({ onNavigate, initialFilters }) => {
                       <td className="department">{apt.department_name}</td>
                       <td className="apt-date">{formatDate(apt.appointment_date)}</td>
                       <td className="time-slot">{apt.time_slot}</td>
+                      <td className="exam-pay">
+                        {(() => {
+                          const ep = examPayment(apt);
+                          return (
+                            <>
+                              <strong>{ep.exam}</strong>
+                              {ep.detail && <small>{ep.detail}</small>}
+                              <span className={`pay-badge pay-${ep.tone}`}>{ep.pay}</span>
+                            </>
+                          );
+                        })()}
+                      </td>
                       <td>
                         <span className={`status-badge ${getStatusBadgeClass(apt.status)}`}>
                           {getStatusText(apt.status)}

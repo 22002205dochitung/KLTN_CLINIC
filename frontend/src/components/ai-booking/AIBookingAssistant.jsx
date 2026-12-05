@@ -9,6 +9,7 @@ import { gatewayStatus, submitToSepay } from '../payment/SepayGateway';
 import QRCode from 'qrcode';
 import HoldCountdown from '../appointments/HoldCountdown';
 import { bookingCodeOf } from '../appointments/bookingCode';
+import CancelBookingButton from '../appointments/CancelBookingButton';
 import './AIBookingAssistant.css';
 
 import Icon from '../common/Icon';
@@ -371,11 +372,28 @@ const ChatQR = ({ appointment }) => {
   );
 };
 
-const ResultCard = ({ appointment, redirecting = false, payError = '' }) => {
+const ResultCard = ({ appointment, redirecting = false, payError = '', canCancel = false, onCancelled }) => {
   const [paid, setPaid] = useState(appointment.payment_status === 'paid');
   const online = (appointment.payment_method || appointment.paymentMethod) === 'bank_transfer';
   const insurance = appointment.exam_type === 'insurance';
   const fee = Number(appointment.consultation_fee ?? appointment.consultationFee ?? 0);
+  const feePaid = !insurance && fee > 0 && paid;
+
+  if (appointment.status === 'cancelled') {
+    return (
+      <div className="aib-result">
+        <div className="aib-result-head" style={{ opacity: 0.7 }}>
+          <span>MÃ LỊCH HẸN</span>
+          <strong style={{ textDecoration: 'line-through' }}>{bookingCodeOf(appointment)}</strong>
+          <small>{appointment.doctor_name}<br />{appointment.time_slot} · {dmy(appointment.appointment_date)}</small>
+        </div>
+        <p className="aib-note" style={{ color: '#b91c1c' }}>
+          <b>Đã huỷ lịch hẹn này.</b>{feePaid ? ' Phí khám đã thanh toán không được hoàn lại.' : ''} Bấm ↻ để đặt lịch mới.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="aib-result">
       <div className="aib-result-head">
@@ -410,6 +428,11 @@ const ResultCard = ({ appointment, redirecting = false, payError = '' }) => {
       {online && !paid
         ? <p className="aib-note">Mã QR check-in sẽ hiện tại đây ngay khi thanh toán thành công.</p>
         : <ChatQR appointment={appointment} />}
+      {canCancel && !redirecting && (
+        <div style={{ marginTop: 10 }}>
+          <CancelBookingButton compact appointmentId={appointment.id} paid={feePaid} onCancelled={() => onCancelled && onCancelled({ feePaid })} />
+        </div>
+      )}
     </div>
   );
 };
@@ -609,7 +632,18 @@ const AIBookingAssistant = () => {
                 {m.role === 'assistant' && <span className="aib-avatar"><MonkeySvg pose="idle" /></span>}
                 <div className="aib-msg-body">
                   {m.text && <p className="aib-bubble">{m.text}</p>}
-                  {m.result && <ResultCard appointment={m.result} redirecting={Boolean(m.redirecting)} payError={m.payError} />}
+                  {m.result && (
+                    <ResultCard
+                      appointment={m.result}
+                      redirecting={Boolean(m.redirecting)}
+                      payError={m.payError}
+                      canCancel={user?.role === 'patient'}
+                      // kept in the saved chat, so a reload still shows it as cancelled
+                      onCancelled={({ feePaid }) => setMessages((list) => list.map((x) => (x.id === m.id
+                        ? { ...x, result: { ...x.result, status: 'cancelled', payment_status: feePaid ? 'paid' : x.result.payment_status } }
+                        : x)))}
+                    />
+                  )}
                   {renderStep(m)}
                 </div>
               </div>

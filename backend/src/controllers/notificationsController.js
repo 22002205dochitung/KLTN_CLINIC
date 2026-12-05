@@ -229,8 +229,45 @@ const patientNotifications = async (userId) => {
   return items;
 };
 
+/** "Khám BHYT" / "Khám dịch vụ · đã thanh toán | chưa thanh toán" */
+const examLabel = (a) => (a.exam_type === 'insurance'
+  ? 'Khám BHYT'
+  : `Khám dịch vụ · ${a.payment_status === 'paid' ? 'đã thanh toán' : Number(a.consultation_fee) > 0 ? 'chưa thanh toán' : 'không thu phí'}`);
+
+/**
+ * Bookings made in the last 24 hours that are still on (one item each, newest first).
+ * doctorId = only that doctor's; page = where the bell opens.
+ */
+const newBookingNotifications = async (page, doctorId = null) => {
+  const [rows] = await pool.execute(
+    `SELECT a.id, a.booking_code, DATE_FORMAT(a.appointment_date, '%Y-%m-%d') AS d, a.time_slot,
+            a.exam_type, a.payment_status, a.consultation_fee,
+            DATE_FORMAT(a.created_at, '%Y-%m-%d %H:%i') AS t,
+            u.fullname AS patient_name, du.fullname AS doctor_name
+     FROM appointments a
+     JOIN users u ON u.id = a.patient_id
+     JOIN doctors doc ON doc.id = a.doctor_id
+     JOIN users du ON du.id = doc.user_id
+     WHERE a.status IN ('booked', 'checked_in') AND a.created_at >= DATE_SUB(NOW(), INTERVAL 1 DAY)
+       ${doctorId ? 'AND a.doctor_id = ?' : ''}
+     ORDER BY a.created_at DESC
+     LIMIT 20`,
+    doctorId ? [doctorId] : []
+  );
+  return rows.map((a) => ({
+    // payment in the id: when an unpaid booking gets paid, the bell shows it again as unread
+    id: `new-booking-${a.id}-${a.payment_status}`,
+    level: 'info',
+    icon: 'calendar',
+    title: `Lịch hẹn mới: ${a.patient_name}`,
+    message: `${a.time_slot} · ${dmy(a.d)}${doctorId ? '' : ` · ${a.doctor_name}`} · ${examLabel(a)}${a.booking_code ? ` (mã ${a.booking_code})` : ''}.`,
+    page,
+    at: a.t
+  }));
+};
+
 const frontDeskNotifications = async () => {
-  const items = [];
+  const items = await newBookingNotifications('appointment-management');
   const [reported] = await pool.execute(
     `SELECT a.id, a.consultation_fee, DATE_FORMAT(a.transfer_reported_at, '%Y-%m-%d %H:%i') AS t, u.fullname AS patient_name
      FROM appointments a JOIN users u ON u.id = a.patient_id
@@ -271,6 +308,7 @@ const doctorNotifications = async (userId) => {
   const items = [];
   const [[doc]] = await pool.execute('SELECT id FROM doctors WHERE user_id = ?', [userId]);
   if (!doc) return items;
+  items.push(...await newBookingNotifications('doctor-schedule', doc.id));
   const today = new Date();
   const todayKey = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
 

@@ -398,7 +398,9 @@ const AppointmentHistory = ({ onBack, initialFilter, onBookFollowUp }) => {
 
               <div className="card-footer" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <small>Đặt lúc: {new Date(appointment.createdAt).toLocaleString('vi-VN')}</small>
-                {['booked', 'checked_in'].includes(effectiveStatus(appointment)) && (
+                {['booked', 'checked_in'].includes(effectiveStatus(appointment))
+                  // the slip carries the check-in QR: not before an online transfer is paid
+                  && !(appointment.payment_method === 'bank_transfer' && appointment.payment_status === 'unpaid') && (
                   <button type="button" onClick={() => printAppointmentSlip({
                     ...appointment,
                     patient_name: appointment.patient_name || user?.fullName,

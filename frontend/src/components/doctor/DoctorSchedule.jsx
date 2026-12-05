@@ -4,6 +4,18 @@ import { API_BASE } from '../../config/api';
 import '../dashboards/Dashboard.css';
 
 import Icon from '../common/Icon';
+import { examPayment } from '../../utils/examPayment';
+
+// colors of the "loại khám · thanh toán" pill (same as the admin list)
+const PAY_TONE = {
+  paid: { background: '#d1fae5', color: '#065f46' },
+  unpaid: { background: '#fef3c7', color: '#92400e' },
+  insurance: { background: '#e0e7ff', color: '#3730a3' },
+  free: { background: '#f3f4f6', color: '#374151' },
+  refunded: { background: '#f3f4f6', color: '#374151' }
+};
+const payPill = { display: 'inline-block', marginTop: 4, padding: '2px 8px', borderRadius: 999, fontSize: '0.78rem', fontWeight: 600 };
+
 /** YYYY-MM-DD in local time */
 export const localYMD = (d = new Date()) => {
   const pad = (n) => String(n).padStart(2, '0');
@@ -32,6 +44,7 @@ export const fetchDoctorSchedule = async (from, days) => {
 /** One appointment row, shared with the doctor dashboard */
 export const ScheduleItem = ({ appointment }) => {
   const status = APPOINTMENT_STATUS[appointment.status] || APPOINTMENT_STATUS.booked;
+  const ep = examPayment(appointment);
   return (
     <div className="schedule-item">
       <div className="schedule-time">{appointment.time_slot}</div>
@@ -42,6 +55,11 @@ export const ScheduleItem = ({ appointment }) => {
             {appointment.patient_phone}
             {appointment.symptoms ? ` · ${appointment.symptoms}` : ''}
           </small>
+          <div>
+            <span style={{ ...payPill, ...(PAY_TONE[ep.tone] || PAY_TONE.free) }}>
+              {ep.exam} · {ep.pay}
+            </span>
+          </div>
         </div>
         <div
           className={`schedule-status ${status.className}`}

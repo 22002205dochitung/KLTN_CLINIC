@@ -374,6 +374,38 @@
   border: 1px solid #fca5a5;
 }
 
+/* Loại khám / Thanh toán */
+.exam-pay {
+  white-space: nowrap;
+}
+
+.exam-pay strong,
+.exam-pay small {
+  display: block;
+}
+
+.exam-pay small {
+  color: #666;
+  font-size: 0.8rem;
+}
+
+.pay-badge {
+  display: inline-block;
+  margin-top: 0.25rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 20px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.pay-paid { background: #d1fae5; color: #065f46; border-color: #6ee7b7; }
+.pay-unpaid { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+.pay-insurance { background: #e0e7ff; color: #3730a3; border-color: #a5b4fc; }
+.pay-free,
+.pay-refunded { background: #f3f4f6; color: #374151; border-color: #d1d5db; }
+
 /* Responsive Design */
 @media (max-width: 1200px) {
   .appointments-table-container {

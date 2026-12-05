@@ -6,6 +6,7 @@ import CalendarPicker from '../common/CalendarPicker';
 import SearchSelect from '../common/SearchSelect';
 import SmartSuggestions from './SmartSuggestions';
 import HoldCountdown from './HoldCountdown';
+import CancelBookingButton from './CancelBookingButton';
 import { printAppointmentSlip } from './printSlip';
 import { bookingCodeOf } from './bookingCode';
 import { useAuth } from '../../contexts/AuthContext';
@@ -159,6 +160,7 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
   const [success, setSuccess] = useState(false);
   const [appointmentResult, setAppointmentResult] = useState(null);
   const [paidNow, setPaidNow] = useState(false); // the transfer arrived while the result page was open
+  const [cancelled, setCancelled] = useState(false); // the patient cancelled it from the result page
   const payRef = useRef(null);
 
   // Bank transfer chosen: bring the payment panel into view as soon as the booking succeeds
@@ -374,6 +376,7 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
     setSuccess(false);
     setAppointmentResult(null);
     setPaidNow(false);
+    setCancelled(false);
     setFormData(prev => ({
       ...prev,
       ...(isPatient ? {} : { fullName: '', email: '', phone: '', birthDate: '', gender: '', address: '' }),
@@ -410,6 +413,29 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
       && (appointmentResult.payment_status || appointmentResult.paymentStatus) !== 'paid';
     // No check-in QR (screen or printed slip) until the exam fee is paid
     const awaitingPay = paidByTransfer && !paidNow;
+    const feePaid = appointmentResult.exam_type !== 'insurance' && fee > 0
+      && (paidNow || (appointmentResult.payment_status || appointmentResult.paymentStatus) === 'paid');
+
+    if (cancelled) {
+      return (
+        <div className={`simple-booking-form ${isModal ? 'modal-style' : ''}`}>
+          <div className="success-message">
+            <div className="success-icon" style={{ background: '#fee2e2', color: '#b91c1c' }}>✕</div>
+            <h2>Đã huỷ lịch hẹn</h2>
+            <p>
+              Lịch {bookingCodeOf(appointmentResult)} ({appointmentResult.time_slot} · {formatDate(appointmentResult.appointment_date)})
+              đã được huỷ, chỗ đã trả lại cho người khác đặt.
+              {feePaid && <> Phí khám đã thanh toán không được hoàn lại.</>}
+            </p>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+              <button className="btn-close-success" onClick={resetForm}>Đặt lịch khác</button>
+              {isModal && <button className="btn-close-success" onClick={onClose}>Đóng</button>}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className={`simple-booking-form ${isModal ? 'modal-style' : ''}`}>
         <div className="success-message">
@@ -519,6 +545,12 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
               <button className="btn-close-success" onClick={onClose}>Đóng</button>
             )}
           </div>
+
+          {isPatient && (
+            <div style={{ marginTop: 16 }}>
+              <CancelBookingButton appointmentId={appointmentResult.id} paid={feePaid} onCancelled={() => setCancelled(true)} />
+            </div>
+          )}
         </div>
       </div>
     );
