@@ -158,6 +158,7 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
   const [appointmentResult, setAppointmentResult] = useState(null);
+  const [paidNow, setPaidNow] = useState(false); // the transfer arrived while the result page was open
   const payRef = useRef(null);
 
   // Bank transfer chosen: bring the payment panel into view as soon as the booking succeeds
@@ -372,6 +373,7 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
   const resetForm = () => {
     setSuccess(false);
     setAppointmentResult(null);
+    setPaidNow(false);
     setFormData(prev => ({
       ...prev,
       ...(isPatient ? {} : { fullName: '', email: '', phone: '', birthDate: '', gender: '', address: '' }),
@@ -406,6 +408,8 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
     const fee = Number(appointmentResult.consultation_fee ?? appointmentResult.consultationFee ?? 0);
     const paidByTransfer = (appointmentResult.payment_method || appointmentResult.paymentMethod) === 'bank_transfer'
       && (appointmentResult.payment_status || appointmentResult.paymentStatus) !== 'paid';
+    // No check-in QR (screen or printed slip) until the exam fee is paid
+    const awaitingPay = paidByTransfer && !paidNow;
     return (
       <div className={`simple-booking-form ${isModal ? 'modal-style' : ''}`}>
         <div className="success-message">
@@ -423,10 +427,10 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
           )}
           {paidByTransfer ? (
             <>
-              <p>Thanh toán phí khám ngay bằng mã QR bên dưới. Sau đó đưa mã QR check-in cho lễ tân khi đến khám.</p>
-              {appointmentResult.hold_seconds_left > 0 && <HoldCountdown seconds={appointmentResult.hold_seconds_left} />}
+              <p>Thanh toán phí khám ngay bằng mã QR bên dưới. <strong>Mã QR check-in chỉ hiện sau khi thanh toán thành công.</strong></p>
+              {awaitingPay && appointmentResult.hold_seconds_left > 0 && <HoldCountdown seconds={appointmentResult.hold_seconds_left} />}
               <div ref={payRef} style={{ scrollMarginTop: 90 }}>
-                <BankTransferQR appointmentId={appointmentResult.id} />
+                <BankTransferQR appointmentId={appointmentResult.id} onPaid={() => setPaidNow(true)} />
               </div>
             </>
           ) : (
@@ -474,27 +478,40 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
             </div>
             <div className="detail-row">
               <span className="detail-label">Trạng thái:</span>
-              <span className="detail-value status-pending">Đã xác nhận – đến khám và quét QR</span>
+              <span className="detail-value status-pending">
+                {awaitingPay ? 'Chờ thanh toán – giữ chỗ đến khi nhận được chuyển khoản' : 'Đã xác nhận – đến khám và quét QR'}
+              </span>
             </div>
           </div>
 
           <div className="qr-section">
             <h3><Icon name="phone" size="1em" className="ic-inline" /> Mã QR Check-in</h3>
-            <p className="qr-instruction">Quét mã này tại quầy lễ tân để check-in nhanh</p>
-            <QRCodeDisplay appointment={appointmentResult} size={200} />
+            {awaitingPay ? (
+              <p className="qr-instruction">
+                Mã QR check-in sẽ hiện tại đây ngay khi thanh toán thành công
+                (cũng xem lại được ở mục "Mã QR của tôi").
+              </p>
+            ) : (
+              <>
+                <p className="qr-instruction">Quét mã này tại quầy lễ tân để check-in nhanh</p>
+                <QRCodeDisplay appointment={appointmentResult} size={200} />
+              </>
+            )}
           </div>
 
           <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
-            <button
-              className="btn-close-success"
-              onClick={() => {
-                if (!printAppointmentSlip(appointmentResult)) {
-                  setError('Trình duyệt đang chặn cửa sổ in. Hãy cho phép pop-up rồi bấm lại.');
-                }
-              }}
-            >
-              <Icon name="printer" size="1em" className="ic-inline" /> In phiếu khám
-            </button>
+            {!awaitingPay && (
+              <button
+                className="btn-close-success"
+                onClick={() => {
+                  if (!printAppointmentSlip(appointmentResult)) {
+                    setError('Trình duyệt đang chặn cửa sổ in. Hãy cho phép pop-up rồi bấm lại.');
+                  }
+                }}
+              >
+                <Icon name="printer" size="1em" className="ic-inline" /> In phiếu khám
+              </button>
+            )}
             {isStaff && (
               <button className="btn-close-success" onClick={resetForm}>Đặt lịch cho bệnh nhân khác</button>
             )}

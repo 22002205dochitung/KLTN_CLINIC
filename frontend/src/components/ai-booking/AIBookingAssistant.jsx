@@ -406,7 +406,10 @@ const ResultCard = ({ appointment, redirecting = false, payError = '' }) => {
         </>
       ))}
       {insurance && <p className="aib-note">Nhớ mang thẻ BHYT hoặc CCCD gắn chip, đưa mã QR cho lễ tân khi đến.</p>}
-      <ChatQR appointment={appointment} />
+      {/* no check-in QR until the exam fee is paid */}
+      {online && !paid
+        ? <p className="aib-note">Mã QR check-in sẽ hiện tại đây ngay khi thanh toán thành công.</p>
+        : <ChatQR appointment={appointment} />}
     </div>
   );
 };
