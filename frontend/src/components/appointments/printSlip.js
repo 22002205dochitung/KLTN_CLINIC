@@ -1,5 +1,6 @@
 import QRCode from 'qrcode';
 import { bookingCodeOf } from './bookingCode';
+import { ticketOf } from './QueueTicket';
 
 const esc = (v) => String(v ?? '')
   .replace(/&/g, '&amp;')
@@ -41,6 +42,9 @@ export const printAppointmentSlip = (appointment) => {
 
   const fee = a.consultation_fee ?? a.consultationFee;
   const printedAt = new Date();
+  const ticket = ticketOf(a);           // số khám + phòng, or số tiếp nhận BHYT
+  const insurance = a.exam_type === 'insurance';
+  const atDesk = ticket && ticket.kind === 'desk';
 
   QRCode.toDataURL(String(token || ''), { width: 300, margin: 1 })
     .catch(() => '')
@@ -67,6 +71,12 @@ export const printAppointmentSlip = (appointment) => {
   td:first-child { width: 34%; color: #475569; }
   td b { font-size: 14.5px; }
   .when { font-size: 16px; font-weight: 700; color: #108578; }
+  .ticket { margin: 6px auto 10px; padding: 6px 10px; width: fit-content; min-width: 55%; text-align: center; border: 2px solid #108578; border-radius: 3mm; }
+  .ticket.desk { border-color: #b45309; }
+  .ticket span { display: block; font-size: 11px; font-weight: 700; letter-spacing: 1.5px; color: #475569; }
+  .ticket b { display: block; font-size: 40px; line-height: 1.1; color: #108578; }
+  .ticket.desk b { color: #b45309; }
+  .ticket em { display: block; font-style: normal; font-size: 15px; font-weight: 700; }
   .qr { text-align: center; margin: 12px 0 4px; }
   .qr img { width: 52mm; height: 52mm; }
   .qr p { margin: 4px 0 0; font-size: 12px; font-weight: 700; }
@@ -89,6 +99,7 @@ export const printAppointmentSlip = (appointment) => {
     </div>
     <h2>PHIẾU KHÁM BỆNH</h2>
     <div class="code">Mã lịch hẹn: <b class="bk">${esc(bookingCodeOf(a))}</b></div>
+    ${ticket ? `<div class="ticket ${atDesk ? 'desk' : ''}"><span>${esc(ticket.label)}</span><b>${esc(ticket.number)}</b>${ticket.where ? `<em>${esc(ticket.where)}</em>` : ''}</div>` : ''}
     <table>
       <tr><td>Bệnh nhân</td><td><b>${esc(a.patient_name || a.patientName)}</b></td></tr>
       <tr><td>Số điện thoại</td><td>${esc(a.patient_phone || a.patientPhone)}</td></tr>
@@ -96,12 +107,14 @@ export const printAppointmentSlip = (appointment) => {
       <tr><td>Khung giờ</td><td class="when">${esc(a.time_slot || a.timeSlot)}</td></tr>
       <tr><td>Bác sĩ</td><td>${esc(a.doctor_name || a.doctorName)}</td></tr>
       <tr><td>Chuyên khoa</td><td>${esc(a.department_name || a.departmentName)}</td></tr>
+      <tr><td>Phòng khám</td><td>${esc(atDesk || (insurance && !ticket) ? 'Lễ tân cấp sau khi xác minh thẻ BHYT' : a.room ? `Phòng ${a.room}` : '—')}</td></tr>
       ${fee != null ? `<tr><td>Phí khám</td><td>${esc(money(fee))}<br/><small>${payText(a)}</small></td></tr>` : ''}
     </table>
-    ${qr ? `<div class="qr"><img src="${qr}" alt="Mã QR check-in" /><p>Đưa mã này cho lễ tân để check-in</p></div>` : ''}
+    ${qr ? `<div class="qr"><img src="${qr}" alt="Mã QR check-in" /><p>${atDesk ? 'Đưa mã này cho lễ tân khi được gọi số tiếp nhận' : 'Mã đối chiếu lịch hẹn'}</p></div>` : ''}
     <div class="note">
-      • Vui lòng đến trước giờ hẹn 10–15 phút và mang theo phiếu này.<br/>
-      • Mỗi khung giờ có nhiều bệnh nhân: ai check-in trước được khám trước.<br/>
+      ${atDesk
+        ? '• Đến quầy tiếp nhận BHYT trước giờ hẹn 15–30 phút, mang theo thẻ BHYT (hoặc CCCD gắn chip).<br/>• Chờ gọi số tiếp nhận; lễ tân xác minh thẻ rồi cấp số khám và phòng khám.<br/>'
+        : '• Đến thẳng phòng khám trước giờ hẹn 10–15 phút và chờ gọi số thứ tự khám.<br/>• Vắng mặt khi được gọi: báo bác sĩ hoặc lễ tân để được gọi lại.<br/>'}
       • Cần đổi hoặc huỷ lịch: gọi hotline 1900-1234.
     </div>
     <div class="foot">In lúc ${pad(printedAt.getHours())}:${pad(printedAt.getMinutes())} ${pad(printedAt.getDate())}/${pad(printedAt.getMonth() + 1)}/${printedAt.getFullYear()}</div>

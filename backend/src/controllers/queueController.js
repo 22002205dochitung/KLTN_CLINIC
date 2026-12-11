@@ -1,5 +1,5 @@
 const db = require('../config/database');
-const { AVG_EXAM_MINUTES } = require('../config/booking');
+const { AVG_EXAM_MINUTES, slotStart, localYmd } = require('../config/booking');
 const ttsService = require('../services/ttsService');
 
 /** "Đỗ Chí Tùng" -> "Đ. C. Tùng": recognisable to the patient, not a full name on a public screen */
@@ -9,18 +9,34 @@ const maskName = (name) => {
   return [...parts.slice(0, -1).map((w) => `${w[0].toUpperCase()}.`), parts[parts.length - 1]].join(' ');
 };
 
-/**
- * Today's queue of one or more doctors, hospital style.
- * Ticket number = rank of the check-in among all of today's check-ins at the clinic (finished
- * patients included, so a number never changes during the day and no two rooms share a number).
- * State of a ticket:
+/*
+ * Two queues (quy trình khám 12/2026, see services/queueNumberService.js):
+ *  - ROOM queue of each doctor, by exam number (số khám): paid service bookings are in it as soon as they are
+ *    paid (the patient goes straight to the room), BHYT patients once the desk has verified the card and
+ *    registered them (check-in). Ordered by slot, then number.
+ *  - RECEPTION DESK queue (quầy tiếp nhận BHYT), by reception number (số tiếp nhận): BHYT bookings of the day
+ *    waiting to have their card checked. Verified + registered = done there, they get the exam number + room.
+ *
+ * State of a room ticket:
  *  - done     : examination completed
  *  - serving  : called by the doctor (latest call, not marked absent) – "đang mời vào phòng"
  *  - missed   : called but did not show up (doctor pressed "Vắng mặt"); can be called again
- *  - waiting  : checked in, not called yet
+ *  - waiting  : not called yet; "ready" when the patient is there (registered) or the slot is about to start
  */
-/** Payload of the TV screens: one card per doctor queue + the latest calls (full patient names, clinic's choice). */
-const boardPayload = (groups) => {
+// A paid service booking is called from QUEUE_EARLY_CALL_MINUTES before its slot (the patient may still be
+// on the way); a patient already registered at the desk can be called any time.
+const EARLY_CALL_MINUTES = Math.max(0, Number(process.env.QUEUE_EARLY_CALL_MINUTES ?? 15));
+// BHYT reception desk: numbers are called from QUEUE_DESK_EARLY_MINUTES before the slot
+const DESK_EARLY_MINUTES = Math.max(0, Number(process.env.QUEUE_DESK_EARLY_MINUTES ?? 60));
+const isDue = (timeSlot, earlyMinutes, now = new Date()) =>
+  slotStart(localYmd(now), timeSlot).getTime() - earlyMinutes * 60000 <= now.getTime();
+
+/** Bookings in a doctor's room queue (SQL condition on alias a) */
+const IN_ROOM_QUEUE = `a.queue_number IS NOT NULL AND (a.status IN ('checked_in', 'completed')
+  OR (a.status = 'booked' AND COALESCE(a.exam_type, 'service') <> 'insurance' AND a.payment_status = 'paid'))`;
+
+/** Payload of the TV screens: one card per doctor queue, the BHYT desk, and the latest calls (full patient names, clinic's choice). */
+const boardPayload = (groups, desk = null) => {
   const doctors = groups.map((g) => ({
     doctor_id: g.doctor_id,
     doctor_name: g.doctor_name,
@@ -36,17 +52,18 @@ const boardPayload = (groups) => {
         call_count: Number(g.current.call_count) || 0
       }
       : null,
-    // one line per booking: the same patient with two bookings gets two numbers, each with its own slot
-    waiting: g.waiting.map((t) => ({
+    // one line per booking, only those expected now (registered, or their slot is about to start)
+    waiting: g.ready.map((t) => ({
       number: t.number,
       name: String(t.patient_name || '').trim(),
       time_slot: t.time_slot || ''
     })),
     // appointment_id lets a signed-in receptionist call the patient again from the TV screen
     missed: g.missed.map((t) => ({ number: t.number, name: String(t.patient_name || '').trim(), appointment_id: t.id })),
-    waiting_count: g.waiting.length,
+    waiting_count: g.ready.length,
+    later_count: g.waiting.length - g.ready.length,
     done_count: g.done_count,
-    last_number: g.tickets.length ? g.tickets[g.tickets.length - 1].number : 0
+    last_number: g.tickets.length ? Math.max(...g.tickets.map((t) => t.number)) : 0
   }));
 
   const recent_calls = groups
@@ -58,12 +75,41 @@ const boardPayload = (groups) => {
     // the 6 latest calls, listed top to bottom from the smallest number
     .sort((a, b) => a.number - b.number);
 
-  return { generated_at: new Date().toISOString(), doctors, recent_calls, voice: ttsService.isConfigured() ? 'fpt' : 'browser' };
+  const reception = desk
+    ? {
+      current: desk.current
+        ? {
+          number: desk.current.number,
+          name: String(desk.current.patient_name || '').trim(),
+          announce: deskAnnounceText(desk.current.number, desk.current.patient_name, Number(desk.current.reception_call_count) || 1),
+          called_at: desk.current.reception_called_at,
+          call_count: Number(desk.current.reception_call_count) || 0
+        }
+        : null,
+      called: desk.called.slice(0, 4).map((t) => ({
+        number: t.number,
+        name: String(t.patient_name || '').trim(),
+        called_at: t.reception_called_at,
+        call_count: Number(t.reception_call_count) || 0,
+        announce: deskAnnounceText(t.number, t.patient_name, Number(t.reception_call_count) || 1)
+      })),
+      waiting: desk.ready.slice(0, 10).map((t) => ({ number: t.number, name: String(t.patient_name || '').trim(), time_slot: t.time_slot })),
+      waiting_count: desk.ready.length,
+      missed: desk.missed.map((t) => ({ number: t.number, name: String(t.patient_name || '').trim() })),
+      done_count: desk.done_count
+    }
+    : null;
+
+  return { generated_at: new Date().toISOString(), doctors, reception, recent_calls, voice: ttsService.isConfigured() ? 'fpt' : 'browser' };
 };
+
+const roomOrder = (x, y) => String(x.room || '').localeCompare(String(y.room || ''), 'vi', { numeric: true })
+  || x.doctor_id - y.doctor_id;
 
 const loadQueues = async (doctorId = null, conn = db.pool) => {
   const [rows] = await conn.execute(
-    `SELECT a.id, a.doctor_id, a.patient_id, a.status, a.time_slot, a.symptoms,
+    `SELECT a.id, a.doctor_id, a.patient_id, a.status, a.time_slot, a.symptoms, a.queue_number,
+            COALESCE(a.exam_type, 'service') AS exam_type, a.checked_in_at,
             COALESCE(a.checked_in_at, a.created_at) AS queue_time,
             a.called_at, a.call_count, a.skipped_at,
             u.fullname AS patient_name, u.phone AS patient_phone,
@@ -73,20 +119,14 @@ const loadQueues = async (doctorId = null, conn = db.pool) => {
      JOIN doctors d ON d.id = a.doctor_id
      JOIN users du ON du.id = d.user_id
      LEFT JOIN departments dep ON dep.id = d.department_id
-     WHERE a.appointment_date = CURDATE() AND a.status IN ('checked_in', 'completed')
-     ORDER BY queue_time, a.id`
+     WHERE a.appointment_date = CURDATE() AND ${IN_ROOM_QUEUE}${doctorId ? ' AND a.doctor_id = ?' : ''}
+     ORDER BY a.time_slot, a.queue_number, a.id`,
+    doctorId ? [doctorId] : []
   );
 
-  // One number sequence for the whole clinic: 01, 02, 03… in check-in order, never repeated
-  // between rooms. All of today's check-ins are read even for one doctor, or the numbers would differ.
-  // Every list is built in number order (small to large), and the rooms are ordered by their first
-  // number of the day, which never changes, so the cards on the screens do not jump around.
-  const ordered = [...rows].sort((x, y) => (new Date(x.queue_time) - new Date(y.queue_time)) || (x.id - y.id));
-  const numberOf = new Map(ordered.map((r, i) => [r.id, i + 1]));
-
+  const now = new Date();
   const byDoctor = new Map();
-  ordered.forEach((r) => {
-    if (doctorId && Number(r.doctor_id) !== Number(doctorId)) return;
+  rows.forEach((r) => {
     if (!byDoctor.has(r.doctor_id)) {
       byDoctor.set(r.doctor_id, {
         doctor_id: r.doctor_id,
@@ -96,8 +136,12 @@ const loadQueues = async (doctorId = null, conn = db.pool) => {
         tickets: []
       });
     }
-    const g = byDoctor.get(r.doctor_id);
-    g.tickets.push({ ...r, number: numberOf.get(r.id) });
+    byDoctor.get(r.doctor_id).tickets.push({
+      ...r,
+      number: Number(r.queue_number),
+      present: r.status !== 'booked',                     // registered at the desk / already called in
+      due: isDue(r.time_slot, EARLY_CALL_MINUTES, now)
+    });
   });
 
   byDoctor.forEach((g) => {
@@ -111,33 +155,89 @@ const loadQueues = async (doctorId = null, conn = db.pool) => {
       else if (g.current && t.id === g.current.id) t.state = 'serving';
       else if (t.skipped_at) t.state = 'missed';
       else t.state = 'waiting';
+      t.ready = t.state === 'waiting' && (t.present || t.due);
     });
-    g.waiting = g.tickets.filter((t) => t.state === 'waiting');
+    g.waiting = g.tickets.filter((t) => t.state === 'waiting');   // slot, then number
+    g.ready = g.waiting.filter((t) => t.ready);
     g.missed = g.tickets.filter((t) => t.state === 'missed');
     g.done_count = g.tickets.filter((t) => t.state === 'done').length;
   });
-  return byDoctor;
+  // rooms in a fixed order so the cards on the screens do not jump around
+  return new Map([...byDoctor.entries()].sort((x, y) => roomOrder(x[1], y[1])));
 };
 
-/** Ticket of a checked-in / finished appointment today: number, state, people ahead, room. */
+/** Ticket of an appointment in today's room queue: exam number, state, people ahead, room. */
 const getTicketInfo = async (appointmentId) => {
   const [[a]] = await db.pool.execute(
-    `SELECT id, doctor_id, status, (appointment_date = CURDATE()) AS is_today FROM appointments WHERE id = ?`,
+    `SELECT a.id, a.doctor_id FROM appointments a WHERE a.id = ? AND a.appointment_date = CURDATE() AND ${IN_ROOM_QUEUE}`,
     [appointmentId]
   );
-  if (!a || !Number(a.is_today) || !['checked_in', 'completed'].includes(a.status)) return null;
+  if (!a) return null;
   const g = (await loadQueues(a.doctor_id)).get(a.doctor_id);
   const t = g && g.tickets.find((x) => x.id === a.id);
   if (!t) return null;
-  let ahead = 0;
-  if (t.state === 'waiting') ahead = g.waiting.filter((w) => w.number < t.number).length + (g.current ? 1 : 0);
+  const ahead = t.state === 'waiting' ? g.waiting.findIndex((w) => w.id === t.id) + (g.current ? 1 : 0) : 0;
   return {
     ticket_number: t.number,
     state: t.state,
     patients_ahead: ahead,
     room: g.room,
+    doctor_name: g.doctor_name,
+    time_slot: t.time_slot,
     call_count: Number(t.call_count) || 0,
     serving_number: g.current ? g.current.number : null
+  };
+};
+
+/** Today's BHYT reception desk queue (quầy tiếp nhận), by slot then reception number */
+const loadDeskQueue = async (conn = db.pool) => {
+  const [rows] = await conn.execute(
+    `SELECT a.id, a.patient_id, a.reception_number, a.time_slot, a.status, a.booking_code, a.insurance_verify_status,
+            a.reception_called_at, a.reception_call_count, a.reception_skipped_at,
+            u.fullname AS patient_name, u.phone AS patient_phone,
+            du.fullname AS doctor_name, dep.name AS department_name
+     FROM appointments a
+     JOIN users u ON u.id = a.patient_id
+     JOIN doctors d ON d.id = a.doctor_id
+     JOIN users du ON du.id = d.user_id
+     LEFT JOIN departments dep ON dep.id = d.department_id
+     WHERE a.appointment_date = CURDATE() AND a.exam_type = 'insurance' AND a.reception_number IS NOT NULL
+       AND a.status IN ('booked', 'checked_in', 'completed')
+     ORDER BY a.time_slot, a.reception_number, a.id`
+  );
+  const now = new Date();
+  const tickets = rows.map((r) => ({
+    ...r,
+    number: Number(r.reception_number),
+    state: r.status !== 'booked' ? 'done' : r.reception_skipped_at ? 'missed' : r.reception_called_at ? 'called' : 'waiting',
+    due: isDue(r.time_slot, DESK_EARLY_MINUTES, now)
+  }));
+  const called = tickets
+    .filter((t) => t.state === 'called')
+    .sort((x, y) => new Date(y.reception_called_at) - new Date(x.reception_called_at));
+  const waiting = tickets.filter((t) => t.state === 'waiting');
+  return {
+    tickets,
+    called,
+    current: called[0] || null,
+    waiting,
+    ready: waiting.filter((t) => t.due),
+    missed: tickets.filter((t) => t.state === 'missed'),
+    done_count: tickets.filter((t) => t.state === 'done').length
+  };
+};
+
+/** Reception number of a BHYT booking today: state at the desk and how many are before it */
+const getDeskTicketInfo = async (appointmentId) => {
+  const q = await loadDeskQueue();
+  const t = q.tickets.find((x) => x.id === Number(appointmentId));
+  if (!t) return null;
+  return {
+    desk_number: t.number,
+    desk_state: t.state,                       // waiting | called | missed | done
+    desk_ahead: t.state === 'waiting' ? q.waiting.findIndex((w) => w.id === t.id) : 0,
+    desk_serving: q.current ? q.current.number : null,
+    desk_call_count: Number(t.reception_call_count) || 0
   };
 };
 
@@ -148,15 +248,20 @@ const announceText = (number, fullName, room, callCount) => {
   const who = String(fullName || '').trim();
   return `${callCount > 1 ? 'Kính mời lại' : 'Kính mời'} bệnh nhân số ${number}${who ? `, ${who}` : ''}, vào phòng khám số ${room}.`;
 };
+/** Call to the BHYT reception desk */
+const deskAnnounceText = (number, fullName, callCount) => {
+  const who = String(fullName || '').trim();
+  return `${callCount > 1 ? 'Kính mời lại' : 'Kính mời'} bệnh nhân số ${number}${who ? `, ${who}` : ''}, đến quầy tiếp nhận bảo hiểm y tế.`;
+};
 /**
  * What the check-in desk says after a scan (FPT.AI voice and browser fallback use the same text).
  * Built only from a fixed result + numbers, so the public audio endpoint cannot be fed free text.
  */
 const checkinAnnounceText = (result, number, room) => {
-  const n = Number.isInteger(number) && number > 0 ? `Số thứ tự của bạn là số ${number}. ` : '';
-  const where = room ? `vào phòng khám số ${room}` : 'vào khám';
-  if (result === 'ok') return `Check-in thành công. ${n}Mời bạn ngồi chờ, hệ thống sẽ gọi số thứ tự để ${where}.`;
-  if (result === 'already') return `Bạn đã check-in rồi. ${n}Mời bạn ngồi chờ hệ thống gọi số.`;
+  const n = Number.isInteger(number) && number > 0 ? `Số thứ tự khám của bạn là số ${number}. ` : '';
+  const where = room ? `trước phòng khám số ${room}` : 'trước phòng khám';
+  if (result === 'ok') return `Đăng ký khám thành công. ${n}Mời bạn đến ngồi chờ ${where}, bác sĩ sẽ gọi số.`;
+  if (result === 'already') return `Bạn đã đăng ký khám rồi. ${n}Mời bạn ngồi chờ ${where}.`;
   return 'Quét mã không thành công. Vui lòng quét lại.';
 };
 
@@ -167,6 +272,27 @@ const ensureNoCurrent = (g) => {
       `Số ${pad2(g.current.number)} (${g.current.patient_name}) đang được mời vào phòng. Khám xong (hoàn tất) hoặc bấm "Vắng mặt" trước khi gọi số khác.`);
   }
 };
+
+/** Call a room ticket in. A paid service patient who came straight to the room counts as arrived from now. */
+const callTicket = (conn, appointmentId) => conn.execute(
+  `UPDATE appointments
+   SET called_at = NOW(), call_count = call_count + 1, skipped_at = NULL,
+       status = 'checked_in', checked_in_at = COALESCE(checked_in_at, NOW())
+   WHERE id = ? AND status IN ('booked', 'checked_in')`,
+  [appointmentId]
+);
+/**
+ * The called patient is not there. A service patient goes back to "not arrived" (status booked), so a patient
+ * who never comes counts as "không đến khám"; a BHYT patient was registered at the desk and stays checked in.
+ */
+const markAbsent = (conn, appointmentId) => conn.execute(
+  `UPDATE appointments
+   SET skipped_at = NOW(),
+       status = IF(COALESCE(exam_type, 'service') = 'insurance', status, 'booked'),
+       checked_in_at = IF(COALESCE(exam_type, 'service') = 'insurance', checked_in_at, NULL)
+   WHERE id = ? AND status = 'checked_in'`,
+  [appointmentId]
+);
 
 /**
  * Runs a calling action for the logged-in doctor inside a transaction. The doctor row is locked
@@ -179,7 +305,7 @@ const runCallAction = async (req, res, action) => {
     const [[doc]] = await conn.execute('SELECT id FROM doctors WHERE user_id = ? FOR UPDATE', [req.user.id]);
     if (!doc) throw callError(403, 'NOT_A_DOCTOR', 'Tài khoản không phải bác sĩ');
     const g = (await loadQueues(doc.id, conn)).get(doc.id)
-      || { tickets: [], waiting: [], missed: [], current: null, room: null };
+      || { tickets: [], waiting: [], ready: [], missed: [], current: null, room: null };
     const result = await action(conn, g, doc.id);
     await conn.commit();
     const { announce, ...body } = result;
@@ -553,8 +679,8 @@ class QueueController {
    */
   async getQueueBoard(req, res) {
     try {
-      const queues = await loadQueues();
-      res.json({ success: true, data: boardPayload([...queues.values()]) });
+      const [queues, desk] = await Promise.all([loadQueues(), loadDeskQueue()]);
+      res.json({ success: true, data: boardPayload([...queues.values()], desk) });
     } catch (error) {
       console.error('Error building queue board:', error);
       res.status(500).json({ success: false, error: { code: 'DATABASE_ERROR', message: 'Không thể tải bảng hàng đợi' } });
@@ -586,6 +712,7 @@ class QueueController {
         room: doc.room,
         current: null,
         waiting: [],
+        ready: [],
         missed: [],
         done_count: 0,
         tickets: []
@@ -682,12 +809,16 @@ class QueueController {
         symptoms: t.symptoms,
         checked_in_at: t.queue_time,
         called_at: t.called_at,
-        call_count: Number(t.call_count) || 0
+        call_count: Number(t.call_count) || 0,
+        exam_type: t.exam_type,
+        present: t.present,     // registered at the desk / already called in
+        ready: Boolean(t.ready) // may be called now (present, or the slot is about to start)
       });
       res.json({
         success: true,
         data: {
           doctor: { id: doc.id, name: doc.name, room: doc.room, department: doc.department },
+          early_call_minutes: EARLY_CALL_MINUTES,
           current: g?.current ? view(g.current) : null,
           waiting: g ? g.waiting.map(view) : [],
           missed: g ? g.missed.map(view) : [],
@@ -720,7 +851,9 @@ class QueueController {
         time_slot: t.time_slot,
         checked_in_at: t.queue_time,
         called_at: t.called_at,
-        call_count: Number(t.call_count) || 0
+        call_count: Number(t.call_count) || 0,
+        exam_type: t.exam_type,
+        ready: Boolean(t.ready)
       });
       const doctors = [...queues.values()].map((g) => ({
         doctor_id: g.doctor_id,
@@ -769,21 +902,18 @@ class QueueController {
         message = `Đã gọi lại số ${pad2(t.number)} – ${t.patient_name} (phòng ${g.room})`;
       } else if (action === 'absent') {
         if (t.state !== 'serving') return wrongState('Chỉ đánh dấu vắng mặt được bệnh nhân đang được mời vào khám.');
-        await db.pool.execute('UPDATE appointments SET skipped_at = NOW() WHERE id = ?', [t.id]);
+        await markAbsent(db.pool, t.id);
         message = `Số ${pad2(t.number)} – ${t.patient_name} vắng mặt, đã chuyển sang danh sách lỡ lượt`;
       } else if (action === 'call') {
         if (t.state !== 'missed') return wrongState('Chỉ gọi lại được bệnh nhân đang ở danh sách lỡ lượt.');
         if (g.current) {
           return wrongState(`Phòng ${g.room} đang mời số ${pad2(g.current.number)} – ${g.current.patient_name}. Chờ bác sĩ khám xong, hoặc bấm "Đưa lại hàng chờ".`);
         }
-        await db.pool.execute(
-          "UPDATE appointments SET called_at = NOW(), call_count = call_count + 1, skipped_at = NULL WHERE id = ? AND status = 'checked_in'",
-          [t.id]
-        );
+        await callTicket(db.pool, t.id);
         message = `Đã gọi lại số ${pad2(t.number)} – ${t.patient_name} vào phòng ${g.room} (màn hình sảnh và loa sẽ đọc)`;
       } else {
         if (t.state !== 'missed') return wrongState('Chỉ đưa lại hàng chờ được bệnh nhân đang ở danh sách lỡ lượt.');
-        await db.pool.execute("UPDATE appointments SET skipped_at = NULL, called_at = NULL WHERE id = ? AND status = 'checked_in'", [t.id]);
+        await db.pool.execute('UPDATE appointments SET skipped_at = NULL, called_at = NULL WHERE id = ?', [t.id]);
         message = `Đã đưa số ${pad2(t.number)} – ${t.patient_name} trở lại hàng chờ`;
       }
       res.json({ success: true, message });
@@ -797,17 +927,18 @@ class QueueController {
   async callNext(req, res) {
     return runCallAction(req, res, async (conn, g) => {
       ensureNoCurrent(g);
-      const next = g.waiting[0];
+      // smallest slot + number among the patients expected now (paid service bookings whose slot is about
+      // to start, and anyone registered at the desk)
+      const next = g.ready[0];
       if (!next) {
-        throw callError(404, 'QUEUE_EMPTY', g.missed.length
-          ? `Không còn ai chờ. Có ${g.missed.length} số vắng mặt – bấm "Gọi" ở danh sách lỡ lượt nếu họ đã quay lại.`
-          : 'Không còn bệnh nhân nào chờ khám.');
+        const later = g.waiting[0];
+        throw callError(404, 'QUEUE_EMPTY', later
+          ? `Chưa có số nào đến giờ khám. Số tiếp theo là ${pad2(later.number)} (khung ${later.time_slot}) – nếu bệnh nhân đã có mặt, bấm "Gọi" cạnh tên.`
+          : g.missed.length
+            ? `Không còn ai chờ. Có ${g.missed.length} số vắng mặt – bấm "Gọi" ở danh sách lỡ lượt nếu họ đã quay lại.`
+            : 'Không còn bệnh nhân nào chờ khám.');
       }
-      await conn.execute(
-        `UPDATE appointments SET called_at = NOW(), call_count = call_count + 1, skipped_at = NULL
-         WHERE id = ? AND status = 'checked_in'`,
-        [next.id]
-      );
+      await callTicket(conn, next.id);
       return {
         message: `Đã gọi số ${pad2(next.number)} – ${next.patient_name} vào phòng ${g.room}`,
         number: next.number,
@@ -826,11 +957,7 @@ class QueueController {
         throw callError(404, 'NOT_IN_QUEUE', 'Bệnh nhân không có trong hàng chờ của bạn hôm nay');
       }
       ensureNoCurrent(g);
-      await conn.execute(
-        `UPDATE appointments SET called_at = NOW(), call_count = call_count + 1, skipped_at = NULL
-         WHERE id = ? AND status = 'checked_in'`,
-        [t.id]
-      );
+      await callTicket(conn, t.id);
       return {
         message: `Đã gọi số ${pad2(t.number)} – ${t.patient_name} vào phòng ${g.room}`,
         number: t.number,
@@ -858,20 +985,20 @@ class QueueController {
   async skip(req, res) {
     return runCallAction(req, res, async (conn, g) => {
       if (!g.current) throw callError(409, 'NO_CURRENT', 'Không có số nào đang được gọi.');
-      await conn.execute('UPDATE appointments SET skipped_at = NOW() WHERE id = ?', [g.current.id]);
+      await markAbsent(conn, g.current.id);
       return { message: `Số ${pad2(g.current.number)} vắng mặt – đã chuyển sang danh sách lỡ lượt`, number: g.current.number, appointment_id: g.current.id };
     });
   }
 
   /**
    * GET /api/queue/estimate/:appointmentId
-   * Expected time to be seen, for a patient with an appointment today.
-   *
-   * Pace = average gap between the doctor's consecutive finished examinations today
-   * (medical records saved), ignoring breaks over 60 min; with fewer than 2 gaps the
-   * AVG_EXAM_MINUTES default is used. Patients are seen in check-in order.
-   *  - checked_in: wait = patients checked in before me x pace
-   *  - booked (today): how many are waiting now, and the wait if I checked in now
+   * Where a patient with an appointment today stands:
+   *  - mode 'room': has an exam number (paid service booking, or BHYT registered at the desk) –
+   *    number, room, people before them, expected time (pace x people ahead, never before the slot)
+   *  - mode 'desk': BHYT booking waiting for the reception desk – reception number, number being called there
+   *  - mode 'none': no number yet (service booking not paid) – how many wait for that doctor now
+   * Pace = average gap between the doctor's consecutive finished examinations today (medical records
+   * saved), ignoring breaks over 60 min; with fewer than 2 gaps the AVG_EXAM_MINUTES default is used.
    */
   async getWaitEstimate(req, res) {
     try {
@@ -881,9 +1008,9 @@ class QueueController {
       }
 
       const [rows] = await db.pool.execute(
-        `SELECT a.id, a.patient_id, a.doctor_id, a.status, a.time_slot,
-                (a.appointment_date = CURDATE()) AS is_today,
-                du.fullname AS doctor_name
+        `SELECT a.id, a.patient_id, a.doctor_id, a.status, a.time_slot, COALESCE(a.exam_type, 'service') AS exam_type,
+                a.payment_status, (a.appointment_date = CURDATE()) AS is_today,
+                du.fullname AS doctor_name, d.room
          FROM appointments a
          JOIN doctors d ON d.id = a.doctor_id
          JOIN users du ON du.id = d.user_id
@@ -898,10 +1025,15 @@ class QueueController {
         return res.status(403).json({ success: false, error: { code: 'FORBIDDEN', message: 'Bạn chỉ xem được lịch hẹn của mình' } });
       }
 
-      const base = { appointment_id: appt.id, doctor_name: appt.doctor_name, time_slot: appt.time_slot };
+      const base = { appointment_id: appt.id, doctor_name: appt.doctor_name, time_slot: appt.time_slot, exam_type: appt.exam_type };
       if (!Number(appt.is_today) || !['booked', 'checked_in'].includes(appt.status)) {
-        return res.json({ success: true, data: { ...base, state: Number(appt.is_today) ? appt.status : 'not_today' } });
+        return res.json({ success: true, data: { ...base, mode: 'none', state: Number(appt.is_today) ? appt.status : 'not_today' } });
       }
+
+      const ticket = await getTicketInfo(appt.id);
+      const desk = !ticket && appt.exam_type === 'insurance' && appt.status === 'booked'
+        ? await getDeskTicketInfo(appt.id)
+        : null;
 
       // Pace of this doctor today
       const [finished] = await db.pool.execute(
@@ -923,40 +1055,32 @@ class QueueController {
         : AVG_EXAM_MINUTES;
 
       const g = (await loadQueues(appt.doctor_id)).get(appt.doctor_id);
-      // people in front of a new arrival: everyone not called yet + the one in the room
-      const waitingNow = g ? g.waiting.length + (g.current ? 1 : 0) : 0;
-
-      let ahead;
-      let ticket = null;
-      if (appt.status === 'checked_in') {
-        ticket = await getTicketInfo(appt.id);
-        ahead = ticket ? ticket.patients_ahead : 0;
-      } else {
-        ahead = waitingNow; // if they checked in right now
-      }
-
+      // people expected in that room right now: the ones ready to be called + the one inside
+      const waitingNow = g ? g.ready.length + (g.current ? 1 : 0) : 0;
+      const ahead = ticket ? ticket.patients_ahead : waitingNow;
       const waitMinutes = ahead * pace;
-      const eta = new Date(Date.now() + waitMinutes * 60000);
-      const p = (n) => String(n).padStart(2, '0');
+      // not before the booked slot starts
+      const eta = new Date(Math.max(Date.now() + waitMinutes * 60000, slotStart(localYmd(), appt.time_slot).getTime()));
 
       res.json({
         success: true,
         data: {
           ...base,
-          state: appt.status,               // 'checked_in' | 'booked'
-          in_queue: appt.status === 'checked_in',
-          queue_position: appt.status === 'checked_in' ? ahead + 1 : null,
+          mode: ticket ? 'room' : desk ? 'desk' : 'none',
+          state: appt.status,                              // 'booked' | 'checked_in'
+          in_queue: Boolean(ticket),
           ticket_number: ticket ? ticket.ticket_number : null,
-          queue_state: ticket ? ticket.state : null,     // 'waiting' | 'serving' | 'missed'
-          room: g?.room || null,
+          queue_state: ticket ? ticket.state : null,       // 'waiting' | 'serving' | 'missed'
+          room: ticket ? ticket.room : (appt.exam_type === 'insurance' ? null : appt.room),
           call_count: ticket ? ticket.call_count : 0,
           serving_number: g?.current ? g.current.number : null,
           patients_ahead: ahead,
           waiting_now: waitingNow,
+          ...(desk || {}),
           minutes_per_patient: pace,
           pace_source: measured ? 'today' : 'default',
-          estimated_wait_minutes: waitMinutes,
-          estimated_time: `${p(eta.getHours())}:${p(eta.getMinutes())}`
+          estimated_wait_minutes: Math.max(0, Math.round((eta.getTime() - Date.now()) / 60000)),
+          estimated_time: `${pad2(eta.getHours())}:${pad2(eta.getMinutes())}`
         }
       });
     } catch (error) {
@@ -964,10 +1088,159 @@ class QueueController {
       res.status(500).json({ success: false, error: { code: 'DATABASE_ERROR', message: 'Không thể ước tính thời gian chờ' } });
     }
   }
+
+  /**
+   * GET /api/queue/desk   (receptionist, admin)
+   * The BHYT reception desk: numbers being called, numbers expected now, later ones, absent ones.
+   */
+  async getDeskConsole(req, res) {
+    try {
+      const q = await loadDeskQueue();
+      const view = (t) => ({
+        appointment_id: t.id,
+        number: t.number,
+        state: t.state,
+        patient_id: t.patient_id,
+        patient_name: t.patient_name,
+        patient_phone: t.patient_phone,
+        booking_code: t.booking_code,
+        time_slot: t.time_slot,
+        doctor_name: t.doctor_name,
+        department_name: t.department_name,
+        insurance_verify_status: t.insurance_verify_status,
+        called_at: t.reception_called_at,
+        call_count: Number(t.reception_call_count) || 0,
+        ready: t.state === 'waiting' && t.due
+      });
+      res.json({
+        success: true,
+        data: {
+          generated_at: new Date().toISOString(),
+          desk_early_minutes: DESK_EARLY_MINUTES,
+          current: q.current ? view(q.current) : null,
+          called: q.called.map(view),
+          waiting: q.waiting.map(view),
+          missed: q.missed.map(view),
+          done_count: q.done_count,
+          total: q.tickets.length
+        }
+      });
+    } catch (error) {
+      console.error('Error loading reception desk queue:', error);
+      res.status(500).json({ success: false, error: { code: 'DATABASE_ERROR', message: 'Không thể tải hàng đợi quầy tiếp nhận' } });
+    }
+  }
+
+  /**
+   * POST /api/queue/desk/:action   (receptionist, admin)   body: { appointmentId } (not for call-next)
+   *   call-next - call the next BHYT reception number expected now (several desks may call at the same time)
+   *   call      - call a given waiting / absent number now
+   *   recall    - announce a called number again
+   *   absent    - the called patient is not at the desk: "lỡ lượt"
+   *   restore   - an absent patient came back: back to the waiting list (original place)
+   * Verifying the card and registering (check-in) takes the number off this queue and gives the exam number.
+   */
+  async deskAction(req, res) {
+    try {
+      const action = req.params.action;
+      if (!['call-next', 'call', 'recall', 'absent', 'restore'].includes(action)) {
+        return res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Yêu cầu không hợp lệ' } });
+      }
+      const q = await loadDeskQueue();
+      const reply = (t, message, announce) => {
+        if (announce) ttsService.prefetch(announce);
+        return res.json({ success: true, message, number: t.number, appointment_id: t.id });
+      };
+
+      if (action === 'call-next') {
+        // the conditional UPDATE makes two desks pressing at the same moment take different numbers
+        for (const t of q.ready) {
+          const [r] = await db.pool.execute(
+            `UPDATE appointments SET reception_called_at = NOW(), reception_call_count = reception_call_count + 1
+             WHERE id = ? AND status = 'booked' AND reception_called_at IS NULL AND reception_skipped_at IS NULL`,
+            [t.id]
+          );
+          if (r.affectedRows) {
+            return reply(t, `Đã gọi số ${pad2(t.number)} – ${t.patient_name} đến quầy tiếp nhận`, deskAnnounceText(t.number, t.patient_name, 1));
+          }
+        }
+        const later = q.waiting.find((t) => !t.due);
+        return res.status(404).json({
+          success: false,
+          error: {
+            code: 'QUEUE_EMPTY',
+            message: later
+              ? `Chưa có số nào đến giờ. Số tiếp theo là ${pad2(later.number)} (khung ${later.time_slot}) – bấm "Gọi" cạnh tên nếu bệnh nhân đã có mặt.`
+              : q.missed.length
+                ? `Không còn ai chờ. Có ${q.missed.length} số vắng mặt – bấm "Gọi" ở danh sách lỡ lượt nếu họ đã quay lại.`
+                : 'Không còn bệnh nhân BHYT nào chờ ở quầy.'
+          }
+        });
+      }
+
+      const appointmentId = parseInt(req.body && req.body.appointmentId, 10);
+      const t = q.tickets.find((x) => x.id === appointmentId);
+      if (!t) {
+        return res.status(404).json({ success: false, error: { code: 'NOT_IN_QUEUE', message: 'Số này không có trong hàng đợi quầy tiếp nhận hôm nay' } });
+      }
+      const wrongState = (msg) => res.status(409).json({ success: false, error: { code: 'WRONG_STATE', message: msg } });
+      if (t.state === 'done') return wrongState('Bệnh nhân đã được xác minh và đăng ký khám.');
+
+      if (action === 'call') {
+        if (!['waiting', 'missed'].includes(t.state)) return wrongState('Số này đang được gọi – bấm "Gọi lại" nếu cần.');
+        await db.pool.execute(
+          `UPDATE appointments SET reception_called_at = NOW(), reception_call_count = reception_call_count + 1,
+                  reception_skipped_at = NULL WHERE id = ?`,
+          [t.id]
+        );
+        return reply(t, `Đã gọi số ${pad2(t.number)} – ${t.patient_name} đến quầy tiếp nhận`, deskAnnounceText(t.number, t.patient_name, Number(t.reception_call_count) + 1));
+      }
+      if (action === 'recall') {
+        if (t.state !== 'called') return wrongState('Chỉ gọi lại được số đang được gọi.');
+        await db.pool.execute('UPDATE appointments SET reception_called_at = NOW(), reception_call_count = reception_call_count + 1 WHERE id = ?', [t.id]);
+        return reply(t, `Đã gọi lại số ${pad2(t.number)} (lần ${Number(t.reception_call_count) + 1})`, deskAnnounceText(t.number, t.patient_name, Number(t.reception_call_count) + 1));
+      }
+      if (action === 'absent') {
+        if (t.state !== 'called') return wrongState('Chỉ đánh dấu vắng mặt được số đang được gọi.');
+        await db.pool.execute('UPDATE appointments SET reception_skipped_at = NOW() WHERE id = ?', [t.id]);
+        return reply(t, `Số ${pad2(t.number)} – ${t.patient_name} vắng mặt, đã chuyển sang danh sách lỡ lượt`);
+      }
+      if (t.state !== 'missed') return wrongState('Chỉ đưa lại hàng chờ được số đang ở danh sách lỡ lượt.');
+      await db.pool.execute('UPDATE appointments SET reception_skipped_at = NULL, reception_called_at = NULL WHERE id = ?', [t.id]);
+      return reply(t, `Đã đưa số ${pad2(t.number)} – ${t.patient_name} trở lại hàng chờ quầy tiếp nhận`);
+    } catch (error) {
+      console.error('Reception desk action failed:', error);
+      res.status(500).json({ success: false, error: { code: 'DATABASE_ERROR', message: 'Thao tác thất bại' } });
+    }
+  }
+
+  /**
+   * GET /api/queue/desk-audio   (public, lobby TV)
+   * MP3 of the current call to the BHYT reception desk (FPT.AI voice); 503 without a TTS key -> browser voice.
+   */
+  async getDeskAudio(req, res) {
+    try {
+      if (!ttsService.isConfigured()) {
+        return res.status(503).json({ success: false, error: { code: 'TTS_NOT_CONFIGURED', message: 'Chưa cấu hình giọng đọc FPT.AI (FPT_TTS_API_KEY)' } });
+      }
+      const q = await loadDeskQueue();
+      if (!q.current) {
+        return res.status(404).json({ success: false, error: { code: 'NO_CURRENT', message: 'Quầy tiếp nhận chưa gọi số nào' } });
+      }
+      const file = await ttsService.getAudioFile(deskAnnounceText(q.current.number, q.current.patient_name, Number(q.current.reception_call_count) || 1));
+      res.setHeader('Content-Type', 'audio/mpeg');
+      res.setHeader('Cache-Control', 'no-store');
+      return res.sendFile(file);
+    } catch (error) {
+      console.error('Desk call audio failed:', error.message);
+      return res.status(502).json({ success: false, error: { code: 'TTS_FAILED', message: 'Không tạo được giọng đọc' } });
+    }
+  }
 }
 
 // Export singleton instance
 module.exports = new QueueController();
 module.exports.getTicketInfo = getTicketInfo;
+module.exports.getDeskTicketInfo = getDeskTicketInfo;
 module.exports.maskName = maskName;
 module.exports.checkinAnnounceText = checkinAnnounceText;

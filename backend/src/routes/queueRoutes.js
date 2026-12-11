@@ -41,6 +41,11 @@ router.get('/checkin-audio', globalRateLimit, queueController.getCheckinAudio);
 router.get('/overview', verifyToken, requireRole(['receptionist', 'admin']), queueController.getOverview);
 router.post('/reception/:action', verifyToken, requireRole(['receptionist', 'admin']), queueController.receptionAction);
 
+// BHYT reception desk queue (số tiếp nhận): the desk calls numbers, verifies the card, then registers the patient
+router.get('/desk', verifyToken, requireRole(['receptionist', 'admin']), queueController.getDeskConsole);
+router.post('/desk/:action', verifyToken, requireRole(['receptionist', 'admin']), queueController.deskAction);
+router.get('/desk-audio', queueController.getDeskAudio);
+
 // Doctor's calling desk (hospital style): call next / call a specific number / recall / absent
 router.get('/console', doctorOnly, queueController.getDoctorConsole);
 router.post('/call-next', doctorOnly, queueController.callNext);

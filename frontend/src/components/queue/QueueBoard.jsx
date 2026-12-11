@@ -65,6 +65,7 @@ const QueueBoard = ({ onExit, mine = false, canManage = false }) => {
     setTimeout(() => setDeskMsg(null), 6000);
   };
   const [doctors, setDoctors] = useState([]);
+  const [reception, setReception] = useState(null); // BHYT reception desk (lobby board only)
   const [recent, setRecent] = useState([]);
   const [error, setError] = useState('');
   const [now, setNow] = useState(new Date());
@@ -72,6 +73,7 @@ const QueueBoard = ({ onExit, mine = false, canManage = false }) => {
   const [locked, setLocked] = useState(() => readSoundPref() && !hasUserGesture());
   const [calling, setCalling] = useState(null); // call shown full screen
   const lastCalls = useRef(null);               // doctor_id -> "number|called_at"
+  const lastDesk = useRef(null);                // keys "number|called_at" of the desk calls on screen
   const pending = useRef([]);                   // calls waiting to be shown/announced
   const showing = useRef(false);
   const soundRef = useRef(readSoundPref());
@@ -145,7 +147,9 @@ const QueueBoard = ({ onExit, mine = false, canManage = false }) => {
         if (played < 2) setTimeout(() => audio.play().catch(() => {}), 350);
       };
       audio.onerror = fallback;
-      audio.src = `${API_BASE}/queue/call-audio/${call.doctor_id}?k=${encodeURIComponent(call.key)}`;
+      audio.src = call.desk
+        ? `${API_BASE}/queue/desk-audio?k=${encodeURIComponent(call.key)}`
+        : `${API_BASE}/queue/call-audio/${call.doctor_id}?k=${encodeURIComponent(call.key)}`;
       audio.defaultPlaybackRate = getSavedRate(); // FPT.AI voice follows the chosen speed too
       audio.playbackRate = audio.defaultPlaybackRate;
       audio.play().catch(fallback);
@@ -181,6 +185,8 @@ const QueueBoard = ({ onExit, mine = false, canManage = false }) => {
           if (cancelled) return;
           const list = res.data?.data?.doctors || [];
           setDoctors(list);
+          const desk = res.data?.data?.reception || null;
+          setReception(desk);
           setRecent(res.data?.data?.recent_calls || []);
           voiceMode.current = res.data?.data?.voice === 'fpt' ? 'fpt' : 'browser';
           setServerVoice(voiceMode.current);
@@ -206,9 +212,24 @@ const QueueBoard = ({ onExit, mine = false, canManage = false }) => {
                 });
               }
             });
+            // calls to the BHYT reception desk (several desks may call at once)
+            (desk?.called || []).forEach((c) => {
+              const key = `${c.number}|${c.called_at}`;
+              if (lastDesk.current && !lastDesk.current.has(key)) {
+                pending.current.push({
+                  key: `desk|${key}`,
+                  desk: true,
+                  number: c.number,
+                  name: c.name,
+                  announce: c.announce || '',
+                  recall: c.call_count > 1
+                });
+              }
+            });
             if (pending.current.length && !showing.current) showNext();
           }
           lastCalls.current = current;
+          lastDesk.current = new Set((desk?.called || []).map((c) => `${c.number}|${c.called_at}`));
         })
         .catch((err) => {
           if (cancelled) return;
@@ -326,14 +347,65 @@ const QueueBoard = ({ onExit, mine = false, canManage = false }) => {
       )}
 
       <div className="qb-body">
-        {doctors.length === 0 && !mine ? (
+        {doctors.length === 0 && !mine && !(reception && (reception.called.length || reception.waiting_count || reception.missed.length)) ? (
           <div className="qb-empty">
             <div className="qb-empty-icon"><Icon name="hospital" size="1em" className="ic-inline" /></div>
             <div>Chưa có bệnh nhân check-in hôm nay</div>
-            <small>Quét mã QR tại quầy lễ tân để nhận số thứ tự</small>
+            <small>Khám dịch vụ: thanh toán xong có số thứ tự khám · Khám BHYT: chờ gọi số ở quầy tiếp nhận</small>
           </div>
         ) : (
           <main className={`qb-grid ${mine ? 'is-room' : ''}`}>
+            {!mine && reception && (reception.called.length > 0 || reception.waiting_count > 0 || reception.missed.length > 0) && (
+              <section className={`qb-card qb-desk ${calling && calling.desk ? 'is-flash' : ''}`} aria-label="Quầy tiếp nhận BHYT">
+                <div className="qb-doctor">
+                  <div className="qb-room">QUẦY<b>BHYT</b></div>
+                  <div>
+                    <div className="qb-doctor-name">Quầy tiếp nhận BHYT</div>
+                    <div className="qb-dept">Xác minh thẻ BHYT – cấp số khám và phòng</div>
+                  </div>
+                </div>
+                <div className="qb-serving">
+                  <div className="qb-label">ĐANG MỜI ĐẾN QUẦY</div>
+                  {reception.called.length ? (
+                    reception.called.slice(0, 3).map((c) => (
+                      <div className="qb-serving-row" key={`${c.number}-${c.called_at}`}>
+                        <div className="qb-number">{pad(c.number)}</div>
+                        <div className="qb-name">{c.name}</div>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="qb-idle">{reception.waiting_count ? 'Vui lòng chờ lễ tân gọi số' : 'Không còn ai chờ'}</div>
+                  )}
+                </div>
+                <div className="qb-next">
+                  <div className="qb-label">SỐ TIẾP THEO</div>
+                  {reception.waiting.length === 0 ? (
+                    <div className="qb-none">—</div>
+                  ) : (
+                    <ol>
+                      {reception.waiting.slice(0, 4).map((t) => (
+                        <li key={t.number}>
+                          <b>{pad(t.number)}</b>
+                          <span className="qb-next-name">{t.name}</span>
+                          {t.time_slot && <small className="qb-next-slot">Hẹn {String(t.time_slot).split('-')[0]}</small>}
+                        </li>
+                      ))}
+                      {reception.waiting_count > 4 && <li className="qb-more">+{reception.waiting_count - 4} người nữa</li>}
+                    </ol>
+                  )}
+                  {reception.missed.length > 0 && (
+                    <div className="qb-missed">
+                      <span>Lỡ lượt – vui lòng báo lễ tân:</span>
+                      {reception.missed.map((t) => <b key={t.number}>{pad(t.number)}</b>)}
+                    </div>
+                  )}
+                </div>
+                <footer className="qb-stats">
+                  <span>Đang chờ: <b>{reception.waiting_count}</b></span>
+                  <span>Đã đăng ký: <b>{reception.done_count}</b></span>
+                </footer>
+              </section>
+            )}
             {doctors.map((d) => (
               <section
                 key={d.doctor_id}
@@ -411,7 +483,7 @@ const QueueBoard = ({ onExit, mine = false, canManage = false }) => {
       </div>
 
       <div className="qb-ticker">
-        Khi nghe gọi số, mời quý khách vào đúng phòng khám · Nếu lỡ lượt, vui lòng báo bác sĩ hoặc quầy lễ tân để được gọi lại
+        Khám dịch vụ: đến thẳng phòng khám chờ gọi số · Khám BHYT: chờ gọi số tiếp nhận tại quầy · Nếu lỡ lượt, vui lòng báo bác sĩ hoặc quầy lễ tân để được gọi lại
       </div>
 
       {calling && (
@@ -420,8 +492,14 @@ const QueueBoard = ({ onExit, mine = false, canManage = false }) => {
             <div className="qb-call-label">{calling.recall ? 'KÍNH MỜI LẠI BỆNH NHÂN SỐ' : 'KÍNH MỜI BỆNH NHÂN SỐ'}</div>
             <div className="qb-call-number">{pad(calling.number)}</div>
             <div className="qb-call-name">{calling.name}</div>
-            <div className="qb-call-room">VÀO PHÒNG KHÁM <b>{calling.room}</b></div>
-            <div className="qb-call-doctor">{calling.doctor_name}</div>
+            {calling.desk ? (
+              <div className="qb-call-room">ĐẾN <b>QUẦY TIẾP NHẬN BHYT</b></div>
+            ) : (
+              <>
+                <div className="qb-call-room">VÀO PHÒNG KHÁM <b>{calling.room}</b></div>
+                <div className="qb-call-doctor">{calling.doctor_name}</div>
+              </>
+            )}
           </div>
         </div>
       )}

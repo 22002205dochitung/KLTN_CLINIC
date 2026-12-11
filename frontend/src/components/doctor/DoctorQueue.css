@@ -360,3 +360,6 @@
   .dq-table tr { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; padding: 10px 0; border-bottom: 1px solid #e2e8f0; }
   .dq-table td { border: 0; padding: 0; }
 }
+
+/* paid service booking whose slot has not started yet (may not be here): dimmed, still callable by hand */
+.dq-list li.is-later { opacity: 0.6; }

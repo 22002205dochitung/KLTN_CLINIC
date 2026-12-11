@@ -327,14 +327,19 @@ class PaymentService {
                 [appointment_id, appointment.patient_id, finalAmount, payment_method, notes, user_id, bank_reference]
             );
 
+            // Khám dịch vụ: paid -> the exam number and room are issued right away
+            const numbers = await require('./queueNumberService').issueNumbers(connection, appointment_id);
+
             await connection.commit();
+            if (numbers.queue_number) require('./appointmentService').mailTicket(Number(appointment_id));
             audit(user_id, 'consultation_payment', ipAddress, userAgent, { appointmentId: Number(appointment_id), amount: finalAmount, paymentMethod: payment_method, transactionId: transactionResult.insertId });
 
             return {
                 success: true,
                 transaction_id: transactionResult.insertId,
                 patient_id: appointment.patient_id,
-                amount: finalAmount
+                amount: finalAmount,
+                queue_number: numbers.queue_number || null
             };
         } catch (error) {
             await connection.rollback();

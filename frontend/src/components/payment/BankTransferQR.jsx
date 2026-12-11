@@ -112,7 +112,9 @@ const BankTransferQR = ({ appointmentId, onPaid }) => {
   }, [appointmentId]);
 
   const isPaid = info?.payment_status === 'paid';
-  useEffect(() => { if (isPaid && onPaid) onPaid(); }, [isPaid, onPaid]);
+  // hands over the exam number + room issued with the payment
+  const paidInfo = isPaid ? info : null;
+  useEffect(() => { if (paidInfo && onPaid) onPaid(paidInfo); }, [paidInfo, onPaid]);
 
   const reportTransfer = async () => {
     try {

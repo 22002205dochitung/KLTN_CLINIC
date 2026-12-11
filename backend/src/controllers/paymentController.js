@@ -65,9 +65,10 @@ class PaymentController {
             }
 
             const [rows] = await pool.execute(
-                `SELECT id, booking_code, doctor_id, status, consultation_fee, payment_status, transfer_reported_at,
-                        (hold_expires_at IS NOT NULL AND hold_expires_at < NOW()) AS hold_over
-                 FROM appointments WHERE id = ?`,
+                `SELECT a.id, a.booking_code, a.doctor_id, a.status, a.consultation_fee, a.payment_status, a.transfer_reported_at,
+                        (a.hold_expires_at IS NOT NULL AND a.hold_expires_at < NOW()) AS hold_over,
+                        a.queue_number, d.room
+                 FROM appointments a JOIN doctors d ON d.id = a.doctor_id WHERE a.id = ?`,
                 [appointmentId]
             );
             if (rows.length === 0) {
@@ -105,6 +106,9 @@ class PaymentController {
                     booking_code: appointment.booking_code || null,
                     appointment_status: appointment.status,
                     payment_status: appointment.payment_status,
+                    // paid -> exam number + room issued at once (khám dịch vụ)
+                    queue_number: appointment.payment_status === 'paid' ? appointment.queue_number || null : null,
+                    room: appointment.payment_status === 'paid' ? appointment.room || null : null,
                     transfer_reported_at: appointment.transfer_reported_at,
                     auto_confirm: bank.isWebhookEnabled() || sepayPoll.isEnabled(),
                     amount,

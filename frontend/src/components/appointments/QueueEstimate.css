@@ -106,3 +106,10 @@
   font-weight: 700;
   cursor: pointer;
 }
+
+/* BHYT: waiting at the reception desk (số tiếp nhận) */
+.qe.is-desk {
+  border-color: #f59e0b;
+  background: #fffbeb;
+}
+.qe.is-desk .qe-number strong { color: #b45309; }

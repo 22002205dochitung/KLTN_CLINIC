@@ -7,6 +7,7 @@ import './MyQRCode.css';
 import { API_BASE } from '../../config/api';
 
 import Icon from '../common/Icon';
+import QueueTicket from '../appointments/QueueTicket';
 const MyQRCode = () => {
   const { user } = useAuth();
   const [appointments, setAppointments] = useState([]);
@@ -58,7 +59,9 @@ const MyQRCode = () => {
         // API returns { upcoming, past, total }; a QR is only useful for upcoming, not-yet-checked-in visits
         const data = response.data.appointments || {};
         const list = Array.isArray(data) ? data : (data.upcoming || []);
-        setAppointments(list.filter(apt => apt.status === 'booked'));
+        // service bookings get their number + QR once paid; BHYT keeps its QR until the visit
+        setAppointments(list.filter((apt) => ['booked', 'checked_in'].includes(apt.status)
+          && (apt.exam_type === 'insurance' || apt.payment_status === 'paid' || !(Number(apt.consultation_fee) > 0))));
       }
     } catch (err) {
       setError('Không thể tải danh sách lịch hẹn');
@@ -123,7 +126,7 @@ const MyQRCode = () => {
       <div className="my-qr-card">
         <div className="qr-header">
           <h1><Icon name="phone" size="1em" className="ic-inline" /> Mã QR Của Tôi</h1>
-          <p>Xuất trình mã QR này cho lễ tân khi đến khám</p>
+          <p>Số thứ tự, phòng khám và mã QR của các lịch hẹn sắp tới</p>
         </div>
 
         {error && (
@@ -137,7 +140,7 @@ const MyQRCode = () => {
           <div className="no-appointments">
             <div className="empty-icon"><Icon name="calendar" size="1em" className="ic-inline" /></div>
             <h3>Chưa có lịch hẹn</h3>
-            <p>Bạn chưa có lịch hẹn nào đang chờ check-in.</p>
+            <p>Bạn chưa có lịch hẹn sắp tới (lịch khám dịch vụ hiện ở đây sau khi thanh toán).</p>
             <p>Vui lòng đặt lịch khám trước khi đến phòng khám.</p>
           </div>
         ) : (
@@ -156,6 +159,7 @@ const MyQRCode = () => {
                         <span className="apt-id">{bookingCodeOf(apt)}</span>
                         {getStatusBadge(apt.status)}
                       </div>
+                      <QueueTicket appointment={apt} compact showHint={false} />
                       <div className="apt-info">
                         <div className="info-row">
                           <span className="icon"><Icon name="doctor" size="1em" className="ic-inline" /></span>
@@ -190,6 +194,7 @@ const MyQRCode = () => {
                   ← Quay lại
                 </button>
 
+                <QueueTicket appointment={selectedAppointment} />
                 <div className="qr-showcase">
                   <div className="qr-code-large">
                     {/* Display Real QR Code Image */}
@@ -241,12 +246,21 @@ const MyQRCode = () => {
 
                 <div className="qr-instructions-box">
                   <h4><Icon name="clipboard" size="1em" className="ic-inline" /> Hướng dẫn sử dụng:</h4>
-                  <ol>
-                    <li>Đến phòng khám trước giờ hẹn <strong>15 phút</strong></li>
-                    <li>Xuất trình màn hình này cho <strong>lễ tân</strong></li>
-                    <li>Lễ tân sẽ quét mã QR để check-in cho bạn</li>
-                    <li>Chờ gọi tên để vào khám</li>
-                  </ol>
+                  {selectedAppointment.exam_type === 'insurance' && selectedAppointment.status !== 'checked_in' ? (
+                    <ol>
+                      <li>Đến <strong>quầy tiếp nhận BHYT</strong> trước giờ hẹn 15–30 phút, mang thẻ BHYT (hoặc CCCD gắn chip)</li>
+                      <li>Chờ màn hình / loa gọi <strong>số tiếp nhận</strong> của bạn</li>
+                      <li>Đưa mã QR này cho lễ tân để đối chiếu và xác minh thẻ BHYT</li>
+                      <li>Lễ tân cấp <strong>số khám và phòng khám</strong> – đến phòng khám chờ gọi số</li>
+                    </ol>
+                  ) : (
+                    <ol>
+                      <li>Đến thẳng <strong>phòng khám {selectedAppointment.room || ''}</strong> trước giờ hẹn 10–15 phút</li>
+                      <li>Ngồi chờ, bác sĩ gọi theo <strong>số thứ tự khám</strong> ở trên (không cần qua quầy tiếp nhận)</li>
+                      <li>Vắng mặt khi được gọi: báo bác sĩ hoặc lễ tân để được gọi lại</li>
+                      <li>Mã QR dùng để đối chiếu lịch hẹn khi cần</li>
+                    </ol>
+                  )}
                   <div className="tip-box">
                     <strong><Icon name="bulb" size="1em" className="ic-inline" /> Mẹo:</strong> Tăng độ sáng màn hình để dễ quét hơn
                   </div>

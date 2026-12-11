@@ -58,6 +58,9 @@ const minutesOverGrace = (a, now = new Date()) => {
 const checkInGate = async (appointmentId, now = new Date()) => {
   const a = await loadDeskInfo(appointmentId);
   if (!a) return null;
+  // Khám dịch vụ đã thanh toán: đã có số khám + phòng, đến thẳng phòng khám (không bắt buộc qua quầy);
+  // quét mã tại quầy chỉ để báo "đã có mặt" – trễ giờ thì bác sĩ gọi theo số như bình thường
+  if (a.exam_type !== 'insurance' && (a.payment_status === 'paid' || !(Number(a.consultation_fee) > 0))) return null;
   const over = minutesOverGrace(a, now);
   if (over !== null && over > 0) {
     return {

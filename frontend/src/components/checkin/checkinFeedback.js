@@ -8,10 +8,10 @@ import { speakVi, loadVoices, getSavedRate } from '../../utils/viVoice';
 
 /** Same sentences as the server (queueController.checkinAnnounceText) */
 export const announceText = (result, number, room) => {
-  const n = Number.isInteger(number) && number > 0 ? `Số thứ tự của bạn là số ${number}. ` : '';
-  const where = room ? `vào phòng khám số ${room}` : 'vào khám';
-  if (result === 'ok') return `Check-in thành công. ${n}Mời bạn ngồi chờ, hệ thống sẽ gọi số thứ tự để ${where}.`;
-  if (result === 'already') return `Bạn đã check-in rồi. ${n}Mời bạn ngồi chờ hệ thống gọi số.`;
+  const n = Number.isInteger(number) && number > 0 ? `Số thứ tự khám của bạn là số ${number}. ` : '';
+  const where = room ? `trước phòng khám số ${room}` : 'trước phòng khám';
+  if (result === 'ok') return `Đăng ký khám thành công. ${n}Mời bạn đến ngồi chờ ${where}, bác sĩ sẽ gọi số.`;
+  if (result === 'already') return `Bạn đã đăng ký khám rồi. ${n}Mời bạn ngồi chờ ${where}.`;
   return 'Quét mã không thành công. Vui lòng quét lại.';
 };
 

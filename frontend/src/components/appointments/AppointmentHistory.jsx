@@ -6,6 +6,7 @@ import BankTransferQR from '../payment/BankTransferQR';
 import HoldCountdown from './HoldCountdown';
 import CalendarPicker from '../common/CalendarPicker';
 import QueueEstimate from './QueueEstimate';
+import QueueTicket from './QueueTicket';
 import ReviewBox from './ReviewBox';
 import FollowUpRebook from './FollowUpRebook';
 import { printAppointmentSlip } from './printSlip';
@@ -389,6 +390,16 @@ const AppointmentHistory = ({ onBack, initialFilter, onBookFollowUp }) => {
                 )}
                 {appointment.status === 'booked' && appointment.payment_status === 'unpaid' && Number(appointment.hold_seconds_left) > 0 && (
                   <HoldCountdown seconds={appointment.hold_seconds_left} />
+                )}
+                {/* số khám + phòng (dịch vụ đã thanh toán) / số tiếp nhận (BHYT); today the live tracker below shows it */}
+                {['booked', 'checked_in'].includes(appointment.status)
+                  && toLocalYMD(appointment.appointmentDate) !== toLocalYMD(new Date()) && (
+                  <QueueTicket appointment={appointment} compact />
+                )}
+                {appointment.status === 'booked' && appointment.exam_type !== 'insurance' && appointment.payment_status === 'unpaid' && (
+                  <p style={{ margin: '6px 0', fontSize: 13, color: '#92400e' }}>
+                    Thanh toán phí khám để nhận số thứ tự khám, phòng khám và mã QR.
+                  </p>
                 )}
                 {['booked', 'checked_in'].includes(appointment.status)
                   && toLocalYMD(appointment.appointmentDate) === toLocalYMD(new Date()) && (

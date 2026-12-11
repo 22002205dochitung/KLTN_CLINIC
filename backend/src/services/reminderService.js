@@ -53,14 +53,27 @@ const appointmentMail = (a, kind, s = settings()) => {
   const when = `${time} ${weekday(a.ymd)}, ${dmy(a.ymd)}`;
   const department = String(a.department_name || '').replace(/^Khoa\s+/, '');
   const insurance = a.exam_type === 'insurance';
-  const booked = kind === 'booked';
+  // 'ticket' (= old 'booked'): mail sent when the queue number is issued
+  const booked = kind === 'booked' || kind === 'ticket';
+  const pad = (n) => String(n).padStart(2, '0');
+  const examNo = a.queue_number ? pad(a.queue_number) : null;           // số thứ tự khám (phòng bác sĩ)
+  const atDesk = insurance && !['checked_in', 'completed'].includes(a.status); // BHYT chưa xác minh tại quầy
+  const deskNo = atDesk && a.reception_number ? pad(a.reception_number) : null; // số chờ quầy tiếp nhận BHYT
   const subject = booked
-    ? `[THCT Clinic] Đặt lịch thành công – mã ${a.booking_code || a.id}, ${when}`
+    ? (deskNo
+      ? `[THCT Clinic] Đặt lịch khám BHYT – số tiếp nhận ${deskNo}, ${when}`
+      : examNo
+        ? `[THCT Clinic] Số thứ tự khám ${examNo}${a.room ? ` – Phòng ${a.room}` : ''}, ${when}`
+        : `[THCT Clinic] Đặt lịch thành công – mã ${a.booking_code || a.id}, ${when}`)
     : kind === 'soon'
       ? `[THCT Clinic] Sắp đến giờ khám: ${time} hôm nay`
       : `[THCT Clinic] Nhắc lịch khám ${when}`;
   const lead = booked
-    ? 'Bạn đã đặt lịch khám thành công tại THCT Clinic. Dưới đây là thông tin lịch hẹn và mã QR để check-in khi đến khám.'
+    ? (deskNo
+      ? 'Bạn đã đặt lịch khám BHYT thành công. Dưới đây là số thứ tự tiếp nhận và mã QR để lễ tân đối chiếu khi bạn đến quầy.'
+      : examNo
+        ? 'Bạn đã đặt lịch và thanh toán phí khám thành công. Dưới đây là số thứ tự khám, phòng khám và mã QR của bạn.'
+        : 'Bạn đã đặt lịch khám thành công tại THCT Clinic.')
     : kind === 'soon'
       ? `Còn khoảng ${s.hoursBefore} giờ nữa là đến giờ khám của bạn.`
       : 'Bạn có lịch khám vào ngày mai tại THCT Clinic.';
@@ -71,19 +84,26 @@ const appointmentMail = (a, kind, s = settings()) => {
       : awaitingPayment ? `Lịch đang được giữ chỗ ${Math.max(1, Number(a.hold_minutes_left) || 0)} phút. Vui lòng chuyển khoản phí khám (mục "Lịch sử thanh toán" hoặc "Lịch hẹn của tôi"), quá hạn chưa thanh toán lịch sẽ tự huỷ.`
         : null;
   const rows = [
+    ...(examNo ? [['Số thứ tự khám', examNo]] : []),
+    ...(deskNo ? [['Số tiếp nhận BHYT', deskNo]] : []),
     ['Mã lịch hẹn', a.booking_code || a.id],
     ['Thời gian', when],
     ['Bác sĩ', a.doctor_name],
     ['Chuyên khoa', department],
-    ['Phòng khám', a.room ? `Phòng ${a.room}` : 'Hỏi tại quầy lễ tân'],
+    ['Phòng khám', atDesk ? 'Lễ tân cấp sau khi xác minh thẻ BHYT' : a.room ? `Phòng ${a.room}` : 'Hỏi tại quầy lễ tân'],
     ['Loại hình', insurance ? 'Khám BHYT' : 'Khám dịch vụ'],
     ...(Number(a.consultation_fee) > 0 ? [['Phí khám', `${money(a.consultation_fee)}${a.payment_status === 'paid' ? ' (đã thanh toán)' : ''}`]] : [])
   ];
   const notes = [
     paymentNote,
-    'Vui lòng đến trước giờ hẹn 10–15 phút.',
-    booked ? 'Đưa mã QR trong email này (hoặc đọc mã lịch hẹn) cho lễ tân để check-in. Mã cũng có trong mục "Mã QR của tôi" trên web.' : 'Mở mục "Mã QR của tôi" trên ứng dụng (hoặc đọc mã lịch hẹn) để lễ tân check-in.',
-    insurance && !booked ? 'Khám BHYT: mang theo thẻ BHYT (hoặc CCCD gắn chip) để lễ tân xác minh.' : null,
+    // Khám BHYT: quầy tiếp nhận trước, lễ tân xác minh thẻ rồi cấp số khám + phòng
+    atDesk ? 'Đến quầy tiếp nhận BHYT trước giờ hẹn 15–30 phút, mang theo thẻ BHYT (hoặc CCCD gắn chip).' : null,
+    atDesk ? `Khi màn hình gọi đến số tiếp nhận${deskNo ? ` ${deskNo}` : ''} của bạn, đưa mã QR (hoặc đọc mã lịch hẹn) cho lễ tân để đối chiếu và xác minh thẻ BHYT. Xác minh xong, lễ tân cấp số khám và phòng khám.` : null,
+    // Khám dịch vụ đã thanh toán: đến thẳng phòng khám
+    !atDesk && examNo ? `Đến thẳng phòng khám${a.room ? ` ${a.room}` : ''} trước giờ hẹn 10–15 phút và chờ gọi số ${examNo} – không cần qua quầy tiếp nhận.` : null,
+    !atDesk && examNo ? 'Nếu vắng mặt khi được gọi, báo bác sĩ hoặc lễ tân để được gọi lại.' : null,
+    !insurance && !examNo ? 'Số thứ tự khám, phòng khám và mã QR được cấp ngay khi bạn thanh toán xong phí khám.' : null,
+    !atDesk && !examNo ? 'Vui lòng đến trước giờ hẹn 10–15 phút.' : null,
     kind === 'day' && CANCEL_MIN_HOURS > 0 ? `Nếu không thể đến, vui lòng hủy lịch trước giờ khám ít nhất ${CANCEL_MIN_HOURS} giờ để nhường chỗ cho người khác.` : null
   ].filter(Boolean);
 
@@ -103,6 +123,11 @@ const appointmentMail = (a, kind, s = settings()) => {
     <div style="background:#fff;border-radius:0 0 14px 14px;padding:22px;border:1px solid #e2e8f0;border-top:none">
       <p style="margin:0 0 6px">Xin chào <b>${esc(a.patient_name)}</b>,</p>
       <p style="margin:0 0 16px">${esc(lead)}</p>
+      ${examNo || deskNo ? `<div style="text-align:center;margin:0 0 16px;padding:14px;border:2px solid #108578;border-radius:12px;background:#f0fdfa">
+        <div style="font-size:12px;letter-spacing:1px;color:#0f766e;font-weight:bold">${deskNo ? 'SỐ TIẾP NHẬN BHYT' : 'SỐ THỨ TỰ KHÁM'}</div>
+        <div style="font-size:44px;font-weight:bold;color:#0f766e;line-height:1.15">${deskNo || examNo}</div>
+        <div style="font-size:14px;color:#334155">${deskNo ? 'Chờ gọi số tại quầy tiếp nhận' : esc(a.room ? `Phòng khám ${a.room}` : '')}</div>
+      </div>` : ''}
       <table style="width:100%;border-collapse:collapse;font-size:14px">
         ${rows.map(([k, v]) => `<tr><td style="padding:8px 0;color:#64748b;width:120px;border-bottom:1px solid #eef2f4">${esc(k)}</td><td style="padding:8px 0;border-bottom:1px solid #eef2f4;${k === 'Mã lịch hẹn' ? 'color:#dc2626;font-weight:bold' : ''}">${esc(v)}</td></tr>`).join('')}
       </table>
@@ -167,6 +192,7 @@ const followupMail = (f, s = settings(), kind = 'remind') => {
 
 const APPT_SELECT = `
   SELECT a.id, a.booking_code, a.time_slot, DATE_FORMAT(a.appointment_date, '%Y-%m-%d') AS ymd, a.created_at,
+         a.status, a.queue_number, a.reception_number,
          a.exam_type, a.consultation_fee, a.payment_status, a.payment_method, a.qr_code_token,
          GREATEST(TIMESTAMPDIFF(MINUTE, NOW(), a.hold_expires_at), 0) AS hold_minutes_left,
          u.fullname AS patient_name, u.email,
@@ -331,4 +357,30 @@ const notifyFollowupScheduled = async (recordId) => {
 // No confirmation e-mail right after booking: the booking shows up at once for the receptionist,
 // the doctor and the admin (notification bell + appointment lists).
 
-module.exports = { runReminders, status, appointmentMail, followupMail, notifyFollowupScheduled, settings };
+/**
+ * When a queue number is issued (service: paid; BHYT: booked; or a new number after a schedule change):
+ * e-mail the number, the room (service) and the QR code. Never throws: a mail problem must not break anything.
+ */
+const sendTicketMail = async (appointmentId) => {
+  try {
+    const [[a]] = await pool.execute(
+      `${APPT_SELECT} WHERE a.id = ? AND a.status IN ('booked', 'checked_in') AND ${REAL_EMAIL}`,
+      [appointmentId]
+    );
+    if (!a || !(a.queue_number || a.reception_number)) return null;
+    try {
+      const QRCode = require('qrcode');
+      a.qr_png = await QRCode.toBuffer(String(a.qr_code_token), { width: 360, margin: 1 });
+      a.qr_cid = `qr-${a.id}@thct`;
+    } catch (qrError) {
+      console.error('Ticket mail without QR image:', qrError.message);
+    }
+    const result = await mail.sendMail({ to: a.email, ...appointmentMail(a, 'ticket') });
+    return result.mode;
+  } catch (error) {
+    console.error('Ticket mail failed:', error.message);
+    return 'failed';
+  }
+};
+
+module.exports = { runReminders, status, appointmentMail, followupMail, notifyFollowupScheduled, sendTicketMail, settings };

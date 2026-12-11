@@ -1,4 +1,16 @@
 const { pool } = require('../config/database');
+
+const pad2n = (n) => String(n).padStart(2, '0');
+/** What to do on the visit day, by exam type and number (quy trình khám 12/2026) */
+const visitHint = (a) => {
+  if (a.exam_type === 'insurance') {
+    return a.status === 'checked_in'
+      ? `Đã đăng ký khám: phòng ${a.room}${a.queue_number ? `, số khám ${pad2n(a.queue_number)}` : ''}.`
+      : `Đến quầy tiếp nhận BHYT trước giờ hẹn 15–30 phút${a.reception_number ? `, số tiếp nhận ${pad2n(a.reception_number)}` : ''}.`;
+  }
+  if (a.queue_number) return `Đến thẳng phòng khám ${a.room}, chờ gọi số ${pad2n(a.queue_number)}.`;
+  return 'Thanh toán phí khám để nhận số thứ tự và phòng khám.';
+};
 // icon = a name of frontend/src/components/common/Icon.jsx (the bell draws it as a line icon)
 
 /**
@@ -20,7 +32,8 @@ const patientNotifications = async (userId) => {
   // Upcoming visits today / tomorrow
   const [soon] = await pool.execute(
     `SELECT a.id, DATE_FORMAT(a.appointment_date, '%Y-%m-%d') AS d, a.time_slot, a.status,
-            (a.appointment_date = CURDATE()) AS is_today, du.fullname AS doctor_name
+            (a.appointment_date = CURDATE()) AS is_today, du.fullname AS doctor_name,
+            COALESCE(a.exam_type, 'service') AS exam_type, a.payment_status, a.queue_number, a.reception_number, doc.room
      FROM appointments a
      JOIN doctors doc ON doc.id = a.doctor_id
      JOIN users du ON du.id = doc.user_id
@@ -36,7 +49,7 @@ const patientNotifications = async (userId) => {
       level: 'info',
       icon: today ? 'hospital' : 'calendar',
       title: today ? 'Hôm nay bạn có lịch khám' : 'Ngày mai bạn có lịch khám',
-      message: `${a.time_slot} · ${a.doctor_name}. ${a.status === 'checked_in' ? 'Bạn đã check-in, theo dõi số thứ tự trên Dashboard.' : 'Đến sớm 10–15 phút và quét mã QR tại quầy.'}`,
+      message: `${a.time_slot} · ${a.doctor_name}. ${visitHint(a)}`,
       page: today ? 'dashboard' : 'appointment-history',
       at: a.d
     });
@@ -44,7 +57,7 @@ const patientNotifications = async (userId) => {
 
   // In today's queue: called in now / only 1–2 people left
   const { getTicketInfo } = require('./queueController');
-  for (const a of soon.filter((x) => Number(x.is_today) && x.status === 'checked_in')) {
+  for (const a of soon.filter((x) => Number(x.is_today) && x.queue_number)) {
     const t = await getTicketInfo(a.id);
     if (!t) continue;
     const num = String(t.ticket_number).padStart(2, '0');

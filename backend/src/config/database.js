@@ -173,6 +173,8 @@ const ensureClinicSchemaCompatibility = async () => {
         await ensureAppointmentColumns();
         await ensureMedicalRecordColumns();
         await removeSystemNotes();
+        // queue numbers (số khám / số tiếp nhận BHYT) – required lazily: that service needs this module
+        await require('../services/queueNumberService').ensureSchema();
     } catch (error) {
         console.warn('⚠️ Schema compatibility check warning:', error.message);
     }

@@ -409,6 +409,10 @@ class AppointmentController {
           qr_code: appointment.qr_code,
           qr_code_token: appointment.qr_code_token,
           booking_code: appointment.booking_code || null,
+          exam_type: appointment.exam_type,
+          queue_number: appointment.queue_number || null,         // số khám (dịch vụ đã thanh toán)
+          reception_number: appointment.reception_number || null, // số tiếp nhận (BHYT)
+          room: appointment.room || null,
           created_at: appointment.created_at
         }
       });
@@ -941,13 +945,17 @@ class AppointmentController {
         userAgent: req.get('user-agent')
       });
 
-      // Ticket number for today's queue (shown at the desk and on the lobby screen)
+      // Exam number + room (BHYT: issued now by the check-in; service: the one issued at payment)
       const queue = await require('./queueController').getTicketInfo(verification.appointment.id);
-
+      const insurance = updatedAppointment && updatedAppointment.exam_type === 'insurance';
+      const where = queue ? `phòng ${queue.room} – số khám ${String(queue.ticket_number).padStart(2, '0')}` : '';
       res.json({
         success: true,
-        message: queue ? `Check-in thành công! Số thứ tự: ${queue.ticket_number}` : 'Check-in thành công!',
+        message: !queue ? 'Đăng ký khám thành công!'
+          : insurance ? `Đã xác minh BHYT và đăng ký khám: ${where}`
+            : `Khám dịch vụ đã thanh toán: mời lên ${where} (không cần chờ ở quầy)`,
         appointment: updatedAppointment,
+        exam_type: insurance ? 'insurance' : 'service',
         queue
       });
     } catch (error) {

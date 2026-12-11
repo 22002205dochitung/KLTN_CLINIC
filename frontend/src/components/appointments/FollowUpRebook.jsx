@@ -4,6 +4,7 @@ import { API_BASE } from '../../config/api';
 import { useAuth } from '../../contexts/AuthContext';
 import CalendarPicker from '../common/CalendarPicker';
 import BankTransferQR from '../payment/BankTransferQR';
+import QueueTicket from './QueueTicket';
 import HoldCountdown from './HoldCountdown';
 import Icon from '../common/Icon';
 import './FollowUpRebook.css';
@@ -39,6 +40,7 @@ const FollowUpRebook = ({ appointment, onBook, onBooked }) => {
   const [error, setError] = useState('');
   const [booked, setBooked] = useState(null); // the new appointment
   const [paid, setPaid] = useState(false);
+  const [paidInfo, setPaidInfo] = useState(null);
 
   const doctor = doctors.find((d) => String(d.id) === String(doctorId));
   const doctorName = doctor ? doctor.name : appointment.doctor_name;
@@ -136,10 +138,18 @@ const FollowUpRebook = ({ appointment, onBook, onBooked }) => {
         {!paid && fee > 0 ? (
           <>
             {booked.hold_seconds_left > 0 && <HoldCountdown seconds={booked.hold_seconds_left} />}
-            <BankTransferQR appointmentId={booked.id} onPaid={() => { setPaid(true); if (onBooked) onBooked(); }} />
+            <BankTransferQR appointmentId={booked.id} onPaid={(info) => { setPaid(true); setPaidInfo(info); if (onBooked) onBooked(); }} />
           </>
         ) : (
-          <div style={{ color: '#166534', fontSize: 14 }}>✓ Chuyển khoản thành công. Đưa mã QR trong mục "Mã QR của tôi" cho lễ tân khi đến khám.</div>
+          <>
+            <QueueTicket
+              compact
+              appointment={paidInfo && paidInfo.queue_number
+                ? { ...booked, queue_number: paidInfo.queue_number, room: paidInfo.room || booked.room }
+                : booked}
+            />
+            {booked.exam_type !== 'insurance' && fee > 0 && <div style={{ color: '#166534', fontSize: 14 }}>✓ Chuyển khoản thành công.</div>}
+          </>
         )}
       </div>
     );

@@ -4,6 +4,14 @@ const shiftService = require('./shiftService');
 const { assignBookingCode } = require('./bookingCodeService');
 const { isClinicClosed, weekdayOf, WEEKDAY_NAMES, isSlotOver } = require('../config/booking');
 const { getSlotCapacity } = require('./bookingSettingsService');
+const queueNumbers = require('./queueNumberService');
+
+/** E-mail the queue number + QR (never waits, never throws) */
+const mailTicket = (appointmentId) => {
+  setImmediate(() => {
+    require('./reminderService').sendTicketMail(appointmentId).catch(() => undefined);
+  });
+};
 
 /**
  * Appointment Service - Business logic for appointment management
@@ -109,7 +117,10 @@ class AppointmentService {
     const insuranceExpiry = examType === 'insurance' ? data.insuranceExpiry : null;
     const holdMinutes = Number(data.holdMinutes) > 0 ? Number(data.holdMinutes) : 0;
 
-    return await db.transaction(async (connection) => {
+    const created = await db.transaction(async (connection) => {
+      // Lock the doctor first (same order as the queue's call actions and the number issuing)
+      await connection.execute('SELECT id FROM doctors WHERE id = ? FOR UPDATE', [doctorId]);
+
       // 0. Clinic closed / doctor on leave
       const block = await this.getDayBlock(doctorId, appointmentDate, connection);
       if (block) {
@@ -206,6 +217,10 @@ class AppointmentService {
       // Booking number for the patient: YYMMDD-<department code>-<running number>, e.g. 261125-TMH-001
       await assignBookingCode(connection, appointmentId, doctorId, appointmentDate);
 
+      // 3b. Queue number: BHYT -> number at the reception desk now; service -> exam number once paid
+      //     (here only when nothing is left to pay, otherwise when the payment is confirmed)
+      await queueNumbers.issueNumbers(connection, appointmentId);
+
       // 4. Auto-create consultation payment transaction when booking is paid immediately
       const normalizedPaymentStatus = String(paymentStatus || 'unpaid').toLowerCase();
       const normalizedPaymentMethod = paymentMethod || 'cash';
@@ -252,6 +267,9 @@ class AppointmentService {
           DATE_FORMAT(a.insurance_expiry, '%Y-%m-%d') AS insurance_expiry,
           a.hold_expires_at,
           TIMESTAMPDIFF(SECOND, NOW(), a.hold_expires_at) AS hold_seconds_left,
+          a.queue_number,
+          a.reception_number,
+          d.room,
           u.fullname as patient_name,
           u.phone as patient_phone,
           u.email as patient_email,
@@ -278,6 +296,9 @@ class AppointmentService {
         qr_code: qrCodeImage
       };
     });
+    // Number issued (BHYT reception number, or exam number of a booking with nothing to pay): e-mail it
+    if (created.queue_number || created.reception_number) mailTicket(created.id);
+    return created;
   }
 
   /**
@@ -301,6 +322,11 @@ class AppointmentService {
           a.booking_code,
           a.status,
           a.created_at,
+          COALESCE(a.exam_type, 'service') AS exam_type,
+          a.payment_status,
+          a.queue_number,
+          a.reception_number,
+          d.room,
           u.fullname as patient_name,
           u.phone as patient_phone,
           u.email as patient_email,
@@ -373,6 +399,9 @@ class AppointmentService {
           DATE_FORMAT(a.insurance_expiry, '%Y-%m-%d') AS insurance_expiry,
           a.hold_expires_at,
           TIMESTAMPDIFF(SECOND, NOW(), a.hold_expires_at) AS hold_seconds_left,
+          a.queue_number,
+          a.reception_number,
+          d.room,
           du.fullname as doctor_name,
           d.degree as doctor_degree,
           dep.name as department_name,
@@ -494,11 +523,16 @@ class AppointmentService {
 
       // Update status
       // Record the real arrival time so the doctor's queue is ordered by check-in, not booking time
-      const updateQuery = newStatus === 'checked_in'
-        ? 'UPDATE appointments SET status = ?, checked_in_at = NOW() WHERE id = ?'
-        : 'UPDATE appointments SET status = ? WHERE id = ?';
-
-      await db.pool.execute(updateQuery, [newStatus, id]);
+      if (newStatus === 'checked_in') {
+        // Check-in = registered at the desk: a BHYT patient gets the exam number (and room) now;
+        // a service booking keeps the number it got when it was paid
+        await db.transaction(async (conn) => {
+          await conn.execute('UPDATE appointments SET status = ?, checked_in_at = NOW() WHERE id = ?', [newStatus, id]);
+          await queueNumbers.issueNumbers(conn, id);
+        });
+      } else {
+        await db.pool.execute('UPDATE appointments SET status = ? WHERE id = ?', [newStatus, id]);
+      }
 
       // Return updated appointment
       return await this.getAppointmentById(id);
@@ -583,7 +617,7 @@ class AppointmentService {
     return await db.transaction(async (connection) => {
       // 1. Validate ownership
       const [ownershipCheck] = await connection.execute(
-        "SELECT patient_id, doctor_id, status, DATE_FORMAT(appointment_date, '%Y-%m-%d') AS ymd FROM appointments WHERE id = ? FOR UPDATE",
+        "SELECT patient_id, doctor_id, status, time_slot, DATE_FORMAT(appointment_date, '%Y-%m-%d') AS ymd FROM appointments WHERE id = ? FOR UPDATE",
         [appointmentId]
       );
 
@@ -638,9 +672,15 @@ class AppointmentService {
         [appointmentDate, timeSlot, appointmentId]
       );
       // The code carries the exam day: moving to another day gives a new number for that day
-      if (String(appointmentDate).slice(0, 10) !== appointment.ymd) {
+      const dayChanged = String(appointmentDate).slice(0, 10) !== appointment.ymd;
+      if (dayChanged) {
         await assignBookingCode(connection, appointmentId, appointment.doctor_id, appointmentDate);
       }
+      // Queue numbers belong to a day (and the exam number to a slot): issue new ones
+      const examChanged = dayChanged || timeSlot !== appointment.time_slot;
+      const renumbered = examChanged || dayChanged
+        ? await queueNumbers.reissueNumbers(connection, appointmentId, { examChanged, dayChanged })
+        : {};
 
       // 5. Fetch updated appointment
       const [updatedResults] = await connection.execute(
@@ -654,6 +694,11 @@ class AppointmentService {
            a.booking_code,
            a.status,
            a.created_at,
+           a.exam_type,
+           a.payment_status,
+           a.queue_number,
+           a.reception_number,
+           d.room,
            u.fullname as patient_name,
            du.fullname as doctor_name,
            dep.name as department_name
@@ -671,8 +716,12 @@ class AppointmentService {
       // 6. Generate QR code
       const qrCodeImage = await qrService.generateQRCode(updatedAppointment.qr_code_token);
       updatedAppointment.qr_code = qrCodeImage;
+      updatedAppointment.renumbered = Boolean(renumbered.queue_number || renumbered.reception_number);
 
       return updatedAppointment;
+    }).then((updated) => {
+      if (updated.renumbered) mailTicket(updated.id); // new number for the new day / slot
+      return updated;
     });
   }
 
@@ -747,3 +796,4 @@ class AppointmentService {
 
 // Export singleton instance
 module.exports = new AppointmentService();
+module.exports.mailTicket = mailTicket;

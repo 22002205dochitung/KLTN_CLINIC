@@ -1,0 +1,150 @@
+.rd {
+  margin: 0 0 18px;
+  padding: 16px 18px;
+  border: 2px solid #f59e0b;
+  border-radius: 16px;
+  background: #fffbeb;
+}
+
+.rd-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.rd-head h2 {
+  margin: 0;
+  color: #92400e;
+  font-size: 20px;
+}
+
+.rd-stats {
+  color: #78350f;
+  font-size: 14px;
+}
+
+.rd-next {
+  margin-left: auto;
+}
+
+.rd-help {
+  margin: 8px 0 10px;
+  color: #78350f;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.rd-msg { margin: 8px 0; }
+
+.rd-sub {
+  margin: 12px 0 6px;
+  color: #92400e;
+  font-size: 15px;
+}
+
+.rd-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rd-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid #fde68a;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.rd-row.is-called {
+  border-color: #059669;
+  background: #ecfdf5;
+}
+
+.rd-row.is-missed { opacity: 0.85; }
+.rd-list.is-later .rd-row { opacity: 0.7; }
+
+.rd-no {
+  min-width: 52px;
+  color: #b45309;
+  font-size: 26px;
+  font-weight: 800;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.rd-row.is-called .rd-no { color: #047857; }
+
+.rd-who {
+  display: grid;
+  min-width: 0;
+}
+
+.rd-who b {
+  overflow: hidden;
+  color: #0f172a;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rd-who small { color: #64748b; }
+
+.rd-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.rd-btn {
+  padding: 5px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  color: #334155;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.rd-btn:disabled { cursor: not-allowed; opacity: 0.6; }
+
+.rd-btn.is-main {
+  border-color: #108578;
+  background: #108578;
+  color: #fff;
+  font-weight: 700;
+}
+
+.rd-btn.is-warn {
+  border-color: #fca5a5;
+  color: #b91c1c;
+}
+
+.rd-empty {
+  margin: 4px 0;
+  color: #78350f;
+  font-size: 14px;
+}
+
+.rd-toggle {
+  margin-top: 8px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #92400e;
+  font-size: 13px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+@media (max-width: 560px) {
+  .rd-next { width: 100%; margin-left: 0; }
+  .rd-row { grid-template-columns: auto 1fr; }
+  .rd-actions { grid-column: 1 / -1; justify-content: flex-start; }
+}

@@ -1186,7 +1186,16 @@ class AdminController {
                     await require('../services/bookingCodeService').assignBookingCode(conn, id, next.doctor_id, next.appointment_date);
                 }
             }
+            // Other room / day / slot, or a cancelled booking restored: its queue numbers no longer fit
+            let renumbered = {};
+            if (next.status === 'booked' && (scheduleChanged || statusChanged)) {
+                renumbered = await require('../services/queueNumberService').reissueNumbers(conn, id, {
+                    examChanged: true,
+                    dayChanged: statusChanged || next.appointment_date !== a.appointment_date
+                });
+            }
             await conn.commit();
+            if (renumbered.queue_number || renumbered.reception_number) appointmentService.mailTicket(id);
 
             auditLogService.logActivity({
                 userId: req.user.id,

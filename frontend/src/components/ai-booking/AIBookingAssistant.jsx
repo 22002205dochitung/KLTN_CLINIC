@@ -5,6 +5,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import MonkeyMascot, { MonkeySvg } from './MonkeyMascot';
 import DoctorAvatar from '../common/DoctorAvatar';
 import BankTransferQR from '../payment/BankTransferQR';
+import QueueTicket from '../appointments/QueueTicket';
 import { gatewayStatus, submitToSepay } from '../payment/SepayGateway';
 import QRCode from 'qrcode';
 import HoldCountdown from '../appointments/HoldCountdown';
@@ -364,8 +365,10 @@ const ChatQR = ({ appointment }) => {
     <div className="aib-qr">
       <canvas ref={ref} width="150" height="150" aria-label="Mã QR check-in" />
       <div>
-        <b>Mã QR check-in</b>
-        <small>Đưa mã này cho lễ tân khi đến khám (hoặc đọc mã lịch hẹn).</small>
+        <b>Mã QR lịch hẹn</b>
+        <small>{appointment.exam_type === 'insurance'
+          ? 'Khi được gọi số tiếp nhận, đưa mã này cho lễ tân để xác minh thẻ BHYT.'
+          : 'Mã đối chiếu lịch hẹn khi cần (lễ tân / bác sĩ quét).'}</small>
         <button type="button" className="aib-link" onClick={save}><Icon name="download" size="1em" className="ic-inline" /> Lưu ảnh QR</button>
       </div>
     </div>
@@ -374,6 +377,8 @@ const ChatQR = ({ appointment }) => {
 
 const ResultCard = ({ appointment, redirecting = false, payError = '', canCancel = false, onCancelled }) => {
   const [paid, setPaid] = useState(appointment.payment_status === 'paid');
+  // exam number + room issued when the transfer arrives
+  const [paidInfo, setPaidInfo] = useState(null);
   const online = (appointment.payment_method || appointment.paymentMethod) === 'bank_transfer';
   const insurance = appointment.exam_type === 'insurance';
   const fee = Number(appointment.consultation_fee ?? appointment.consultationFee ?? 0);
@@ -400,13 +405,20 @@ const ResultCard = ({ appointment, redirecting = false, payError = '', canCancel
         <span>MÃ LỊCH HẸN</span>
         <strong>{bookingCodeOf(appointment)}</strong>
         <small>
-          {appointment.doctor_name}{appointment.room ? ` · Phòng ${appointment.room}` : ''}
+          {appointment.doctor_name}{appointment.room && !insurance ? ` · Phòng ${appointment.room}` : ''}
           <br />{appointment.time_slot} · {dmy(appointment.appointment_date)}
         </small>
       </div>
+      {(!online || paid) && (
+        <QueueTicket
+          appointment={paidInfo && paidInfo.queue_number
+            ? { ...appointment, queue_number: paidInfo.queue_number, room: paidInfo.room || appointment.room }
+            : appointment}
+        />
+      )}
       {insurance ? (
         <p className="aib-result-fee">
-          <Icon name="card" size="1em" className="ic-inline" /> Khám BHYT · <b>không thanh toán online</b> – lễ tân làm thủ tục và thu bảo hiểm tại bệnh viện.
+          <Icon name="card" size="1em" className="ic-inline" /> Khám BHYT · <b>không thanh toán online</b> – đến quầy tiếp nhận, lễ tân xác minh thẻ rồi cấp số khám và phòng khám.
         </p>
       ) : fee > 0 && (
         <p className="aib-result-fee">
@@ -420,13 +432,13 @@ const ResultCard = ({ appointment, redirecting = false, payError = '', canCancel
           {payError && <p className="aib-error">{payError}</p>}
           {!paid && appointment.hold_seconds_left > 0 && <HoldCountdown seconds={appointment.hold_seconds_left} />}
           {/* same box as the booking page: VietQR + bank apps (+ card gateway button when enabled) */}
-          <BankTransferQR appointmentId={appointment.id} onPaid={() => setPaid(true)} />
+          <BankTransferQR appointmentId={appointment.id} onPaid={(info) => { setPaid(true); setPaidInfo(info); }} />
         </>
       ))}
-      {insurance && <p className="aib-note">Nhớ mang thẻ BHYT hoặc CCCD gắn chip, đưa mã QR cho lễ tân khi đến.</p>}
-      {/* no check-in QR until the exam fee is paid */}
+      {insurance && <p className="aib-note">Nhớ mang thẻ BHYT hoặc CCCD gắn chip.</p>}
+      {/* no number / QR until the exam fee is paid */}
       {online && !paid
-        ? <p className="aib-note">Mã QR check-in sẽ hiện tại đây ngay khi thanh toán thành công.</p>
+        ? <p className="aib-note">Thanh toán xong, số thứ tự khám, phòng khám và mã QR hiện tại đây (gửi kèm email).</p>
         : <ChatQR appointment={appointment} />}
       {canCancel && !redirecting && (
         <div style={{ marginTop: 10 }}>

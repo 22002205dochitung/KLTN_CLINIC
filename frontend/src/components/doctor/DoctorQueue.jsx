@@ -75,7 +75,11 @@ const DoctorQueue = ({ onStartExam, onOpenBoard }) => {
   }
 
   const { doctor, current, waiting, missed } = data;
-  const next = waiting[0];
+  // "Gọi số tiếp theo" calls the first patient expected now: registered at the desk (BHYT) or a paid
+  // service booking whose slot starts within a few minutes; later ones can still be called by hand
+  const ready = waiting.filter((p) => p.ready !== false);
+  const next = ready[0];
+  const later = waiting.find((p) => p.ready === false);
 
   return (
     <div className="dq">
@@ -94,7 +98,7 @@ const DoctorQueue = ({ onStartExam, onOpenBoard }) => {
       </header>
 
       <div className="dq-stats">
-        <button type="button" onClick={() => setListOf('waiting')} title="Xem danh sách đang chờ"><b>{waiting.length}</b><span>Đang chờ</span></button>
+        <button type="button" onClick={() => setListOf('waiting')} title="Xem danh sách đang chờ (cả số chưa đến giờ)"><b>{ready.length}</b><span>Đang chờ{waiting.length > ready.length ? ` · ${waiting.length - ready.length} chưa đến giờ` : ''}</span></button>
         <button type="button" className={missed.length ? 'is-warn' : ''} onClick={() => setListOf('missed')} title="Xem bệnh nhân vắng mặt / lỡ lượt"><b>{missed.length}</b><span>Lỡ lượt</span></button>
         <button type="button" onClick={() => setListOf('done')} title="Xem bệnh nhân đã khám"><b>{data.done_count}</b><span>Đã khám</span></button>
         <button type="button" onClick={() => setListOf('all')} title="Xem tất cả số đã cấp hôm nay"><b>{data.total}</b><span>Đã cấp số</span></button>
@@ -196,9 +200,11 @@ const DoctorQueue = ({ onStartExam, onOpenBoard }) => {
             <div className="dq-muted">
               {next
                 ? `${next.patient_name} · khung giờ ${next.time_slot}. Màn hình sảnh sẽ hiện số và đọc loa mời vào phòng.`
-                : missed.length
-                  ? 'Không còn ai chờ. Nếu bệnh nhân lỡ lượt đã quay lại, bấm "Gọi vào khám" bên dưới.'
-                  : 'Chưa có bệnh nhân nào check-in chờ khám.'}
+                : later
+                  ? `Chưa có số nào đến giờ khám. Số tiếp theo ${pad(later.number)} (khung ${later.time_slot}) – nếu bệnh nhân đã có mặt, bấm "Gọi" ở danh sách bên dưới.`
+                  : missed.length
+                    ? 'Không còn ai chờ. Nếu bệnh nhân lỡ lượt đã quay lại, bấm "Gọi vào khám" bên dưới.'
+                    : 'Chưa có bệnh nhân nào chờ khám.'}
             </div>
           </div>
         )}
@@ -212,11 +218,15 @@ const DoctorQueue = ({ onStartExam, onOpenBoard }) => {
           ) : (
             <ol>
               {waiting.map((p, i) => (
-                <li key={p.appointment_id} className={i === 0 ? 'is-next' : ''}>
+                <li key={p.appointment_id} className={`${next && p.appointment_id === next.appointment_id ? 'is-next' : ''} ${p.ready === false ? 'is-later' : ''}`}>
                   <span className="dq-num">{pad(p.number)}</span>
                   <span className="dq-who">
                     <b>{p.patient_name}</b>
-                    <small>{p.time_slot} · check-in {hhmm(p.checked_in_at)}{p.symptoms ? ` · ${p.symptoms}` : ''}</small>
+                    <small>
+                      {p.time_slot} · {p.exam_type === 'insurance' ? 'BHYT' : 'Dịch vụ'}
+                      {p.present ? ` · có mặt ${hhmm(p.checked_in_at)}` : p.ready === false ? ' · chưa đến giờ' : ''}
+                      {p.symptoms ? ` · ${p.symptoms}` : ''}
+                    </small>
                   </span>
                   <button
                     type="button"

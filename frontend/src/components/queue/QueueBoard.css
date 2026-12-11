@@ -652,3 +652,12 @@ body.is-queue-board .install-banner {
 .qb-missed-call { margin-left: 6px; padding: 2px 10px; border: 2px solid #fdba74; border-radius: 8px; background: #c2410c; color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
 .qb-missed-call:hover { background: #ea580c; }
 .qb-missed-call::after { content: ' ↻ gọi lại'; font-size: 0.75em; font-weight: 600; }
+
+/* BHYT reception desk card: amber so patients tell it apart from the exam rooms */
+.qb-card.qb-desk {
+  background: #9a5b0b;
+  border-color: #f59e0b;
+}
+.qb-card.qb-desk .qb-doctor { background: #7c4a08; }
+.qb-card.qb-desk .qb-room { background: #fcd34d; color: #451a03; }
+.qb-card.qb-desk .qb-room b { font-size: 22px; }

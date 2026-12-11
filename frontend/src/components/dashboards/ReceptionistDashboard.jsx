@@ -56,7 +56,7 @@ const ReceptionistDashboard = ({ onNavigate }) => {
       });
       const ticket = res.data?.queue?.ticket_number;
       const room = res.data?.queue?.room;
-      setCheckinMessage({ type: 'success', text: `${ticket ? `Số thứ tự ${String(ticket).padStart(2, '0')} – ` : ''}Đã check-in ${a.patient_name} (${a.time_slot}) vào hàng đợi ${/^\s*bs\.?\s/i.test(a.doctor_name || '') ? a.doctor_name : `BS. ${a.doctor_name}`}${room ? ` · Phòng ${room}` : ''}` });
+      setCheckinMessage({ type: 'success', text: `${ticket ? `Số khám ${String(ticket).padStart(2, '0')} – ` : ''}Đã đăng ký khám ${a.patient_name} (${a.time_slot}) vào hàng đợi ${/^\s*bs\.?\s/i.test(a.doctor_name || '') ? a.doctor_name : `BS. ${a.doctor_name}`}${room ? ` · Phòng ${room}` : ''}` });
       setReloadKey((k) => k + 1);
     } catch (err) {
       setCheckinMessage({ type: 'error', text: err.response?.data?.error?.message || 'Check-in thất bại' });

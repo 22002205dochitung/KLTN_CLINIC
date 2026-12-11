@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import PatientLookupCheckin from './PatientLookupCheckin';
 import CheckinActionPanel from './CheckinActionPanel';
+import ReceptionDesk from './ReceptionDesk';
 import { useAuth } from '../../contexts/AuthContext';
 import axios from 'axios';
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode';
@@ -89,7 +90,8 @@ const QRScanner = () => {
   const [notice, setNotice] = useState('');
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [sound, setSound] = useState(readSoundPref);
-  const [history, setHistory] = useState([]);     // check-ins of this session (newest first; shown by number)
+  const [history, setHistory] = useState([]);
+  const [deskReload, setDeskReload] = useState(0); // refresh the BHYT desk list after a registration     // check-ins of this session (newest first; shown by number)
   const cameraQueue = useRef(Promise.resolve());
   const lastCode = useRef({ code: '', at: 0 });
   const soundRef = useRef(sound);
@@ -140,7 +142,12 @@ const QRScanner = () => {
         { qrCodeToken: qrCode },
         { headers: { Authorization: `Bearer ${localStorage.getItem('auth_token')}` } }
       );
-      next = { kind: 'ok', queue: response.data.queue || null, appointment: response.data.appointment || null };
+      next = {
+        kind: 'ok',
+        queue: response.data.queue || null,
+        appointment: response.data.appointment || null,
+        insurance: response.data.exam_type === 'insurance'
+      };
     } catch (err) {
       const e = err.response?.data?.error;
       if (e?.code === 'INSURANCE_NOT_VERIFIED' || e?.code === 'LATE_EXPIRED') {
@@ -166,6 +173,7 @@ const QRScanner = () => {
     setFeedback(next);
     setSecondsLeft(SHOW_SECONDS[next.kind]);
     if (next.kind === 'ok') {
+      setDeskReload((k) => k + 1);
       setHistory((h) => [{
         at: new Date(),
         name: next.appointment?.patient_name || '',
@@ -351,7 +359,7 @@ const QRScanner = () => {
     <div className="qr-scanner-container">
       <div className="scanner-card">
         <div className="scanner-header">
-          <h1><Icon name="phone" size="1em" className="ic-inline" /> Quét Mã QR Check-in</h1>
+          <h1><Icon name="phone" size="1em" className="ic-inline" /> Quầy tiếp nhận – Quét mã QR</h1>
           <button
             type="button"
             className="ck-sound ck-find"
@@ -369,7 +377,11 @@ const QRScanner = () => {
           >
             {sound ? <><Icon name="volume" size="1em" className="ic-inline" /> Âm thanh: Bật</> : <><Icon name="volumeOff" size="1em" className="ic-inline" /> Âm thanh: Tắt</>}
           </button>
-          <p>Đưa mã QR của bệnh nhân vào camera – hệ thống check-in ngay và báo kết quả bằng màn hình và loa.</p>
+          <p>Khám BHYT: gọi số tiếp nhận, quét mã QR, xác minh thẻ rồi đăng ký khám – hệ thống cấp số khám và phòng. Khám dịch vụ đã thanh toán không cần qua quầy (quét chỉ để báo đã có mặt).</p>
+        </div>
+
+        <div className="rd-wrap">
+          <ReceptionDesk refreshKey={deskReload} onVerify={(code) => { setScanning(false); handleCheckIn(code); }} />
         </div>
 
         {/* Camera Scanner */}
@@ -473,8 +485,8 @@ const QRScanner = () => {
           <div className="ck-result-box">
             <div className="ck-result-icon" aria-hidden="true">{fb.kind === 'fail' ? '✕' : fb.kind === 'already' ? <Icon name="info" size="1em" className="ic-inline" /> : '✓'}</div>
             <h2 id="ck-result-title">
-              {fb.kind === 'ok' && 'Check-in thành công!'}
-              {fb.kind === 'already' && 'Bạn đã check-in rồi'}
+              {fb.kind === 'ok' && (fb.insurance ? 'Đăng ký khám BHYT thành công!' : 'Khám dịch vụ – đã có số khám')}
+              {fb.kind === 'already' && 'Bạn đã đăng ký khám rồi'}
               {fb.kind === 'fail' && 'Quét không thành công'}
             </h2>
             {patientName && fb.kind !== 'fail' && <div className="ck-result-name">{patientName}</div>}
@@ -482,7 +494,7 @@ const QRScanner = () => {
 
             {fb.kind !== 'fail' && ticket != null && (
               <div className="ck-result-ticket">
-                <span>SỐ THỨ TỰ</span>
+                <span>SỐ THỨ TỰ KHÁM</span>
                 <strong>{pad2(ticket)}</strong>
                 {fb.queue.room && <em>Phòng khám {fb.queue.room}</em>}
               </div>
@@ -490,7 +502,9 @@ const QRScanner = () => {
 
             {fb.kind === 'ok' && (
               <p className="ck-result-msg">
-                Mời bạn <b>ngồi chờ</b>, hệ thống sẽ <b>gọi số thứ tự</b> trên loa và màn hình để vào khám.
+                {fb.insurance
+                  ? <>Đã xác minh thẻ BHYT. Mời bạn đến <b>ngồi chờ trước phòng khám {fb.queue?.room}</b>, bác sĩ sẽ <b>gọi số</b> trên loa và màn hình.</>
+                  : <>Bạn <b>không cần chờ ở quầy</b>: mời lên thẳng <b>phòng khám {fb.queue?.room}</b>, bác sĩ gọi theo số thứ tự.</>}
                 {fb.queue && (fb.queue.patients_ahead > 0
                   ? <> Còn <b>{fb.queue.patients_ahead}</b> người trước bạn.</>
                   : <> Không có ai chờ trước bạn.</>)}

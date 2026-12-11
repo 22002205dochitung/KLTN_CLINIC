@@ -6,6 +6,7 @@ import CalendarPicker from '../common/CalendarPicker';
 import SearchSelect from '../common/SearchSelect';
 import SmartSuggestions from './SmartSuggestions';
 import HoldCountdown from './HoldCountdown';
+import QueueTicket from './QueueTicket';
 import CancelBookingButton from './CancelBookingButton';
 import { printAppointmentSlip } from './printSlip';
 import { bookingCodeOf } from './bookingCode';
@@ -157,6 +158,8 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
   const [fee, setFee] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  // exam number + room issued when the transfer arrives (khám dịch vụ)
+  const [paidInfo, setPaidInfo] = useState(null);
   const [success, setSuccess] = useState(false);
   const [appointmentResult, setAppointmentResult] = useState(null);
   const [paidNow, setPaidNow] = useState(false); // the transfer arrived while the result page was open
@@ -396,6 +399,7 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
     setSuccess(false);
     setAppointmentResult(null);
     setPaidNow(false);
+    setPaidInfo(null);
     setCancelled(false);
     setFormData(prev => ({
       ...prev,
@@ -435,6 +439,14 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
     const awaitingPay = paidByTransfer && !paidNow;
     const feePaid = appointmentResult.exam_type !== 'insurance' && fee > 0
       && (paidNow || (appointmentResult.payment_status || appointmentResult.paymentStatus) === 'paid');
+    const insurance = appointmentResult.exam_type === 'insurance';
+    // the booking with the number issued after payment (if any)
+    const ticketAppt = paidInfo && paidInfo.queue_number
+      ? { ...appointmentResult, queue_number: paidInfo.queue_number, room: paidInfo.room || appointmentResult.room }
+      : appointmentResult;
+    const hasNumber = Boolean(ticketAppt.queue_number || (insurance && ticketAppt.reception_number));
+    // service booking paid at the cashier later (staff booking, cash)
+    const payAtDesk = !insurance && !paidByTransfer && !feePaid && fee > 0;
 
     if (cancelled) {
       return (
@@ -471,19 +483,32 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
               </small>
             </div>
           )}
+          {!awaitingPay && <QueueTicket appointment={ticketAppt} />}
+          {hasNumber && !awaitingPay && (
+            <p className="queue-ticket-mail-note">Số thứ tự{insurance ? '' : ', phòng khám'} và mã QR cũng được gửi tới email của bạn.</p>
+          )}
           {paidByTransfer ? (
             <>
-              <p>Thanh toán phí khám ngay bằng mã QR bên dưới. <strong>Mã QR check-in chỉ hiện sau khi thanh toán thành công.</strong></p>
+              {awaitingPay
+                ? <p>Thanh toán phí khám ngay bằng mã QR bên dưới. <strong>Thanh toán xong hệ thống cấp ngay số thứ tự khám, phòng khám và mã QR</strong> (gửi kèm email).</p>
+                : <p>Đã thanh toán phí khám. Đến thẳng phòng khám trước giờ hẹn 10–15 phút và chờ gọi số, <strong>không cần qua quầy tiếp nhận</strong>.</p>}
               {awaitingPay && appointmentResult.hold_seconds_left > 0 && <HoldCountdown seconds={appointmentResult.hold_seconds_left} />}
               <div ref={payRef} style={{ scrollMarginTop: 90 }}>
-                <BankTransferQR appointmentId={appointmentResult.id} onPaid={() => setPaidNow(true)} />
+                <BankTransferQR appointmentId={appointmentResult.id} onPaid={(info) => { setPaidNow(true); setPaidInfo(info); }} />
               </div>
             </>
           ) : (
             <p>
-              Lịch hẹn đã được <strong>xác nhận tự động</strong>. Đến phòng khám đúng giờ và quét mã QR bên dưới tại quầy để check-in, không cần chờ duyệt.
-              {appointmentResult.exam_type === 'insurance' && (
-                <> Khám <strong>BHYT</strong> (thẻ {appointmentResult.insurance_number}) – bảo hiểm chi trả toàn bộ phí khám, bạn không phải thanh toán. Nhớ mang thẻ BHYT hoặc CCCD gắn chip.</>
+              Lịch hẹn đã được <strong>xác nhận tự động</strong>.{' '}
+              {insurance ? (
+                <>
+                  Khám <strong>BHYT</strong>{appointmentResult.insurance_number ? ` (thẻ ${appointmentResult.insurance_number})` : ''}: đến <strong>quầy tiếp nhận</strong> trước giờ hẹn 15–30 phút và chờ gọi số tiếp nhận.
+                  Lễ tân đối chiếu mã QR, xác minh thẻ BHYT rồi <strong>cấp số khám và phòng khám</strong>. Nhớ mang thẻ BHYT hoặc CCCD gắn chip – bạn không phải thanh toán phí khám.
+                </>
+              ) : payAtDesk ? (
+                <>Thanh toán phí khám tại quầy thu ngân để nhận <strong>số thứ tự khám và phòng khám</strong>.</>
+              ) : (
+                <>Đến thẳng phòng khám trước giờ hẹn 10–15 phút và chờ gọi số, <strong>không cần qua quầy tiếp nhận</strong>.</>
               )}
             </p>
           )}
@@ -507,6 +532,14 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
               <span className="detail-value">{appointmentResult.doctor_name} – {appointmentResult.department_name}</span>
             </div>
             <div className="detail-row">
+              <span className="detail-label">Phòng khám:</span>
+              <span className="detail-value">
+                {insurance && appointmentResult.status !== 'checked_in'
+                  ? 'Lễ tân cấp sau khi xác minh thẻ BHYT'
+                  : ticketAppt.queue_number && ticketAppt.room ? `Phòng ${ticketAppt.room}` : 'Cấp cùng số thứ tự khi thanh toán xong'}
+              </span>
+            </div>
+            <div className="detail-row">
               <span className="detail-label">Ngày khám:</span>
               <span className="detail-value">{formatDate(appointmentResult.appointment_date)}</span>
             </div>
@@ -525,21 +558,28 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
             <div className="detail-row">
               <span className="detail-label">Trạng thái:</span>
               <span className="detail-value status-pending">
-                {awaitingPay ? 'Chờ thanh toán – giữ chỗ đến khi nhận được chuyển khoản' : 'Đã xác nhận – đến khám và quét QR'}
+                {awaitingPay ? 'Chờ thanh toán – giữ chỗ đến khi nhận được chuyển khoản'
+                  : insurance ? 'Đã xác nhận – đến quầy tiếp nhận chờ gọi số'
+                    : payAtDesk ? 'Đã xác nhận – thanh toán tại quầy để nhận số thứ tự'
+                      : 'Đã xác nhận – đến thẳng phòng khám chờ gọi số'}
               </span>
             </div>
           </div>
 
           <div className="qr-section">
-            <h3><Icon name="phone" size="1em" className="ic-inline" /> Mã QR Check-in</h3>
+            <h3><Icon name="phone" size="1em" className="ic-inline" /> Mã QR lịch hẹn</h3>
             {awaitingPay ? (
               <p className="qr-instruction">
-                Mã QR check-in sẽ hiện tại đây ngay khi thanh toán thành công
+                Mã QR sẽ hiện tại đây ngay khi thanh toán thành công
                 (cũng xem lại được ở mục "Mã QR của tôi").
               </p>
             ) : (
               <>
-                <p className="qr-instruction">Quét mã này tại quầy lễ tân để check-in nhanh</p>
+                <p className="qr-instruction">
+                  {insurance
+                    ? 'Khi được gọi số tiếp nhận, đưa mã này cho lễ tân để đối chiếu và xác minh thẻ BHYT'
+                    : 'Mã để đối chiếu lịch hẹn khi cần (lễ tân / bác sĩ quét để xem thông tin)'}
+                </p>
                 <QRCodeDisplay appointment={appointmentResult} size={200} />
               </>
             )}
@@ -550,7 +590,7 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
               <button
                 className="btn-close-success"
                 onClick={() => {
-                  if (!printAppointmentSlip(appointmentResult)) {
+                  if (!printAppointmentSlip(ticketAppt)) {
                     setError('Trình duyệt đang chặn cửa sổ in. Hãy cho phép pop-up rồi bấm lại.');
                   }
                 }}
