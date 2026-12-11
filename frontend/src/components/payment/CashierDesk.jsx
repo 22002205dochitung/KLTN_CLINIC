@@ -210,7 +210,10 @@ const ConsultationTable = ({ items, onCollect }) => {
                   </div>
                 )}
               </td>
-              <td data-label="Phí khám" className="num strong">{formatCurrency(c.consultation_fee)}</td>
+              <td data-label="Phí khám" className="num strong">
+                {formatCurrency(c.consultation_fee)}
+                {c.exam_type === 'insurance' && <div className="cell-sub">Giữ chỗ BHYT</div>}
+              </td>
               <td data-label="" className="actions">
                 <button className="cashier-btn cashier-btn-primary" onClick={() => onCollect(c)}>
                   {c.transfer_reported_at ? 'Xác nhận đã nhận' : 'Thu tiền'}
@@ -320,6 +323,7 @@ const Modal = ({ title, onClose, children, footer }) => {
 };
 
 const ConsultationCheckout = ({ item, onClose, onPaid }) => {
+  const isBhyt = item.exam_type === 'insurance'; // the amount is the phí giữ chỗ
   // Pre-select what the patient chose when booking (e.g. bank transfer)
   const [method, setMethod] = useState(item.payment_method || 'cash');
   const [amount, setAmount] = useState(String(Math.round(item.consultation_fee || 0)));
@@ -343,12 +347,18 @@ const ConsultationCheckout = ({ item, onClose, onPaid }) => {
         notes: notes.trim() || undefined
       });
       onPaid({
-        type: 'Phí khám',
+        type: isBhyt ? 'Phí giữ chỗ khám BHYT' : 'Phí khám',
         transactionId: res.data.transaction_id,
         amount: res.data.amount,
         method,
         patientName: item.patient_name,
-        detail: `${item.department_name || ''} · ${item.doctor_name || ''} · ${formatDate(item.appointment_date)} ${item.time_slot}`
+        detail: `${item.department_name || ''} · ${item.doctor_name || ''} · ${formatDate(item.appointment_date)} ${item.time_slot}`,
+        // number issued with the payment: tell the patient where to go
+        ticket: res.data.reception_number
+          ? `Số tiếp nhận BHYT ${String(res.data.reception_number).padStart(2, '0')} – chờ gọi số ở quầy tiếp nhận`
+          : res.data.queue_number
+            ? `Số khám ${String(res.data.queue_number).padStart(2, '0')} – lên thẳng phòng khám`
+            : null
       });
     } catch (err) {
       setError(getErrorMessage(err, 'Thanh toán thất bại'));
@@ -359,7 +369,7 @@ const ConsultationCheckout = ({ item, onClose, onPaid }) => {
 
   return (
     <Modal
-      title={`Thu phí khám · Lịch hẹn ${item.booking_code || item.appointment_id}`}
+      title={`${isBhyt ? 'Thu phí giữ chỗ BHYT' : 'Thu phí khám'} · Lịch hẹn ${item.booking_code || item.appointment_id}`}
       onClose={onClose}
       footer={
         <>
@@ -372,6 +382,7 @@ const ConsultationCheckout = ({ item, onClose, onPaid }) => {
     >
       <dl className="cashier-info">
         <dt>Bệnh nhân</dt><dd>{item.patient_name} · {item.patient_phone}</dd>
+        {isBhyt && <><dt>Loại</dt><dd>Khám BHYT – phí giữ chỗ (thu xong hệ thống cấp số tiếp nhận ở quầy)</dd></>}
         <dt>Chuyên khoa</dt><dd>{item.department_name || '—'}</dd>
         <dt>Bác sĩ</dt><dd>{item.doctor_name || '—'}</dd>
         {item.payment_method === 'bank_transfer' && (
@@ -850,6 +861,7 @@ const ReceiptModal = ({ receipt, onClose }) => {
           <dt>Loại</dt><dd>{receipt.type}</dd>
           <dt>Bệnh nhân</dt><dd>{receipt.patientName}</dd>
           <dt>Chi tiết</dt><dd>{receipt.detail}</dd>
+          {receipt.ticket && <><dt>Số thứ tự</dt><dd><strong>{receipt.ticket}</strong></dd></>}
           {med && (
             <>
               <dt>Hình thức</dt><dd>{med.examType === 'insurance' ? 'Khám BHYT' : 'Khám dịch vụ'}</dd>

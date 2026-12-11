@@ -59,7 +59,7 @@ const applyIncomingTransfer = async ({ amount, content, accountNumber, reference
   }
 
   const [rows] = await pool.execute(
-    'SELECT id, doctor_id, status, payment_status, consultation_fee FROM appointments WHERE id = ?',
+    'SELECT id, doctor_id, status, payment_status, consultation_fee, exam_type FROM appointments WHERE id = ?',
     [appointmentId]
   );
   if (rows.length === 0) return ignore('unknown appointment');
@@ -68,7 +68,10 @@ const applyIncomingTransfer = async ({ amount, content, accountNumber, reference
   if (appointment.status === 'cancelled') return ignore('appointment cancelled');
 
   let fee = Number(appointment.consultation_fee);
-  if (!fee || fee <= 0) fee = Number(await paymentService.getConsultationFeeByDoctor(appointment.doctor_id));
+  // BHYT: the stored phí giữ chỗ only
+  if ((!fee || fee <= 0) && appointment.exam_type !== 'insurance') {
+    fee = Number(await paymentService.getConsultationFeeByDoctor(appointment.doctor_id));
+  }
   if (amount < fee) return ignore(`amount ${amount} is less than fee ${fee}`);
 
   try {

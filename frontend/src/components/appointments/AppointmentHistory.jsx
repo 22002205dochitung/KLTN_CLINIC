@@ -151,9 +151,9 @@ const AppointmentHistory = ({ onBack, initialFilter, onBookFollowUp }) => {
     return d >= today;
   };
   const canCancel = (apt) => apt.status === 'booked' && notPast(apt);
-  /** Only a not-yet-paid booking is moved online (a paid one is moved at the desk) */
+  /** Only a not-yet-paid booking is moved online (a paid one is moved at the desk); BHYT keeps its phí giữ chỗ */
   const canReschedule = (apt) => canCancel(apt) && (apt.payment_status !== 'paid' || apt.exam_type === 'insurance');
-  /** Đặc tả 3.2.2.9: phí khám dịch vụ đã thanh toán không được hoàn lại */
+  /** Đặc tả 3.2.2.9: phí khám dịch vụ / phí giữ chỗ BHYT đã thanh toán không được hoàn lại */
   const paidFee = (apt) => apt.payment_status === 'paid' && Number(apt.consultation_fee || apt.consultationFee || 0) > 0;
 
   const handleCancel = async (id) => {
@@ -362,14 +362,14 @@ const AppointmentHistory = ({ onBack, initialFilter, onBookFollowUp }) => {
                     <span className="value">{appointment.symptoms}</span>
                   </div>
                 )}
-                {appointment.exam_type === 'insurance' ? (
+                {appointment.exam_type === 'insurance' && !(Number(appointment.consultation_fee) > 0) ? (
                   <div className="info-row">
                     <span className="label"><Icon name="card" size="1em" className="ic-inline" /> Thanh toán:</span>
                     <span className="value">Tại bệnh viện – lễ tân thu BHYT</span>
                   </div>
                 ) : appointment.consultation_fee != null && (
                   <div className="info-row">
-                    <span className="label"><Icon name="card" size="1em" className="ic-inline" /> Phí khám:</span>
+                    <span className="label"><Icon name="card" size="1em" className="ic-inline" /> {appointment.exam_type === 'insurance' ? 'Phí giữ chỗ:' : 'Phí khám:'}</span>
                     <span className="value">
                       {Number(appointment.consultation_fee).toLocaleString('vi-VN')} đ ·{' '}
                       {appointment.payment_status === 'paid'
@@ -396,9 +396,11 @@ const AppointmentHistory = ({ onBack, initialFilter, onBookFollowUp }) => {
                   && toLocalYMD(appointment.appointmentDate) !== toLocalYMD(new Date()) && (
                   <QueueTicket appointment={appointment} compact />
                 )}
-                {appointment.status === 'booked' && appointment.exam_type !== 'insurance' && appointment.payment_status === 'unpaid' && (
+                {appointment.status === 'booked' && appointment.payment_status === 'unpaid' && (
                   <p style={{ margin: '6px 0', fontSize: 13, color: '#92400e' }}>
-                    Thanh toán phí khám để nhận số thứ tự khám, phòng khám và mã QR.
+                    {appointment.exam_type === 'insurance'
+                      ? 'Thanh toán phí giữ chỗ để nhận số tiếp nhận BHYT và mã QR check-in.'
+                      : 'Thanh toán phí khám để nhận số thứ tự khám, phòng khám và mã QR.'}
                   </p>
                 )}
                 {['booked', 'checked_in'].includes(appointment.status)
@@ -410,8 +412,8 @@ const AppointmentHistory = ({ onBack, initialFilter, onBookFollowUp }) => {
               <div className="card-footer" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <small>Đặt lúc: {new Date(appointment.createdAt).toLocaleString('vi-VN')}</small>
                 {['booked', 'checked_in'].includes(effectiveStatus(appointment))
-                  // the slip carries the check-in QR: not before an online transfer is paid
-                  && !(appointment.payment_method === 'bank_transfer' && appointment.payment_status === 'unpaid') && (
+                  // the slip carries the check-in QR: not before the fee (phí khám / phí giữ chỗ) is paid
+                  && !(appointment.payment_status === 'unpaid' && Number(appointment.consultation_fee) > 0) && (
                   <button type="button" onClick={() => printAppointmentSlip({
                     ...appointment,
                     patient_name: appointment.patient_name || user?.fullName,
@@ -438,7 +440,7 @@ const AppointmentHistory = ({ onBack, initialFilter, onBookFollowUp }) => {
                     <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                       <small>
                         Huỷ lịch hẹn này?
-                        {paidFee(appointment) && <b style={{ color: '#b91c1c' }}> Phí khám đã thanh toán sẽ không được hoàn lại.</b>}
+                        {paidFee(appointment) && <b style={{ color: '#b91c1c' }}> {appointment.exam_type === 'insurance' ? 'Phí giữ chỗ' : 'Phí khám'} đã thanh toán sẽ không được hoàn lại.</b>}
                         <br /><span style={{ color: '#6b7280' }}>Chỉ huỷ được trước giờ khám ít nhất 2 giờ.</span>
                       </small>
                       <button type="button" onClick={() => setConfirmingId(null)} disabled={cancellingId === appointment.id}

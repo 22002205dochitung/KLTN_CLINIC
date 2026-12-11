@@ -6,15 +6,16 @@
 const money = (v) => `${Number(v || 0).toLocaleString('vi-VN')} đ`;
 
 export function examPayment(a = {}) {
-  if (a.exam_type === 'insurance') {
-    return {
-      exam: 'Khám BHYT',
-      detail: a.insurance_number ? `Thẻ ${a.insurance_number}` : '',
-      pay: 'BHYT chi trả',
-      tone: 'insurance'
-    };
-  }
   const fee = Number(a.consultation_fee || 0);
+  if (a.exam_type === 'insurance') {
+    const card = a.insurance_number ? `Thẻ ${a.insurance_number}` : '';
+    // phí giữ chỗ (khám BHYT đặt từ 12/2026); older BHYT bookings have none
+    if (fee <= 0) return { exam: 'Khám BHYT', detail: card, pay: 'BHYT chi trả', tone: 'insurance' };
+    const detail = [card, `Giữ chỗ ${money(fee)}`].filter(Boolean).join(' · ');
+    if (a.payment_status === 'refunded') return { exam: 'Khám BHYT', detail, pay: 'Đã hoàn phí giữ chỗ', tone: 'refunded' };
+    if (a.payment_status === 'paid') return { exam: 'Khám BHYT', detail, pay: 'Đã trả phí giữ chỗ', tone: 'insurance' };
+    return { exam: 'Khám BHYT', detail, pay: 'Chưa trả phí giữ chỗ', tone: 'unpaid' };
+  }
   const base = { exam: 'Khám dịch vụ', detail: fee > 0 ? money(fee) : '' };
   if (a.payment_status === 'refunded') return { ...base, pay: 'Đã hoàn tiền', tone: 'refunded' };
   if (a.payment_status === 'paid') {

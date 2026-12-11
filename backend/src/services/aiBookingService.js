@@ -125,11 +125,13 @@ async function departmentFreeSlots(departmentId, date) {
 /*
  * Two booking flows (the clinic's flow chart):
  *   KHÁM BHYT    : loại hình -> chuyên khoa -> ngày & giờ -> hệ thống phân bác sĩ -> xác minh thẻ BHYT -> xác nhận
+ *                  & giữ chỗ -> chuyển khoản phí giữ chỗ (admin setting, 10 000đ by default)
  *   KHÁM DỊCH VỤ : loại hình -> chuyên khoa -> bác sĩ -> ngày & giờ (của bác sĩ đó) -> xác nhận & giữ chỗ -> chuyển khoản
- * Khám dịch vụ is paid online only (bank transfer: SePay / VietQR), never cash. Khám BHYT has no payment
- * or amount at booking: the receptionist collects from the insurance at the hospital afterwards.
+ * Online bookings are paid online only (bank transfer: SePay / VietQR), never cash. Khám BHYT pays only the
+ * phí giữ chỗ online; the insurance part is handled by the receptionist at the hospital.
  */
-const paymentFor = (examType) => (examType === 'service' ? 'bank_transfer' : null);
+const paymentFor = (examType) => (examType ? 'bank_transfer' : null);
+const insuranceDeposit = () => require('./bookingSettingsService').getInsuranceDeposit();
 
 /** Apply changes; later steps that depend on a changed earlier step are cleared */
 function applyChanges(draft, changes) {
@@ -289,13 +291,19 @@ async function nextStep(draft) {
 
   // 1. loại hình khám
   if (!draft.examType) {
+    const deposit = await insuranceDeposit();
     return {
       step: 'exam_type',
       question: dept
         ? `Khám ${dept.name}: bạn muốn khám theo BHYT hay khám dịch vụ?`
         : 'Chào bạn! Bạn muốn khám theo BHYT hay khám dịch vụ?',
       options: [
-        { value: 'insurance', icon: 'card', label: 'Khám BHYT', desc: 'Chọn khoa, ngày giờ – hệ thống phân bác sĩ – nhập thẻ BHYT. Không thanh toán online, lễ tân làm thủ tục và thu BHYT tại bệnh viện' },
+        {
+          value: 'insurance',
+          icon: 'card',
+          label: 'Khám BHYT',
+          desc: `Chọn khoa, ngày giờ – hệ thống phân bác sĩ – nhập thẻ BHYT${deposit > 0 ? ` – chuyển khoản phí giữ chỗ ${money(deposit)}` : ''}. Lễ tân làm thủ tục BHYT tại bệnh viện`
+        },
         {
           value: 'service',
           icon: 'stethoscope',
@@ -407,15 +415,20 @@ async function nextStep(draft) {
     }
     assigned = doctor.id;
   }
+  const deposit = await insuranceDeposit();
   return {
     step: 'confirm',
     assign: assigned,
-    question: `Hệ thống đã phân ${doctor.fullname}${doctor.room ? ` (phòng ${doctor.room})` : ''} cho bạn. Bạn nhập / kiểm tra thẻ BHYT rồi xác nhận – khám BHYT không thanh toán online, lễ tân sẽ làm thủ tục và thu bảo hiểm tại bệnh viện.`,
-    summary: { ...summaryOf(dept, doctor, { ...draft, doctorId: doctor.id }, today), autoAssigned: true }
+    question: `Hệ thống đã phân ${doctor.fullname}${doctor.room ? ` (phòng ${doctor.room})` : ''} cho bạn. Bạn nhập / kiểm tra thẻ BHYT rồi xác nhận`
+      + (deposit > 0
+        ? ` – lịch được giữ chỗ và chuyển sang trang chuyển khoản phí giữ chỗ ${money(deposit)}; thanh toán xong bạn nhận số tiếp nhận và mã QR.`
+        : ' – lễ tân sẽ làm thủ tục BHYT tại bệnh viện.'),
+    summary: { ...summaryOf(dept, doctor, { ...draft, doctorId: doctor.id }, today, deposit), autoAssigned: true }
   };
 }
 
-function summaryOf(dept, doctor, draft, today) {
+/** deposit: phí giữ chỗ of a BHYT booking (đ) */
+function summaryOf(dept, doctor, draft, today, deposit = null) {
   return {
     department: dept.name,
     departmentId: dept.id,
@@ -426,8 +439,10 @@ function summaryOf(dept, doctor, draft, today) {
     dateLabel: dayLabel(draft.date, today),
     timeSlot: draft.timeSlot,
     examType: draft.examType,
-    paymentMethod: paymentFor(draft.examType),
-    fee: draft.examType === 'insurance' ? null : dept.fee,
+    paymentMethod: draft.examType === 'insurance' && !(Number(deposit) > 0) ? null : paymentFor(draft.examType),
+    // khám dịch vụ: phí khám; khám BHYT: phí giữ chỗ
+    fee: draft.examType === 'insurance' ? (Number(deposit) > 0 ? Number(deposit) : null) : dept.fee,
+    feeKind: draft.examType === 'insurance' ? 'insurance_deposit' : 'consultation',
     symptoms: draft.symptoms
   };
 }
@@ -604,9 +619,9 @@ Cách trò chuyện:
 - Không lặp lại một câu hỏi mà bạn đã hỏi ở lượt trước nếu người dùng chưa trả lời nó – họ đang muốn nói chuyện khác.
 
 Luồng đặt lịch – chỉ áp dụng khi người dùng muốn đặt lịch. Bước đầu tiên là hỏi khám BHYT hay khám dịch vụ (trừ khi người dùng đã nói rõ).
-- KHÁM BHYT: chọn chuyên khoa → chọn ngày và giờ → hệ thống TỰ PHÂN bác sĩ còn trống (người dùng không chọn bác sĩ) → xác minh thẻ BHYT (số thẻ, hạn thẻ) → xác nhận lịch. Khám BHYT KHÔNG tính tiền và KHÔNG thanh toán online: lễ tân làm thủ tục và thu phần bảo hiểm tại bệnh viện sau đó. Không tự báo số tiền hay % bảo hiểm chi trả; nếu người dùng hỏi, nói phần này do lễ tân thông báo tại quầy.
+- KHÁM BHYT: chọn chuyên khoa → chọn ngày và giờ → hệ thống TỰ PHÂN bác sĩ còn trống (người dùng không chọn bác sĩ) → xác minh thẻ BHYT (số thẻ, hạn thẻ) → xác nhận và giữ chỗ → chuyển khoản PHÍ GIỮ CHỖ (số tiền lấy từ get_clinic_info, mục insurance_deposit_vnd; 0 thì không phải trả). Thanh toán xong mới có số tiếp nhận ở quầy và mã QR check-in. Phí giữ chỗ không phải phí khám; phần khám BHYT do lễ tân làm thủ tục tại bệnh viện. Không tự báo % bảo hiểm chi trả; nếu người dùng hỏi, nói phần này do lễ tân thông báo tại quầy.
 - KHÁM DỊCH VỤ: chọn chuyên khoa → chọn bác sĩ → chọn ngày và giờ của bác sĩ đó → xác nhận và giữ chỗ → thanh toán CHUYỂN KHOẢN (cổng SePay / VietQR).
-- Đặt lịch online chỉ thanh toán online (chuyển khoản), KHÔNG có tiền mặt / trả tại quầy. Nếu số tiền còn lại là 0đ thì không phải thanh toán.
+- Đặt lịch online chỉ thanh toán online (chuyển khoản), KHÔNG có tiền mặt / trả tại quầy. Nếu số tiền là 0đ thì không phải thanh toán.
 
 Cách làm việc:
 - Mỗi khi người dùng cho biết thông tin nào (có thể nhiều thông tin trong một câu), gọi update_booking để ghi vào phiếu đặt lịch. Ngày dạng YYYY-MM-DD, tự quy đổi "mai", "thứ 6", "25/11"… theo ngày hôm nay trong ngữ cảnh. Giờ phải là một khung giờ trong danh sách get_free_times trả về.
@@ -614,8 +629,8 @@ Cách làm việc:
 - Khi người dùng kể triệu chứng, ghi vào symptoms và có thể gọi suggest_departments để biết khoa phù hợp. Nếu đã rõ khoa, ghi department_id luôn.
 - Dùng get_free_times (BHYT: giờ trống của cả khoa) / get_free_doctors khi cần. Với khám dịch vụ, chỉ ghi doctor_id khi người dùng đã chọn bác sĩ; với BHYT không ghi doctor_id, hệ thống tự phân. Chỉ nói về bác sĩ, giờ, phí có trong kết quả công cụ; không bịa.
 - Bên dưới câu trả lời của bạn, màn hình tự hiện các nút chọn cho bước tiếp theo (tính từ phiếu), nên đừng liệt kê lại cả danh sách; chỉ cần hỏi bước tiếp theo, có thể nêu 1–2 lựa chọn nổi bật.
-- Bạn không tự đặt lịch: update_booking chỉ điền PHIẾU, lịch chưa được tạo. Không bao giờ nói "đã đặt", "đặt xong", "đặt giúp bạn rồi"; hãy nói "mình đã điền vào phiếu" / "mình đã chọn sẵn". Khi phiếu đủ thông tin, mời người dùng kiểm tra thẻ tóm tắt rồi bấm nút xác nhận ("Xác nhận lịch" với BHYT, "Xác nhận & thanh toán" với dịch vụ). Người đã đăng nhập không phải nhập lại họ tên, số điện thoại.
-- Khám BHYT: nhớ mang thẻ BHYT hoặc CCCD gắn chip khi đến khám; bấm xác nhận là xong, không có bước chuyển khoản. Với khám dịch vụ, bấm xác nhận là lịch được giữ chỗ ${PAYMENT_HOLD_MINUTES} phút và chuyển sang trang chuyển khoản SePay (thẻ ATM/Visa/VietQR); quá hạn chưa chuyển khoản thì lịch tự huỷ.
+- Bạn không tự đặt lịch: update_booking chỉ điền PHIẾU, lịch chưa được tạo. Không bao giờ nói "đã đặt", "đặt xong", "đặt giúp bạn rồi"; hãy nói "mình đã điền vào phiếu" / "mình đã chọn sẵn". Khi phiếu đủ thông tin, mời người dùng kiểm tra thẻ tóm tắt rồi bấm nút "Xác nhận & thanh toán". Người đã đăng nhập không phải nhập lại họ tên, số điện thoại.
+- Bấm xác nhận là lịch được giữ chỗ ${PAYMENT_HOLD_MINUTES} phút và chuyển sang trang chuyển khoản SePay (thẻ ATM/Visa/VietQR): khám dịch vụ trả phí khám, khám BHYT trả phí giữ chỗ. Quá hạn chưa chuyển khoản thì lịch tự huỷ. Khám BHYT nhớ mang thẻ BHYT hoặc CCCD gắn chip khi đến khám.
 - Hiểu ý người dùng dù họ viết không dấu, viết tắt, sai chính tả hoặc nói nhiều thông tin trong một câu ("mai 9h kham tai mui hong bhyt"). Nếu chưa rõ thì hỏi lại đúng một điều còn thiếu.
 - Không chẩn đoán bệnh, không kê thuốc, không thay lời khuyên của bác sĩ. Có thể giải thích chung chung triệu chứng nên khám khoa nào. Nếu có dấu hiệu cấp cứu (đau ngực dữ dội, khó thở, yếu liệt nửa người, chảy máu nhiều, co giật, bất tỉnh, gãy xương…) hãy khuyên gọi 115 hoặc đến khoa cấp cứu gần nhất ngay.
 - Câu hỏi không liên quan đến khám chữa bệnh: trả lời rất ngắn, lịch sự, rồi quay lại việc đặt lịch.
@@ -713,6 +728,7 @@ const getClient = () => {
 async function clinicInfo() {
   const { hotline } = require('./mailLayout');
   const fees = await paymentService.getAllConsultationFees();
+  const deposit = await insuranceDeposit();
   return {
     consultation_fees: fees.map((f) => ({
       department_id: f.department_id,
@@ -720,14 +736,17 @@ async function clinicInfo() {
       fee_vnd: Math.round(f.fee_amount),
       note: f.is_default === 1 ? 'giá mặc định' : undefined
     })),
-    insurance_note: 'Khám BHYT: đặt lịch không tính tiền và không thanh toán online. Bệnh nhân mang thẻ BHYT/CCCD gắn chip đến bệnh viện, lễ tân làm thủ tục và thu phần bảo hiểm sau đó. Phí các khoản chi trả do lễ tân thông báo tại quầy.',
+    insurance_deposit_vnd: deposit,
+    insurance_note: deposit > 0
+      ? `Khám BHYT: khi đặt lịch chỉ chuyển khoản phí giữ chỗ ${money(deposit)} (giữ chỗ ${PAYMENT_HOLD_MINUTES} phút, quá hạn lịch tự huỷ). Thanh toán xong mới có số tiếp nhận và mã QR check-in. Bệnh nhân mang thẻ BHYT/CCCD gắn chip đến quầy tiếp nhận, lễ tân xác minh thẻ rồi cấp số khám và phòng. Phần BHYT chi trả do lễ tân thông báo tại quầy.`
+      : 'Khám BHYT: đặt lịch không thu phí. Bệnh nhân mang thẻ BHYT/CCCD gắn chip đến quầy tiếp nhận, lễ tân xác minh thẻ rồi cấp số khám và phòng. Phần BHYT chi trả do lễ tân thông báo tại quầy.',
     opening_hours: OPENING_HOURS.map((h) => `${h.start}–${h.end}`).join(', '),
     closed_weekdays: CLINIC_CLOSED_WEEKDAYS.map((d) => WEEKDAY_NAMES[d]),
     slot_length_minutes: 30,
     booking_days_ahead: MAX_DAYS_AHEAD,
     cancel_or_reschedule: `Tự đổi hoặc huỷ trong mục "Lịch hẹn" trước giờ khám ít nhất ${CANCEL_MIN_HOURS} tiếng. Phí đã chuyển khoản không hoàn lại khi tự huỷ.`,
     late_arrival: `Đến trễ tối đa ${LATE_GRACE_MINUTES} phút vẫn được check-in; trễ hơn thì lễ tân đổi sang khung giờ khác hoặc huỷ.`,
-    payment: `Khám dịch vụ đặt online thanh toán chuyển khoản (SePay / VietQR); khám BHYT không thanh toán online (lễ tân thu tại bệnh viện). Lịch dịch vụ có số tiền phải trả được giữ chỗ ${PAYMENT_HOLD_MINUTES} phút; quá hạn chưa chuyển khoản thì tự huỷ.`,
+    payment: `Đặt lịch online thanh toán chuyển khoản (SePay / VietQR): khám dịch vụ trả phí khám, khám BHYT trả phí giữ chỗ${deposit > 0 ? ` ${money(deposit)}` : ' (hiện không thu)'}. Lịch có số tiền phải trả được giữ chỗ ${PAYMENT_HOLD_MINUTES} phút; quá hạn chưa chuyển khoản thì tự huỷ.`,
     bring_when_visiting: 'Mã QR lịch hẹn (trong mục "Mã QR của tôi"), CCCD; khám BHYT mang thẻ BHYT hoặc CCCD gắn chip.',
     hotline: hotline(),
     address: process.env.CLINIC_ADDRESS || 'TP.HCM'

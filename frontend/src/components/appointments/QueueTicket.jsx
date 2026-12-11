@@ -7,7 +7,7 @@ import './QueueTicket.css';
  *  - Khám BHYT chưa xác minh: SỐ TIẾP NHẬN – chờ gọi số ở quầy để lễ tân kiểm tra thẻ; xác minh xong mới
  *    có số khám và phòng.
  *  - Khám BHYT đã xác minh (check-in): SỐ THỨ TỰ KHÁM + phòng.
- * Renders nothing when the booking has no number yet (service booking not paid).
+ * Renders nothing when the booking has no number yet (phí khám / phí giữ chỗ BHYT not paid).
  */
 const pad2 = (n) => String(n).padStart(2, '0');
 

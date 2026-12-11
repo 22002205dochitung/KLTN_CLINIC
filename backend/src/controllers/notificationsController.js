@@ -4,9 +4,9 @@ const pad2n = (n) => String(n).padStart(2, '0');
 /** What to do on the visit day, by exam type and number (quy trình khám 12/2026) */
 const visitHint = (a) => {
   if (a.exam_type === 'insurance') {
-    return a.status === 'checked_in'
-      ? `Đã đăng ký khám: phòng ${a.room}${a.queue_number ? `, số khám ${pad2n(a.queue_number)}` : ''}.`
-      : `Đến quầy tiếp nhận BHYT trước giờ hẹn 15–30 phút${a.reception_number ? `, số tiếp nhận ${pad2n(a.reception_number)}` : ''}.`;
+    if (a.status === 'checked_in') return `Đã đăng ký khám: phòng ${a.room}${a.queue_number ? `, số khám ${pad2n(a.queue_number)}` : ''}.`;
+    if (!a.reception_number) return 'Thanh toán phí giữ chỗ để nhận số tiếp nhận và mã QR.';
+    return `Đến quầy tiếp nhận BHYT trước giờ hẹn 15–30 phút, số tiếp nhận ${pad2n(a.reception_number)}.`;
   }
   if (a.queue_number) return `Đến thẳng phòng khám ${a.room}, chờ gọi số ${pad2n(a.queue_number)}.`;
   return 'Thanh toán phí khám để nhận số thứ tự và phòng khám.';
@@ -167,18 +167,21 @@ const patientNotifications = async (userId) => {
 
   // Payments confirmed in the last 3 days
   const [paid] = await pool.execute(
-    `SELECT id, transaction_type, amount, DATE_FORMAT(paid_at, '%Y-%m-%d %H:%i') AS t
-     FROM payment_transactions
-     WHERE patient_id = ? AND payment_status = 'completed' AND paid_at >= DATE_SUB(NOW(), INTERVAL 3 DAY)
-     ORDER BY paid_at DESC LIMIT 5`,
+    `SELECT pt.id, pt.transaction_type, pt.amount, DATE_FORMAT(pt.paid_at, '%Y-%m-%d %H:%i') AS t, a.exam_type
+     FROM payment_transactions pt
+     LEFT JOIN appointments a ON pt.transaction_type = 'consultation' AND a.id = pt.reference_id
+     WHERE pt.patient_id = ? AND pt.payment_status = 'completed' AND pt.paid_at >= DATE_SUB(NOW(), INTERVAL 3 DAY)
+     ORDER BY pt.paid_at DESC LIMIT 5`,
     [userId]
   );
+  const paidLabel = (p) => (p.transaction_type === 'medication' ? 'Tiền thuốc'
+    : p.exam_type === 'insurance' ? 'Phí giữ chỗ khám BHYT' : 'Phí khám');
   paid.forEach((p) => items.push({
     id: `paid-${p.id}`,
     level: 'success',
     icon: 'checkCircle',
     title: 'Thanh toán thành công',
-    message: `${p.transaction_type === 'medication' ? 'Tiền thuốc' : 'Phí khám'} ${money(p.amount)} đã được xác nhận.`,
+    message: `${paidLabel(p)} ${money(p.amount)} đã được xác nhận.`,
     page: 'payment-history',
     at: p.t
   }));
@@ -203,7 +206,7 @@ const patientNotifications = async (userId) => {
 
   // Chose bank transfer for an upcoming visit but not paid yet
   const [unpaid] = await pool.execute(
-    `SELECT a.id, DATE_FORMAT(a.appointment_date, '%Y-%m-%d') AS d, a.consultation_fee, a.transfer_reported_at,
+    `SELECT a.id, DATE_FORMAT(a.appointment_date, '%Y-%m-%d') AS d, a.consultation_fee, a.transfer_reported_at, a.exam_type,
             DATE_FORMAT(a.hold_expires_at, '%H:%i') AS hold_until, (a.hold_expires_at > NOW()) AS holding
      FROM appointments a
      WHERE a.patient_id = ? AND a.status = 'booked' AND a.payment_status = 'unpaid'
@@ -225,7 +228,7 @@ const patientNotifications = async (userId) => {
       level: 'warning',
       icon: 'clock',
       title: `Thanh toán trước ${a.hold_until} để giữ lịch`,
-      message: `Lịch ${a.id} ngày ${dmy(a.d)}: chuyển khoản ${money(a.consultation_fee)}. Quá giờ chưa thanh toán, lịch sẽ tự huỷ.`,
+      message: `Lịch ${a.id} ngày ${dmy(a.d)}: chuyển khoản ${a.exam_type === 'insurance' ? 'phí giữ chỗ khám BHYT ' : ''}${money(a.consultation_fee)}. Quá giờ chưa thanh toán, lịch sẽ tự huỷ.`,
       page: 'appointment-history',
       at: a.d
     }
@@ -233,7 +236,7 @@ const patientNotifications = async (userId) => {
       id: `transfer-due-${a.id}`,
       level: 'info',
       icon: 'bank',
-      title: 'Chưa chuyển khoản phí khám',
+      title: a.exam_type === 'insurance' ? 'Chưa chuyển khoản phí giữ chỗ' : 'Chưa chuyển khoản phí khám',
       message: `Lịch ${a.id} ngày ${dmy(a.d)}: ${money(a.consultation_fee)}. Mở "Lịch hẹn của tôi" → Chuyển khoản.`,
       page: 'appointment-history',
       at: a.d

@@ -63,8 +63,11 @@ const loadAppointment = async (appointmentId) => {
 
 const feeOf = async (appointment) => {
   let fee = Number(appointment.consultation_fee);
-  if (!fee || fee <= 0) fee = Number(await paymentService.getConsultationFeeByDoctor(appointment.doctor_id));
-  return Math.round(fee);
+  // BHYT: only the stored phí giữ chỗ, never the exam fee
+  if ((!fee || fee <= 0) && appointment.exam_type !== 'insurance') {
+    fee = Number(await paymentService.getConsultationFeeByDoctor(appointment.doctor_id));
+  }
+  return Math.round(fee || 0);
 };
 
 /** Signed fields for SePay's checkout form */
@@ -90,7 +93,9 @@ const createCheckout = async (appointmentId, returnBase) => {
     order_amount: amount,
     currency: 'VND',
     order_invoice_number: invoice,
-    order_description: `Thanh toan phi kham lich hen ${appointment.id}`,
+    order_description: appointment.exam_type === 'insurance'
+      ? `Thanh toan phi giu cho kham BHYT lich hen ${appointment.id}`
+      : `Thanh toan phi kham lich hen ${appointment.id}`,
     success_url: back('success'),
     error_url: back('error'),
     cancel_url: back('cancel')

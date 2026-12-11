@@ -71,13 +71,18 @@ const checkInGate = async (appointmentId, now = new Date()) => {
       details: { ...a, late_grace_minutes: LATE_GRACE_MINUTES }
     };
   }
-  // Use case "Check-in": chỉ lịch "đã đặt" mới vào hàng đợi – lịch khám dịch vụ phải thanh toán xong trước
-  if (a.exam_type !== 'insurance' && a.payment_status !== 'paid' && Number(a.consultation_fee) > 0) {
+  // Use case "Check-in": chỉ lịch "đã đặt" mới vào hàng đợi – khám dịch vụ phải thanh toán phí khám,
+  // khám BHYT phải thanh toán phí giữ chỗ trước (chưa trả thì chưa có số tiếp nhận / mã QR)
+  if (a.payment_status !== 'paid' && Number(a.consultation_fee) > 0) {
+    const money = `${Number(a.consultation_fee).toLocaleString('vi-VN')}đ`;
     return {
       status: 409,
       code: 'PAYMENT_REQUIRED',
-      message: `Lịch khám dịch vụ chưa thanh toán (${Number(a.consultation_fee).toLocaleString('vi-VN')}đ). `
-        + 'Mời bệnh nhân hoàn tất chuyển khoản hoặc thanh toán tại quầy thu ngân trước khi check-in.',
+      message: a.exam_type === 'insurance'
+        ? `Lịch khám BHYT chưa thanh toán phí giữ chỗ (${money}). `
+          + 'Mời bệnh nhân hoàn tất chuyển khoản hoặc nộp phí giữ chỗ tại quầy thu ngân trước khi xác minh thẻ.'
+        : `Lịch khám dịch vụ chưa thanh toán (${money}). `
+          + 'Mời bệnh nhân hoàn tất chuyển khoản hoặc thanh toán tại quầy thu ngân trước khi check-in.',
       details: a
     };
   }

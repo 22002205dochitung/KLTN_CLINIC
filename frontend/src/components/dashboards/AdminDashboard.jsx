@@ -156,7 +156,7 @@ const AdminDashboard = ({ onNavigate }) => {
     {
       id: 'booking-settings',
       title: 'Cấu hình đặt lịch',
-      description: 'Số bệnh nhân tối đa mỗi bác sĩ trong 1 khung giờ khám',
+      description: 'Số bệnh nhân tối đa mỗi bác sĩ trong 1 khung giờ khám, phí giữ chỗ khám BHYT',
       icon: <Icon name="users" size="1em" className="ic-inline" />,
       color: '#0ea5e9',
       action: () => onNavigate && onNavigate('booking-settings')

@@ -41,7 +41,8 @@ const PaymentHistory = () => {
     }
   };
 
-  const getTransactionTypeLabel = (type) => {
+  const getTransactionTypeLabel = (type, examType) => {
+    if (type === 'consultation' && examType === 'insurance') return 'Phí giữ chỗ khám BHYT';
     const types = {
       consultation: 'Phí khám',
       medication: 'Tiền thuốc',
@@ -143,7 +144,7 @@ const PaymentHistory = () => {
             <div key={payment.id} className="payment-card">
               <div className="payment-header">
                 <div className="payment-type">
-                  {getTransactionTypeLabel(payment.transaction_type)}
+                  {getTransactionTypeLabel(payment.transaction_type, payment.exam_type)}
                 </div>
                 {getPaymentStatusBadge(payment.payment_status)}
               </div>

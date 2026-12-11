@@ -91,10 +91,11 @@ const assignReceptionNumber = async (conn, appointmentId) => {
 
 /**
  * Gives an appointment the number(s) its current state calls for, keeping numbers it already has:
- *  - BHYT, not checked in yet      -> reception number
- *  - BHYT checked in (verified)    -> exam number
- *  - service, paid / checked in    -> exam number
- *  - service, not paid             -> nothing yet
+ *  - BHYT, phí giữ chỗ paid (or none), not checked in yet -> reception number
+ *  - BHYT checked in (verified)                           -> exam number
+ *  - service, paid / checked in                           -> exam number
+ *  - not paid yet (service fee / BHYT phí giữ chỗ)        -> nothing yet
+ * (a booking with nothing to pay is stored as 'paid')
  * Never breaks a booking: on a database without the new columns it only warns.
  */
 const issueNumbers = async (conn, appointmentId) => {
@@ -102,8 +103,9 @@ const issueNumbers = async (conn, appointmentId) => {
     const a = await loadRow(conn, appointmentId);
     if (!a || a.status === 'cancelled') return {};
     if (a.exam_type === 'insurance') {
-      if (a.status === 'booked') return { reception_number: await assignReceptionNumber(conn, a.id) };
-      return { queue_number: await assignExamNumber(conn, a.id) };
+      if (a.status !== 'booked') return { queue_number: await assignExamNumber(conn, a.id) };
+      if (a.payment_status === 'paid') return { reception_number: await assignReceptionNumber(conn, a.id) };
+      return {};
     }
     if (a.status !== 'booked' || a.payment_status === 'paid') {
       return { queue_number: await assignExamNumber(conn, a.id) };
@@ -176,7 +178,7 @@ const ensureSchema = async () => {
      WHERE appointment_date >= CURDATE() AND status IN ('booked', 'checked_in', 'completed')
        AND ((queue_number IS NULL AND (status <> 'booked'
               OR (COALESCE(exam_type, 'service') <> 'insurance' AND payment_status = 'paid')))
-         OR (reception_number IS NULL AND exam_type = 'insurance' AND status = 'booked'))
+         OR (reception_number IS NULL AND exam_type = 'insurance' AND status = 'booked' AND payment_status = 'paid'))
      ORDER BY appointment_date, time_slot, COALESCE(checked_in_at, created_at), id`
   );
   for (const row of todo) {

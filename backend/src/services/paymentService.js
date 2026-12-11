@@ -288,7 +288,7 @@ class PaymentService {
             await connection.beginTransaction();
 
             const [rows] = await connection.execute(
-                `SELECT a.id, a.patient_id, a.doctor_id, a.status, a.payment_status, a.consultation_fee
+                `SELECT a.id, a.patient_id, a.doctor_id, a.status, a.payment_status, a.consultation_fee, a.exam_type
                  FROM appointments a WHERE a.id = ? FOR UPDATE`,
                 [appointment_id]
             );
@@ -296,6 +296,7 @@ class PaymentService {
                 throw new PaymentError('APPOINTMENT_NOT_FOUND', 'Không tìm thấy lịch hẹn', 404);
             }
             const appointment = rows[0];
+            const isBhyt = appointment.exam_type === 'insurance';
 
             if (appointment.status === 'cancelled') {
                 throw new PaymentError('APPOINTMENT_CANCELLED', 'Lịch hẹn đã bị hủy, không thể thanh toán', 409);
@@ -304,12 +305,14 @@ class PaymentService {
                 throw new PaymentError('ALREADY_PAID', 'Lịch hẹn này đã được thanh toán', 409);
             }
 
-            // Amount: explicit > stored fee > department fee
+            // Amount: explicit > stored fee > department fee (BHYT: the stored phí giữ chỗ, never the exam fee)
             let finalAmount = Number(amount);
             if (!Number.isFinite(finalAmount) || finalAmount <= 0) {
                 finalAmount = appointment.consultation_fee
                     ? parseFloat(appointment.consultation_fee)
-                    : await this.getConsultationFeeByDoctor(appointment.doctor_id);
+                    : isBhyt
+                        ? Number(await require('./bookingSettingsService').getInsuranceDeposit())
+                        : await this.getConsultationFeeByDoctor(appointment.doctor_id);
             }
 
             await connection.execute(
@@ -324,14 +327,15 @@ class PaymentService {
                  (transaction_type, reference_id, patient_id, amount,
                   payment_method, payment_status, paid_at, notes, created_by, bank_reference)
                  VALUES ('consultation', ?, ?, ?, ?, 'completed', NOW(), ?, ?, ?)`,
-                [appointment_id, appointment.patient_id, finalAmount, payment_method, notes, user_id, bank_reference]
+                [appointment_id, appointment.patient_id, finalAmount, payment_method,
+                 notes || (isBhyt ? 'Phí giữ chỗ khám BHYT' : null), user_id, bank_reference]
             );
 
-            // Khám dịch vụ: paid -> the exam number and room are issued right away
+            // Paid -> numbers right away: khám dịch vụ the exam number + room, khám BHYT the reception-desk number
             const numbers = await require('./queueNumberService').issueNumbers(connection, appointment_id);
 
             await connection.commit();
-            if (numbers.queue_number) require('./appointmentService').mailTicket(Number(appointment_id));
+            if (numbers.queue_number || numbers.reception_number) require('./appointmentService').mailTicket(Number(appointment_id));
             audit(user_id, 'consultation_payment', ipAddress, userAgent, { appointmentId: Number(appointment_id), amount: finalAmount, paymentMethod: payment_method, transactionId: transactionResult.insertId });
 
             return {
@@ -339,7 +343,8 @@ class PaymentService {
                 transaction_id: transactionResult.insertId,
                 patient_id: appointment.patient_id,
                 amount: finalAmount,
-                queue_number: numbers.queue_number || null
+                queue_number: numbers.queue_number || null,
+                reception_number: numbers.reception_number || null
             };
         } catch (error) {
             await connection.rollback();
@@ -767,7 +772,7 @@ class PaymentService {
         const [consultations] = await db.pool.execute(
             `SELECT
                 a.id AS appointment_id, a.booking_code, a.appointment_date, a.time_slot, a.status,
-                a.consultation_fee, a.patient_id, a.payment_method, a.transfer_reported_at,
+                a.consultation_fee, a.patient_id, a.payment_method, a.transfer_reported_at, a.exam_type,
                 CONCAT('THCT', a.id) AS transfer_content,
                 p.fullname AS patient_name, p.phone AS patient_phone,
                 du.fullname AS doctor_name,
@@ -872,6 +877,7 @@ class PaymentService {
             `SELECT
                 pt.*,
                 COALESCE(a.appointment_date, DATE(mr.created_at)) AS service_date,
+                a.exam_type,
                 d.name AS department_name,
                 du.fullname AS doctor_name
              FROM payment_transactions pt

@@ -135,6 +135,8 @@ const BankTransferQR = ({ appointmentId, onPaid }) => {
 
   if (error) return <div className="btqr-notice is-error"><Icon name="alert" size="1em" className="ic-inline" /> {error}</div>;
   if (!info) return <div className="btqr-notice">Đang tạo mã thanh toán…</div>;
+  // khám dịch vụ: phí khám, khám BHYT: phí giữ chỗ
+  const feeName = info.exam_type === 'insurance' ? 'phí giữ chỗ khám BHYT' : 'phí khám';
 
   if (info.payment_status === 'paid') {
     return (
@@ -159,10 +161,10 @@ const BankTransferQR = ({ appointmentId, onPaid }) => {
   }
 
   return (
-    <section className="btqr" aria-label="Thanh toán phí khám bằng chuyển khoản">
+    <section className="btqr" aria-label={`Thanh toán ${feeName} bằng chuyển khoản`}>
       <header className="btqr-header">
         <div>
-          <div className="btqr-eyebrow">Thanh toán phí khám</div>
+          <div className="btqr-eyebrow">Thanh toán {feeName}</div>
           <div className="btqr-amount">{formatCurrency(info.amount)}</div>
         </div>
         <span className={`btqr-status ${reported ? 'is-reported' : ''}`}>

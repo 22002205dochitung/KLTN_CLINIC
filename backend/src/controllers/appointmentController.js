@@ -1076,8 +1076,8 @@ class AppointmentController {
       const isInsurance = req.body.examType === 'insurance';
       const staffBooking = Boolean(req.user && ['receptionist', 'admin'].includes(req.user.role));
       // A booking made online (patient / guest, web or chat) is paid online only: bank transfer via
-      // SePay / VietQR, no cash. Khám dịch vụ: the full fee. Khám BHYT: nothing is calculated or paid
-      // online - the patient is registered, and the receptionist collects from the insurance at the hospital.
+      // SePay / VietQR, no cash. Khám dịch vụ: the full fee. Khám BHYT: only the phí giữ chỗ (admin setting,
+      // 10 000đ by default) - the insurance part is handled by the receptionist at the hospital.
       // Staff booking a walk-in at the desk may still take the money at the counter.
       if (!staffBooking) paymentMethod = 'bank_transfer';
 
@@ -1141,7 +1141,7 @@ class AppointmentController {
       if (isPastSlot(appointmentDate, timeSlot)) {
         return res.status(400).json({ success: false, message: 'Khung giờ này đã qua, vui lòng chọn khung giờ khác' });
       }
-      // BHYT: no fee at booking, handled by the receptionist at the hospital
+      // BHYT: card checked here, phí giữ chỗ below
       const examInfo = readExamType(req.body, appointmentDate, paymentMethod);
       if (examInfo.error) {
         return res.status(400).json({ success: false, message: examInfo.error, error: { code: 'INVALID_INSURANCE', message: examInfo.error } });
@@ -1208,11 +1208,12 @@ class AppointmentController {
       if (!birthDate) throw new Error('NEED_BIRTH_DATE');
 
       // ---- Amount on the booking's bill ----
-      // Khám dịch vụ: the department fee. Khám BHYT: no amount here (0đ, nothing to pay online) - the
-      // receptionist handles the insurance at the hospital.
+      // Khám dịch vụ: the department fee. Khám BHYT: the phí giữ chỗ (0 = none) - the reception-desk number
+      // and the check-in QR are issued once it is paid; the insurance is handled at the hospital.
       const isBhyt = examInfo.examType === 'insurance';
-      const departmentFee = isBhyt ? 0 : Number(await paymentService.getConsultationFeeByDoctor(doctorId));
-      const consultationFee = departmentFee;
+      const consultationFee = isBhyt
+        ? Number(await require('../services/bookingSettingsService').getInsuranceDeposit())
+        : Number(await paymentService.getConsultationFeeByDoctor(doctorId));
       const nothingToPay = consultationFee <= 0;
       const finalMethod = nothingToPay ? null : (normalizePaymentMethod(paymentMethod) || 'bank_transfer');
 
@@ -1267,8 +1268,8 @@ class AppointmentController {
           consultationFee: Number(appointment.consultation_fee ?? consultationFee),
           paymentMethod: appointment.payment_method,
           paymentStatus: appointment.payment_status,
-          // BHYT: no bill, settled at the hospital reception
-          payAtHospital: isBhyt
+          // BHYT: the amount is the phí giữ chỗ, not an exam fee
+          insuranceDeposit: isBhyt ? consultationFee : null
         }
       });
     } catch (error) {

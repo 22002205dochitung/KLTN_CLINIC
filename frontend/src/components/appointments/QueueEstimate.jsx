@@ -30,7 +30,7 @@ const pad2 = (n) => String(n).padStart(2, '0');
  * Three situations (quy trình khám 12/2026):
  *  - mode 'room': has an exam number (paid service booking, or BHYT verified at the desk) – waiting at the room
  *  - mode 'desk': BHYT booking waiting at the reception desk with its reception number
- *  - mode 'none': no number yet (service booking not paid) – nothing to show
+ *  - mode 'none': no number yet (phí khám / phí giữ chỗ BHYT not paid) – nothing to show
  */
 const QueueEstimate = ({ appointmentId, compact = false }) => {
   const [data, setData] = useState(null);

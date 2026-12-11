@@ -70,7 +70,7 @@ const appointmentMail = (a, kind, s = settings()) => {
       : `[THCT Clinic] Nhắc lịch khám ${when}`;
   const lead = booked
     ? (deskNo
-      ? 'Bạn đã đặt lịch khám BHYT thành công. Dưới đây là số thứ tự tiếp nhận và mã QR để lễ tân đối chiếu khi bạn đến quầy.'
+      ? `Bạn đã đặt lịch khám BHYT${Number(a.consultation_fee) > 0 && a.payment_status === 'paid' ? ' và thanh toán phí giữ chỗ' : ''} thành công. Dưới đây là số thứ tự tiếp nhận và mã QR để lễ tân đối chiếu khi bạn đến quầy.`
       : examNo
         ? 'Bạn đã đặt lịch và thanh toán phí khám thành công. Dưới đây là số thứ tự khám, phòng khám và mã QR của bạn.'
         : 'Bạn đã đặt lịch khám thành công tại THCT Clinic.')
@@ -78,10 +78,11 @@ const appointmentMail = (a, kind, s = settings()) => {
       ? `Còn khoảng ${s.hoursBefore} giờ nữa là đến giờ khám của bạn.`
       : 'Bạn có lịch khám vào ngày mai tại THCT Clinic.';
   // booking mail: what is left to do about the fee
-  const awaitingPayment = booked && !insurance && a.payment_method === 'bank_transfer' && a.payment_status !== 'paid';
+  const fee = Number(a.consultation_fee) || 0;
+  const awaitingPayment = booked && fee > 0 && a.payment_method === 'bank_transfer' && a.payment_status !== 'paid';
   const paymentNote = !booked ? null
-    : insurance ? 'Khám BHYT: không thanh toán online. Bạn mang thẻ BHYT (hoặc CCCD gắn chip) đến bệnh viện, lễ tân sẽ làm thủ tục và thu bảo hiểm.'
-      : awaitingPayment ? `Lịch đang được giữ chỗ ${Math.max(1, Number(a.hold_minutes_left) || 0)} phút. Vui lòng chuyển khoản phí khám (mục "Lịch sử thanh toán" hoặc "Lịch hẹn của tôi"), quá hạn chưa thanh toán lịch sẽ tự huỷ.`
+    : awaitingPayment ? `Lịch đang được giữ chỗ ${Math.max(1, Number(a.hold_minutes_left) || 0)} phút. Vui lòng chuyển khoản ${insurance ? 'phí giữ chỗ' : 'phí khám'} (mục "Lịch sử thanh toán" hoặc "Lịch hẹn của tôi"), quá hạn chưa thanh toán lịch sẽ tự huỷ.`
+      : insurance ? `Khám BHYT: ${fee > 0 && a.payment_status === 'paid' ? `đã thanh toán phí giữ chỗ ${money(fee)}. ` : ''}Bạn mang thẻ BHYT (hoặc CCCD gắn chip) đến bệnh viện, lễ tân sẽ làm thủ tục bảo hiểm tại quầy.`
         : null;
   const rows = [
     ...(examNo ? [['Số thứ tự khám', examNo]] : []),
@@ -92,7 +93,7 @@ const appointmentMail = (a, kind, s = settings()) => {
     ['Chuyên khoa', department],
     ['Phòng khám', atDesk ? 'Lễ tân cấp sau khi xác minh thẻ BHYT' : a.room ? `Phòng ${a.room}` : 'Hỏi tại quầy lễ tân'],
     ['Loại hình', insurance ? 'Khám BHYT' : 'Khám dịch vụ'],
-    ...(Number(a.consultation_fee) > 0 ? [['Phí khám', `${money(a.consultation_fee)}${a.payment_status === 'paid' ? ' (đã thanh toán)' : ''}`]] : [])
+    ...(fee > 0 ? [[insurance ? 'Phí giữ chỗ' : 'Phí khám', `${money(fee)}${a.payment_status === 'paid' ? ' (đã thanh toán)' : ''}`]] : [])
   ];
   const notes = [
     paymentNote,

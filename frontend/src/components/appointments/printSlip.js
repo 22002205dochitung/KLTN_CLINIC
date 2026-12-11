@@ -108,7 +108,7 @@ export const printAppointmentSlip = (appointment) => {
       <tr><td>Bác sĩ</td><td>${esc(a.doctor_name || a.doctorName)}</td></tr>
       <tr><td>Chuyên khoa</td><td>${esc(a.department_name || a.departmentName)}</td></tr>
       <tr><td>Phòng khám</td><td>${esc(atDesk || (insurance && !ticket) ? 'Lễ tân cấp sau khi xác minh thẻ BHYT' : a.room ? `Phòng ${a.room}` : '—')}</td></tr>
-      ${fee != null ? `<tr><td>Phí khám</td><td>${esc(money(fee))}<br/><small>${payText(a)}</small></td></tr>` : ''}
+      ${fee != null && !(insurance && !(Number(fee) > 0)) ? `<tr><td>${insurance ? 'Phí giữ chỗ' : 'Phí khám'}</td><td>${esc(money(fee))}<br/><small>${payText(a)}</small></td></tr>` : ''}
     </table>
     ${qr ? `<div class="qr"><img src="${qr}" alt="Mã QR check-in" /><p>${atDesk ? 'Đưa mã này cho lễ tân khi được gọi số tiếp nhận' : 'Mã đối chiếu lịch hẹn'}</p></div>` : ''}
     <div class="note">

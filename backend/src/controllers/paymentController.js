@@ -67,7 +67,7 @@ class PaymentController {
             const [rows] = await pool.execute(
                 `SELECT a.id, a.booking_code, a.doctor_id, a.status, a.consultation_fee, a.payment_status, a.transfer_reported_at,
                         (a.hold_expires_at IS NOT NULL AND a.hold_expires_at < NOW()) AS hold_over,
-                        a.queue_number, d.room
+                        a.queue_number, a.reception_number, COALESCE(a.exam_type, 'service') AS exam_type, d.room
                  FROM appointments a JOIN doctors d ON d.id = a.doctor_id WHERE a.id = ?`,
                 [appointmentId]
             );
@@ -91,8 +91,10 @@ class PaymentController {
                 });
             }
 
+            // BHYT: the stored phí giữ chỗ (a BHYT booking with nothing to pay is already 'paid')
+            const isBhyt = appointment.exam_type === 'insurance';
             let amount = Number(appointment.consultation_fee);
-            if (!amount || amount <= 0) {
+            if ((!amount || amount <= 0) && !isBhyt) {
                 amount = Number(await paymentService.getConsultationFeeByDoctor(appointment.doctor_id));
             }
 
@@ -106,9 +108,13 @@ class PaymentController {
                     booking_code: appointment.booking_code || null,
                     appointment_status: appointment.status,
                     payment_status: appointment.payment_status,
-                    // paid -> exam number + room issued at once (khám dịch vụ)
+                    exam_type: appointment.exam_type,
+                    // what the money is for: khám dịch vụ = phí khám, khám BHYT = phí giữ chỗ
+                    purpose: isBhyt ? 'insurance_deposit' : 'consultation',
+                    // paid -> numbers issued at once: dịch vụ exam number + room, BHYT reception-desk number
                     queue_number: appointment.payment_status === 'paid' ? appointment.queue_number || null : null,
-                    room: appointment.payment_status === 'paid' ? appointment.room || null : null,
+                    reception_number: appointment.payment_status === 'paid' && isBhyt ? appointment.reception_number || null : null,
+                    room: appointment.payment_status === 'paid' && !isBhyt ? appointment.room || null : null,
                     transfer_reported_at: appointment.transfer_reported_at,
                     auto_confirm: bank.isWebhookEnabled() || sepayPoll.isEnabled(),
                     amount,
@@ -324,11 +330,18 @@ class PaymentController {
                 ...clientInfo(req)
             });
 
+            const pad2 = (n) => String(n).padStart(2, '0');
             res.json({
                 success: true,
-                message: 'Thanh toán phí khám thành công',
+                message: result.reception_number
+                    ? `Đã thu phí giữ chỗ khám BHYT – số tiếp nhận ${pad2(result.reception_number)} (mời bệnh nhân chờ gọi số ở quầy tiếp nhận)`
+                    : result.queue_number
+                        ? `Thanh toán phí khám thành công – số khám ${pad2(result.queue_number)}`
+                        : 'Thanh toán phí khám thành công',
                 transaction_id: result.transaction_id,
-                amount: result.amount
+                amount: result.amount,
+                queue_number: result.queue_number,
+                reception_number: result.reception_number
             });
         } catch (error) {
             handleError(res, error, 'Process consultation payment', 'Không thể xử lý thanh toán. Vui lòng thử lại sau.');

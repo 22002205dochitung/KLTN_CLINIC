@@ -156,9 +156,9 @@ const ConfirmCard = ({ summary, user, onBooked, onEdit }) => {
   const missingBirth = Boolean(self && profile && !profile.dateOfBirth);
   const selfFields = Boolean(hasSelf && (editSelf || missingBirth));
   const askBirth = Boolean(staff || (self && (editSelf || missingBirth)));
-  // BHYT: no amount and no online payment - the receptionist settles it at the hospital
-  const amount = insurance ? null : fee;
-  const online = !insurance && summary.paymentMethod === 'bank_transfer';
+  // khám dịch vụ: phí khám; khám BHYT: phí giữ chỗ (0 / null = nothing to pay online)
+  const amount = fee;
+  const online = summary.paymentMethod === 'bank_transfer' && !(insurance && !(fee > 0));
 
   const submit = async (e) => {
     e.preventDefault();
@@ -249,16 +249,17 @@ const ConfirmCard = ({ summary, user, onBooked, onEdit }) => {
         <dt>Thời gian</dt><dd>{summary.timeSlot} · {summary.dateLabel}</dd>
         <dt>Hình thức</dt><dd>{insurance ? 'Khám BHYT' : 'Khám dịch vụ'}</dd>
         <dt>Thanh toán</dt>
-        <dd>{insurance ? 'Thanh toán tại bệnh viện – lễ tân thu BHYT' : 'Chuyển khoản (SePay / VietQR)'}</dd>
+        <dd>{online ? `Chuyển khoản ${insurance ? 'phí giữ chỗ ' : ''}(SePay / VietQR)` : 'Lễ tân làm thủ tục BHYT tại bệnh viện'}</dd>
       </dl>
-      {insurance ? (
+      {insurance && !online ? (
         <div className="aib-fee aib-bill is-free">
-          <small className="aib-bill-note">Khám BHYT không thanh toán online. Bạn mang thẻ BHYT hoặc CCCD gắn chip đến bệnh viện, lễ tân sẽ làm thủ tục và thu bảo hiểm.</small>
+          <small className="aib-bill-note">Bạn mang thẻ BHYT hoặc CCCD gắn chip đến bệnh viện, lễ tân sẽ làm thủ tục và thu bảo hiểm.</small>
         </div>
       ) : fee != null && (
         <div className="aib-fee">
-          <span>Số tiền thanh toán</span>
+          <span>{insurance ? 'Phí giữ chỗ khám BHYT' : 'Số tiền thanh toán'}</span>
           <strong>{money(fee)}</strong>
+          {insurance && <small className="aib-bill-note">Thanh toán xong bạn nhận số tiếp nhận và mã QR check-in. Phần BHYT lễ tân làm thủ tục tại quầy.</small>}
         </div>
       )}
       {hasSelf && !forOther && !editSelf && (
@@ -382,7 +383,7 @@ const ResultCard = ({ appointment, redirecting = false, payError = '', canCancel
   const online = (appointment.payment_method || appointment.paymentMethod) === 'bank_transfer';
   const insurance = appointment.exam_type === 'insurance';
   const fee = Number(appointment.consultation_fee ?? appointment.consultationFee ?? 0);
-  const feePaid = !insurance && fee > 0 && paid;
+  const feePaid = fee > 0 && paid;
 
   if (appointment.status === 'cancelled') {
     return (
@@ -393,7 +394,7 @@ const ResultCard = ({ appointment, redirecting = false, payError = '', canCancel
           <small>{appointment.doctor_name}<br />{appointment.time_slot} · {dmy(appointment.appointment_date)}</small>
         </div>
         <p className="aib-note" style={{ color: '#b91c1c' }}>
-          <b>Đã huỷ lịch hẹn này.</b>{feePaid ? ' Phí khám đã thanh toán không được hoàn lại.' : ''} Bấm ↻ để đặt lịch mới.
+          <b>Đã huỷ lịch hẹn này.</b>{feePaid ? ` ${insurance ? 'Phí giữ chỗ' : 'Phí khám'} đã thanh toán không được hoàn lại.` : ''} Bấm ↻ để đặt lịch mới.
         </p>
       </div>
     );
@@ -411,14 +412,21 @@ const ResultCard = ({ appointment, redirecting = false, payError = '', canCancel
       </div>
       {(!online || paid) && (
         <QueueTicket
-          appointment={paidInfo && paidInfo.queue_number
-            ? { ...appointment, queue_number: paidInfo.queue_number, room: paidInfo.room || appointment.room }
+          appointment={paidInfo && (paidInfo.queue_number || paidInfo.reception_number)
+            ? {
+              ...appointment,
+              queue_number: paidInfo.queue_number || appointment.queue_number,
+              reception_number: paidInfo.reception_number || appointment.reception_number,
+              room: paidInfo.room || appointment.room
+            }
             : appointment}
         />
       )}
       {insurance ? (
         <p className="aib-result-fee">
-          <Icon name="card" size="1em" className="ic-inline" /> Khám BHYT · <b>không thanh toán online</b> – đến quầy tiếp nhận, lễ tân xác minh thẻ rồi cấp số khám và phòng khám.
+          <Icon name="card" size="1em" className="ic-inline" /> Khám BHYT
+          {fee > 0 && <> · phí giữ chỗ <b>{money(fee)}</b> {paid ? <b style={{ color: '#166534' }}>✓ đã thanh toán</b> : '(chuyển khoản qua SePay / VietQR)'}</>}
+          {' '}– đến quầy tiếp nhận, lễ tân xác minh thẻ rồi cấp số khám và phòng khám.
         </p>
       ) : fee > 0 && (
         <p className="aib-result-fee">
@@ -438,7 +446,9 @@ const ResultCard = ({ appointment, redirecting = false, payError = '', canCancel
       {insurance && <p className="aib-note">Nhớ mang thẻ BHYT hoặc CCCD gắn chip.</p>}
       {/* no number / QR until the exam fee is paid */}
       {online && !paid
-        ? <p className="aib-note">Thanh toán xong, số thứ tự khám, phòng khám và mã QR hiện tại đây (gửi kèm email).</p>
+        ? <p className="aib-note">{insurance
+          ? 'Thanh toán phí giữ chỗ xong, số tiếp nhận BHYT và mã QR check-in hiện tại đây (gửi kèm email).'
+          : 'Thanh toán xong, số thứ tự khám, phòng khám và mã QR hiện tại đây (gửi kèm email).'}</p>
         : <ChatQR appointment={appointment} />}
       {canCancel && !redirecting && (
         <div style={{ marginTop: 10 }}>

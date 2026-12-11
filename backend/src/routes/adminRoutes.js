@@ -67,8 +67,9 @@ router.post('/reminders/run', async (req, res) => {
 
 /**
  * Cấu hình đặt lịch
- * GET /api/admin/booking-settings  - { slot_capacity, default_slot_capacity, min, max, updated_at }
- * PUT /api/admin/booking-settings  - { slotCapacity }: patients one doctor takes in one 30-minute slot
+ * GET /api/admin/booking-settings  - { slot_capacity, insurance_deposit, defaults, limits, updated_at }
+ * PUT /api/admin/booking-settings  - { slotCapacity?, insuranceDeposit? }:
+ *     patients one doctor takes in one 30-minute slot / phí giữ chỗ of a BHYT booking (đ, 0 = none)
  */
 const bookingSettings = require('../services/bookingSettingsService');
 const auditLogService = require('../services/auditLogService');
@@ -78,16 +79,34 @@ router.get('/booking-settings', async (req, res) => {
 });
 router.put('/booking-settings', async (req, res) => {
   try {
-    const before = await bookingSettings.getSlotCapacity();
-    const value = await bookingSettings.setSlotCapacity(req.body?.slotCapacity, req.user.id);
+    const body = req.body || {};
+    const hasCapacity = body.slotCapacity !== undefined;
+    const hasDeposit = body.insuranceDeposit !== undefined;
+    if (!hasCapacity && !hasDeposit) {
+      return res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Không có cấu hình nào để lưu' } });
+    }
+    const changes = {};
+    const parts = [];
+    if (hasCapacity) {
+      const from = await bookingSettings.getSlotCapacity();
+      const to = await bookingSettings.setSlotCapacity(body.slotCapacity, req.user.id);
+      changes.slot_capacity = { from, to };
+      parts.push(`mỗi bác sĩ nhận tối đa ${to} bệnh nhân / khung giờ`);
+    }
+    if (hasDeposit) {
+      const from = await bookingSettings.getInsuranceDeposit();
+      const to = await bookingSettings.setInsuranceDeposit(body.insuranceDeposit, req.user.id);
+      changes.insurance_deposit = { from, to };
+      parts.push(to > 0 ? `phí giữ chỗ khám BHYT ${to.toLocaleString('vi-VN')}đ` : 'khám BHYT không thu phí giữ chỗ');
+    }
     auditLogService.logActivity({
       userId: req.user.id,
       eventType: 'booking_settings_updated',
-      eventDetails: { slot_capacity: { from: before, to: value } },
+      eventDetails: changes,
       ipAddress: req.ip,
       userAgent: req.get('user-agent')
     }).catch(() => undefined);
-    res.json({ success: true, message: `Đã lưu: mỗi bác sĩ nhận tối đa ${value} bệnh nhân / khung giờ`, data: await bookingSettings.getSettings() });
+    res.json({ success: true, message: `Đã lưu: ${parts.join('; ')}`, data: await bookingSettings.getSettings() });
   } catch (e) {
     if (e.code === 'VALIDATION_ERROR') return res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: e.message } });
     console.error('Save booking settings error:', e);

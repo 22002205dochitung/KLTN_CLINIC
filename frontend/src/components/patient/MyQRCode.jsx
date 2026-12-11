@@ -59,9 +59,9 @@ const MyQRCode = () => {
         // API returns { upcoming, past, total }; a QR is only useful for upcoming, not-yet-checked-in visits
         const data = response.data.appointments || {};
         const list = Array.isArray(data) ? data : (data.upcoming || []);
-        // service bookings get their number + QR once paid; BHYT keeps its QR until the visit
+        // the number + check-in QR come once the fee is paid (khám dịch vụ: phí khám, khám BHYT: phí giữ chỗ)
         setAppointments(list.filter((apt) => ['booked', 'checked_in'].includes(apt.status)
-          && (apt.exam_type === 'insurance' || apt.payment_status === 'paid' || !(Number(apt.consultation_fee) > 0))));
+          && (apt.status === 'checked_in' || apt.payment_status === 'paid' || !(Number(apt.consultation_fee) > 0))));
       }
     } catch (err) {
       setError('Không thể tải danh sách lịch hẹn');
@@ -140,7 +140,7 @@ const MyQRCode = () => {
           <div className="no-appointments">
             <div className="empty-icon"><Icon name="calendar" size="1em" className="ic-inline" /></div>
             <h3>Chưa có lịch hẹn</h3>
-            <p>Bạn chưa có lịch hẹn sắp tới (lịch khám dịch vụ hiện ở đây sau khi thanh toán).</p>
+            <p>Bạn chưa có lịch hẹn sắp tới. Mã QR hiện ở đây sau khi thanh toán (khám dịch vụ: phí khám, khám BHYT: phí giữ chỗ).</p>
             <p>Vui lòng đặt lịch khám trước khi đến phòng khám.</p>
           </div>
         ) : (

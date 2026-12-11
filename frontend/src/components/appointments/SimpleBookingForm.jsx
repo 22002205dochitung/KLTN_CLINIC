@@ -42,10 +42,11 @@ const formatDate = (value) => {
  * - Bệnh nhân đã đăng nhập: tự điền thông tin của mình, lịch hẹn gắn vào tài khoản.
  * - Khách / lễ tân đặt hộ: nhập họ tên + SĐT của người khám.
  * - Luồng đặt lịch (theo sơ đồ của phòng khám), bước đầu là chọn loại hình khám:
- *     KHÁM BHYT    : chuyên khoa -> ngày & giờ (cả khoa) -> hệ thống phân bác sĩ -> xác minh thẻ BHYT -> xác nhận lịch
+ *     KHÁM BHYT    : chuyên khoa -> ngày & giờ (cả khoa) -> hệ thống phân bác sĩ -> thẻ BHYT -> xác nhận & giữ chỗ
+ *                    -> chuyển khoản phí giữ chỗ (admin cấu hình, mặc định 10.000đ) -> số tiếp nhận + mã QR
  *     KHÁM DỊCH VỤ : chuyên khoa -> bác sĩ -> ngày & giờ của bác sĩ -> xác nhận & giữ chỗ -> chuyển khoản (SePay / VietQR)
- * - Khám dịch vụ đặt online chỉ thanh toán chuyển khoản (lễ tân đặt hộ tại quầy vẫn được chọn thu tại quầy).
- * - Khám BHYT: bảo hiểm chi trả, bệnh nhân không phải thanh toán khi đặt lịch.
+ * - Đặt online chỉ thanh toán chuyển khoản (lễ tân đặt hộ tại quầy vẫn được chọn thu tại quầy).
+ * - Khám BHYT: chỉ trả phí giữ chỗ khi đặt lịch; phần BHYT lễ tân làm thủ tục tại bệnh viện.
  */
 /**
  * prefill (optional): { departmentId, doctorId, appointmentDate, symptoms, reason }
@@ -156,6 +157,15 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
     }
   }, [offDays, formData.appointmentDate]);
   const [fee, setFee] = useState(null);
+  // phí giữ chỗ khám BHYT (admin setting): null = loading
+  const [deposit, setDeposit] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    axios.get(`${API_BASE}/payments/insurance-deposit`)
+      .then((res) => { if (alive) setDeposit(Number(res.data?.data?.amount) || 0); })
+      .catch(() => { if (alive) setDeposit(null); });
+    return () => { alive = false; };
+  }, []);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   // exam number + room issued when the transfer arrives (khám dịch vụ)
@@ -362,8 +372,8 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
           appointmentDate: formData.appointmentDate,
           timeSlot: formData.timeSlot,
           symptoms: formData.symptoms.trim() || null,
-          // online: bank transfer only (BHYT has no payment at booking). Staff at the desk may take cash.
-          paymentMethod: isStaff ? (insuranceFlow ? 'cash' : formData.paymentMethod) : 'bank_transfer',
+          // online: bank transfer only (khám dịch vụ: phí khám, BHYT: phí giữ chỗ). Staff at the desk may take cash.
+          paymentMethod: isStaff ? formData.paymentMethod : 'bank_transfer',
           birthDate: askBirth ? formData.birthDate : undefined,
           examType: formData.examType,
           insuranceNumber: formData.examType === 'insurance' ? formData.insuranceNumber : undefined,
@@ -437,16 +447,23 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
       && (appointmentResult.payment_status || appointmentResult.paymentStatus) !== 'paid';
     // No check-in QR (screen or printed slip) until the exam fee is paid
     const awaitingPay = paidByTransfer && !paidNow;
-    const feePaid = appointmentResult.exam_type !== 'insurance' && fee > 0
+    const feePaid = fee > 0
       && (paidNow || (appointmentResult.payment_status || appointmentResult.paymentStatus) === 'paid');
     const insurance = appointmentResult.exam_type === 'insurance';
+    // what the money is for: khám dịch vụ = phí khám, khám BHYT = phí giữ chỗ
+    const feeName = insurance ? 'phí giữ chỗ' : 'phí khám';
     // the booking with the number issued after payment (if any)
-    const ticketAppt = paidInfo && paidInfo.queue_number
-      ? { ...appointmentResult, queue_number: paidInfo.queue_number, room: paidInfo.room || appointmentResult.room }
+    const ticketAppt = paidInfo && (paidInfo.queue_number || paidInfo.reception_number)
+      ? {
+        ...appointmentResult,
+        queue_number: paidInfo.queue_number || appointmentResult.queue_number,
+        reception_number: paidInfo.reception_number || appointmentResult.reception_number,
+        room: paidInfo.room || appointmentResult.room
+      }
       : appointmentResult;
     const hasNumber = Boolean(ticketAppt.queue_number || (insurance && ticketAppt.reception_number));
-    // service booking paid at the cashier later (staff booking, cash)
-    const payAtDesk = !insurance && !paidByTransfer && !feePaid && fee > 0;
+    // paid at the cashier later (staff booking, cash)
+    const payAtDesk = !paidByTransfer && !feePaid && fee > 0;
 
     if (cancelled) {
       return (
@@ -457,7 +474,7 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
             <p>
               Lịch {bookingCodeOf(appointmentResult)} ({appointmentResult.time_slot} · {formatDate(appointmentResult.appointment_date)})
               đã được huỷ, chỗ đã trả lại cho người khác đặt.
-              {feePaid && <> Phí khám đã thanh toán không được hoàn lại.</>}
+              {feePaid && <> {insurance ? 'Phí giữ chỗ' : 'Phí khám'} đã thanh toán không được hoàn lại.</>}
             </p>
             <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
               <button className="btn-close-success" onClick={resetForm}>Đặt lịch khác</button>
@@ -490,8 +507,12 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
           {paidByTransfer ? (
             <>
               {awaitingPay
-                ? <p>Thanh toán phí khám ngay bằng mã QR bên dưới. <strong>Thanh toán xong hệ thống cấp ngay số thứ tự khám, phòng khám và mã QR</strong> (gửi kèm email).</p>
-                : <p>Đã thanh toán phí khám. Đến thẳng phòng khám trước giờ hẹn 10–15 phút và chờ gọi số, <strong>không cần qua quầy tiếp nhận</strong>.</p>}
+                ? (insurance
+                  ? <p>Thanh toán <strong>phí giữ chỗ {formatCurrency(fee)}</strong> bằng mã QR bên dưới. <strong>Thanh toán xong hệ thống cấp số tiếp nhận BHYT và mã QR check-in</strong> (gửi kèm email).</p>
+                  : <p>Thanh toán phí khám ngay bằng mã QR bên dưới. <strong>Thanh toán xong hệ thống cấp ngay số thứ tự khám, phòng khám và mã QR</strong> (gửi kèm email).</p>)
+                : (insurance
+                  ? <p>Đã thanh toán phí giữ chỗ. Đến <strong>quầy tiếp nhận</strong> trước giờ hẹn 15–30 phút và chờ gọi số tiếp nhận; lễ tân đối chiếu mã QR, xác minh thẻ BHYT rồi <strong>cấp số khám và phòng khám</strong>. Nhớ mang thẻ BHYT hoặc CCCD gắn chip.</p>
+                  : <p>Đã thanh toán phí khám. Đến thẳng phòng khám trước giờ hẹn 10–15 phút và chờ gọi số, <strong>không cần qua quầy tiếp nhận</strong>.</p>)}
               {awaitingPay && appointmentResult.hold_seconds_left > 0 && <HoldCountdown seconds={appointmentResult.hold_seconds_left} />}
               <div ref={payRef} style={{ scrollMarginTop: 90 }}>
                 <BankTransferQR appointmentId={appointmentResult.id} onPaid={(info) => { setPaidNow(true); setPaidInfo(info); }} />
@@ -500,13 +521,15 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
           ) : (
             <p>
               Lịch hẹn đã được <strong>xác nhận tự động</strong>.{' '}
-              {insurance ? (
+              {payAtDesk ? (
+                insurance
+                  ? <>Nộp <strong>phí giữ chỗ {formatCurrency(fee)}</strong> tại quầy thu ngân để nhận <strong>số tiếp nhận BHYT</strong> và mã QR.</>
+                  : <>Thanh toán phí khám tại quầy thu ngân để nhận <strong>số thứ tự khám và phòng khám</strong>.</>
+              ) : insurance ? (
                 <>
                   Khám <strong>BHYT</strong>{appointmentResult.insurance_number ? ` (thẻ ${appointmentResult.insurance_number})` : ''}: đến <strong>quầy tiếp nhận</strong> trước giờ hẹn 15–30 phút và chờ gọi số tiếp nhận.
-                  Lễ tân đối chiếu mã QR, xác minh thẻ BHYT rồi <strong>cấp số khám và phòng khám</strong>. Nhớ mang thẻ BHYT hoặc CCCD gắn chip – bạn không phải thanh toán phí khám.
+                  Lễ tân đối chiếu mã QR, xác minh thẻ BHYT rồi <strong>cấp số khám và phòng khám</strong>. Nhớ mang thẻ BHYT hoặc CCCD gắn chip.
                 </>
-              ) : payAtDesk ? (
-                <>Thanh toán phí khám tại quầy thu ngân để nhận <strong>số thứ tự khám và phòng khám</strong>.</>
               ) : (
                 <>Đến thẳng phòng khám trước giờ hẹn 10–15 phút và chờ gọi số, <strong>không cần qua quầy tiếp nhận</strong>.</>
               )}
@@ -548,19 +571,19 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
               <span className="detail-value">{appointmentResult.time_slot}</span>
             </div>
             <div className="detail-row">
-              <span className="detail-label">Phí khám:</span>
+              <span className="detail-label">{insurance ? 'Phí giữ chỗ:' : 'Phí khám:'}</span>
               <span className="detail-value">
-                {appointmentResult.exam_type === 'insurance'
-                  ? 'Khám BHYT – không thanh toán online, lễ tân thu bảo hiểm tại bệnh viện'
-                  : `${formatCurrency(fee)} – ${(appointmentResult.payment_method || appointmentResult.paymentMethod) === 'bank_transfer' ? 'chuyển khoản ngân hàng' : 'thanh toán tại quầy'}`}
+                {insurance && fee <= 0
+                  ? 'Khám BHYT – không thu phí giữ chỗ, lễ tân làm thủ tục BHYT tại bệnh viện'
+                  : `${formatCurrency(fee)} – ${(appointmentResult.payment_method || appointmentResult.paymentMethod) === 'bank_transfer' ? 'chuyển khoản ngân hàng' : 'thanh toán tại quầy'}${feePaid ? ' (đã thanh toán)' : ''}`}
               </span>
             </div>
             <div className="detail-row">
               <span className="detail-label">Trạng thái:</span>
               <span className="detail-value status-pending">
                 {awaitingPay ? 'Chờ thanh toán – giữ chỗ đến khi nhận được chuyển khoản'
-                  : insurance ? 'Đã xác nhận – đến quầy tiếp nhận chờ gọi số'
-                    : payAtDesk ? 'Đã xác nhận – thanh toán tại quầy để nhận số thứ tự'
+                  : payAtDesk ? `Đã xác nhận – thanh toán ${feeName} tại quầy để nhận số thứ tự`
+                    : insurance ? 'Đã xác nhận – đến quầy tiếp nhận chờ gọi số'
                       : 'Đã xác nhận – đến thẳng phòng khám chờ gọi số'}
               </span>
             </div>
@@ -568,9 +591,9 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
 
           <div className="qr-section">
             <h3><Icon name="phone" size="1em" className="ic-inline" /> Mã QR lịch hẹn</h3>
-            {awaitingPay ? (
+            {awaitingPay || payAtDesk ? (
               <p className="qr-instruction">
-                Mã QR sẽ hiện tại đây ngay khi thanh toán thành công
+                Mã QR sẽ hiện tại đây ngay khi thanh toán {feeName} thành công
                 (cũng xem lại được ở mục "Mã QR của tôi").
               </p>
             ) : (
@@ -586,7 +609,7 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
           </div>
 
           <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
-            {!awaitingPay && (
+            {!awaitingPay && !payAtDesk && (
               <button
                 className="btn-close-success"
                 onClick={() => {
@@ -685,7 +708,7 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
               <legend className="form-label">Bước 1 · Chọn loại hình khám <span className="required">*</span></legend>
               <div className="payment-options">
                 {[
-                  { value: 'insurance', icon: <Icon name="card" size="1em" className="ic-inline" />, title: 'Khám BHYT', desc: 'Chọn khoa, ngày giờ – hệ thống phân bác sĩ – xác minh thẻ BHYT' },
+                  { value: 'insurance', icon: <Icon name="card" size="1em" className="ic-inline" />, title: 'Khám BHYT', desc: `Chọn khoa, ngày giờ – hệ thống phân bác sĩ – xác minh thẻ BHYT${deposit > 0 ? ` – phí giữ chỗ ${formatCurrency(deposit)}` : ''}` },
                   { value: 'service', icon: <Icon name="stethoscope" size="1em" className="ic-inline" />, title: 'Khám dịch vụ', desc: `Tự chọn bác sĩ, ngày giờ – thanh toán chuyển khoản${fee != null ? ` ${formatCurrency(fee)}` : ''}` }
                 ].map((opt) => {
                   const selected = formData.examType === opt.value;
@@ -968,17 +991,24 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
               </fieldset>
             )}
 
-            {insuranceFlow ? (
+            {insuranceFlow && (
               <div className="bhyt-bill" role="note">
-                <div className="bhyt-bill-title"><Icon name="card" size="1em" className="ic-inline" /> Khám BHYT</div>
-                <small>Không thanh toán online. Bạn mang thẻ BHYT hoặc CCCD gắn chip đến bệnh viện, lễ tân sẽ làm thủ tục và thu bảo hiểm.</small>
+                <div className="bhyt-bill-title"><Icon name="card" size="1em" className="ic-inline" /> Khám BHYT{deposit > 0 ? <> · phí giữ chỗ <b>{formatCurrency(deposit)}</b></> : null}</div>
+                <small>
+                  {deposit > 0
+                    ? (isStaff
+                      ? 'Bệnh nhân nộp phí giữ chỗ (tại quầy hoặc chuyển khoản) rồi mới có số tiếp nhận BHYT và mã QR check-in. Phần BHYT lễ tân làm thủ tục khi xác minh thẻ.'
+                      : 'Bấm "Xác nhận & giữ chỗ": lịch được giữ 15 phút và hiện mã VietQR / cổng SePay để chuyển khoản phí giữ chỗ. Thanh toán xong bạn nhận số tiếp nhận BHYT và mã QR check-in. Phần BHYT lễ tân làm thủ tục tại bệnh viện, nhớ mang thẻ BHYT hoặc CCCD gắn chip.')
+                    : 'Bạn mang thẻ BHYT hoặc CCCD gắn chip đến bệnh viện, lễ tân sẽ làm thủ tục và thu bảo hiểm.'}
+                </small>
               </div>
-            ) : isStaff ? (
+            )}
+            {insuranceFlow && !(isStaff && deposit > 0) ? null : isStaff ? (
             <fieldset className="form-group full-width" style={{ border: 'none', padding: 0, margin: 0 }}>
               <legend className="form-label">
-                Hình thức thanh toán phí khám
-                {fee != null && (
-                  <span style={{ fontWeight: 400, color: '#6b7280' }}> – {formatCurrency(fee)}</span>
+                Hình thức thanh toán {insuranceFlow ? 'phí giữ chỗ' : 'phí khám'}
+                {(insuranceFlow ? deposit : fee) != null && (
+                  <span style={{ fontWeight: 400, color: '#6b7280' }}> – {formatCurrency(insuranceFlow ? deposit : fee)}</span>
                 )}
               </legend>
               <div className="payment-options">
@@ -1022,7 +1052,7 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
 
 
             <button type="submit" className="btn-submit" disabled={loading || !formData.examType}>
-              {loading ? 'Đang gửi...' : !formData.examType ? 'CHỌN LOẠI HÌNH KHÁM' : insuranceFlow ? 'XÁC NHẬN LỊCH' : 'XÁC NHẬN & THANH TOÁN'}
+              {loading ? 'Đang gửi...' : !formData.examType ? 'CHỌN LOẠI HÌNH KHÁM' : insuranceFlow && !(deposit > 0) ? 'XÁC NHẬN LỊCH' : 'XÁC NHẬN & THANH TOÁN'}
             </button>
           </form>
         </div>

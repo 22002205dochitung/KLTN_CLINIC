@@ -11,6 +11,7 @@ const { globalRateLimit } = require('../middleware/rateLimitMiddleware');
  * Public:
  *   GET  /consultation-fees
  *   GET  /consultation-fees/:departmentId
+ *   GET  /insurance-deposit                  (phí giữ chỗ khám BHYT, đ)
  *   GET  /bank-transfer/:appointmentId       (VietQR transfer info for a booking)
  * Authenticated:
  *   GET  /my-history
@@ -33,6 +34,16 @@ const adminOnly = [verifyToken, requireRole(['admin'])];
 // ============ PUBLIC ============
 router.get('/consultation-fees', globalRateLimit, paymentController.getConsultationFees);
 router.get('/consultation-fees/:departmentId', globalRateLimit, paymentController.getConsultationFeeByDepartment);
+// Phí giữ chỗ of a BHYT booking (admin setting): shown on the booking forms before confirming
+router.get('/insurance-deposit', globalRateLimit, async (req, res) => {
+    try {
+        const amount = await require('../services/bookingSettingsService').getInsuranceDeposit();
+        res.json({ success: true, data: { amount } });
+    } catch (error) {
+        console.error('Insurance deposit error:', error);
+        res.status(500).json({ success: false, error: { code: 'INTERNAL_ERROR', message: 'Không tải được phí giữ chỗ' } });
+    }
+});
 
 // ============ AUTHENTICATED ============
 // Recording a payment marks money as received, so only the cashier (receptionist/admin) may do it.
