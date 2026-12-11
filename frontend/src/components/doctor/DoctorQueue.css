@@ -363,3 +363,8 @@
 
 /* paid service booking whose slot has not started yet (may not be here): dimmed, still callable by hand */
 .dq-list li.is-later { opacity: 0.6; }
+
+/* "Tự gọi khi đến giờ" switch */
+.dq-btn.dq-auto { border-color: #cbd5e1; background: #fff; color: #475569; }
+.dq-btn.dq-auto.is-on { border-color: #108578; background: #ecfdf5; color: #047857; }
+.dq-auto-note { margin: 6px 0 2px; color: #047857; font-size: 14px; font-weight: 600; }

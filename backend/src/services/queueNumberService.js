@@ -150,6 +150,15 @@ const ensureSchema = async () => {
       console.log(`🛠️  appointments.${name} added`);
     }
   }
+  // doctors.auto_call: the room's next patient is called by itself when their slot starts (doctor can pause it)
+  const [autoCol] = await db.pool.execute(
+    `SELECT 1 FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'doctors' AND COLUMN_NAME = 'auto_call'`
+  );
+  if (!autoCol.length) {
+    await db.pool.execute('ALTER TABLE doctors ADD COLUMN auto_call TINYINT(1) NOT NULL DEFAULT 1');
+    console.log('🛠️  doctors.auto_call added');
+  }
   const [idx] = await db.pool.execute(
     `SELECT 1 FROM information_schema.STATISTICS
      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'appointments' AND INDEX_NAME = 'idx_appt_queue_number'`

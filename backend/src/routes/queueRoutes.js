@@ -52,6 +52,8 @@ router.post('/call-next', doctorOnly, queueController.callNext);
 router.post('/call/:appointmentId', doctorOnly, queueController.callPatient);
 router.post('/recall', doctorOnly, queueController.recall);
 router.post('/skip', doctorOnly, queueController.skip);
+// tự gọi số khi đến giờ (on/off for the doctor's room)
+router.post('/auto-call', doctorOnly, queueController.setAutoCall);
 
 // Expected time to be seen today (patient: own appointment; staff: any)
 router.get('/estimate/:appointmentId',

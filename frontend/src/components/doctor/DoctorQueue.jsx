@@ -21,6 +21,8 @@ const authHeaders = () => ({ headers: { Authorization: `Bearer ${localStorage.ge
  *  Bắt đầu khám      -> opens the examination flow for the called patient
  * Only one patient can be called into the room at a time; the next call is possible after
  * the examination is completed or the patient is marked absent.
+ * Tự gọi khi đến giờ (on by default): when the room is free and the next patient's slot has started, the
+ * server calls them in by itself, exactly like "Gọi số tiếp theo". The doctor can pause it here.
  */
 const DoctorQueue = ({ onStartExam, onOpenBoard }) => {
   const [data, setData] = useState(null);
@@ -46,6 +48,21 @@ const DoctorQueue = ({ onStartExam, onOpenBoard }) => {
     const t = setInterval(load, 5000);
     return () => clearInterval(t);
   }, [load]);
+
+  const toggleAuto = async () => {
+    const enabled = !(data && data.auto_call);
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await axios.post(`${API_BASE}/queue/auto-call`, { enabled }, authHeaders());
+      setData((d) => (d ? { ...d, auto_call: res.data.auto_call } : d));
+      setMsg({ type: 'success', text: res.data.message });
+    } catch (err) {
+      setMsg({ type: 'error', text: err.response?.data?.error?.message || 'Không đổi được cài đặt tự gọi số' });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const act = async (path, confirmText) => {
     if (confirmText && !window.confirm(confirmText)) return;
@@ -92,6 +109,18 @@ const DoctorQueue = ({ onStartExam, onOpenBoard }) => {
           </p>
         </div>
         <div className="dq-head-actions">
+          {data.auto_call_available && (
+            <button
+              type="button"
+              className={`dq-btn dq-auto ${data.auto_call ? 'is-on' : ''}`}
+              onClick={toggleAuto}
+              disabled={busy}
+              aria-pressed={Boolean(data.auto_call)}
+              title="Đến giờ hẹn mà phòng đang trống, hệ thống tự mời bệnh nhân tiếp theo (màn hình chờ khám đọc tên và số)"
+            >
+              <Icon name="clock" size="1em" className="ic-inline" /> Tự gọi khi đến giờ: <b>{data.auto_call ? 'Bật' : 'Tắt'}</b>
+            </button>
+          )}
           {onOpenBoard && <button type="button" className="dq-btn is-ghost" onClick={onOpenBoard}><Icon name="monitor" size="1em" className="ic-inline" /> Màn hình sảnh</button>}
           <button type="button" className="dq-btn is-ghost" onClick={load}><Icon name="refresh" size="1em" className="ic-inline" /> Làm mới</button>
         </div>
@@ -197,6 +226,11 @@ const DoctorQueue = ({ onStartExam, onOpenBoard }) => {
             >
               <Icon name="megaphone" size="1em" className="ic-inline" /> Gọi số tiếp theo{next ? ` · ${pad(next.number)}` : ''}
             </button>
+            {data.auto_call && (
+              <div className="dq-auto-note">
+                <Icon name="clock" size="1em" className="ic-inline" /> Tự gọi đang bật: đến giờ hẹn, hệ thống tự mời bệnh nhân tiếp theo vào phòng.
+              </div>
+            )}
             <div className="dq-muted">
               {next
                 ? `${next.patient_name} · khung giờ ${next.time_slot}. Màn hình sảnh sẽ hiện số và đọc loa mời vào phòng.`

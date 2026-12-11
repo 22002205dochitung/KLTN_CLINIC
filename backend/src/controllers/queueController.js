@@ -28,6 +28,9 @@ const maskName = (name) => {
 const EARLY_CALL_MINUTES = Math.max(0, Number(process.env.QUEUE_EARLY_CALL_MINUTES ?? 15));
 // BHYT reception desk: numbers are called from QUEUE_DESK_EARLY_MINUTES before the slot
 const DESK_EARLY_MINUTES = Math.max(0, Number(process.env.QUEUE_DESK_EARLY_MINUTES ?? 60));
+// Tự gọi số: when a room is free and the next patient's slot has started, the system calls them in by itself
+// (name + number + room on the lobby screen). QUEUE_AUTO_CALL=0 turns it off for every room.
+const AUTO_CALL = String(process.env.QUEUE_AUTO_CALL ?? '1').trim() !== '0';
 const isDue = (timeSlot, earlyMinutes, now = new Date()) =>
   slotStart(localYmd(now), timeSlot).getTime() - earlyMinutes * 60000 <= now.getTime();
 
@@ -326,6 +329,49 @@ const runCallAction = async (req, res, action) => {
   } finally {
     conn.release();
   }
+};
+
+/**
+ * Tự gọi số khi đến giờ (run by jobs/autoCallJob every few seconds).
+ * For each room of today with nobody being called in, the first waiting patient (same order as
+ * "Gọi số tiếp theo": slot, then number) is called in once their slot has STARTED - khám dịch vụ đã thanh toán
+ * and BHYT patients already registered at the desk alike. After the doctor completes an examination (or marks
+ * the patient absent) the next patient whose time has come is called the same way. A doctor can pause it.
+ * Returns the calls made: [{ doctor_id, appointment_id, number, room }].
+ */
+const autoCallDue = async (now = new Date()) => {
+  if (!AUTO_CALL) return [];
+  const made = [];
+  const groups = await loadQueues();
+  for (const g of groups.values()) {
+    const head = !g.current ? g.ready[0] : null;
+    if (!head || slotStart(localYmd(now), head.time_slot).getTime() > now.getTime()) continue;
+    const conn = await db.pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      // same lock as the doctor's buttons: never two patients called into one room
+      const [[doc]] = await conn.execute('SELECT id, auto_call FROM doctors WHERE id = ? FOR UPDATE', [g.doctor_id]);
+      const fresh = doc && Number(doc.auto_call) !== 0 ? (await loadQueues(g.doctor_id, conn)).get(g.doctor_id) : null;
+      const next = fresh && !fresh.current ? fresh.ready[0] : null;
+      if (!next || slotStart(localYmd(now), next.time_slot).getTime() > now.getTime()) {
+        await conn.rollback();
+        continue;
+      }
+      await callTicket(conn, next.id);
+      await conn.commit();
+      const announce = announceText(next.number, next.patient_name, fresh.room, Number(next.call_count) + 1);
+      ttsService.prefetch(announce);
+      console.log(`📣 Tự gọi số ${pad2(next.number)} – ${next.patient_name} vào phòng ${fresh.room} (khung ${next.time_slot})`);
+      made.push({ doctor_id: g.doctor_id, appointment_id: next.id, number: next.number, room: fresh.room });
+    } catch (error) {
+      await conn.rollback().catch(() => {});
+      if (error.code === 'ER_BAD_FIELD_ERROR') return made; // doctors.auto_call not added yet (backend restarting)
+      console.error(`Auto call failed for doctor ${g.doctor_id}:`, error.message);
+    } finally {
+      conn.release();
+    }
+  }
+  return made;
 };
 
 /**
@@ -701,7 +747,7 @@ class QueueController {
   async getMyBoard(req, res) {
     try {
       const [[doc]] = await db.pool.execute(
-        `SELECT d.id, d.room, u.fullname AS name, dep.name AS department
+        `SELECT d.id, d.room, d.auto_call, u.fullname AS name, dep.name AS department
          FROM doctors d JOIN users u ON u.id = d.user_id
          LEFT JOIN departments dep ON dep.id = d.department_id
          WHERE d.user_id = ?`,
@@ -824,6 +870,9 @@ class QueueController {
         data: {
           doctor: { id: doc.id, name: doc.name, room: doc.room, department: doc.department },
           early_call_minutes: EARLY_CALL_MINUTES,
+          // tự gọi số khi đến giờ: available on this server / switched on for this room
+          auto_call_available: AUTO_CALL,
+          auto_call: AUTO_CALL && Number(doc.auto_call ?? 1) !== 0,
           current: g?.current ? view(g.current) : null,
           waiting: g ? g.waiting.map(view) : [],
           missed: g ? g.missed.map(view) : [],
@@ -951,6 +1000,27 @@ class QueueController {
         announce: announceText(next.number, next.patient_name, g.room, Number(next.call_count) + 1)
       };
     });
+  }
+
+  /** POST /api/queue/auto-call  { enabled }  - the doctor switches "tự gọi số khi đến giờ" on/off for their room */
+  async setAutoCall(req, res) {
+    try {
+      const enabled = req.body && (req.body.enabled === true || req.body.enabled === 1 || req.body.enabled === '1');
+      const [r] = await db.pool.execute('UPDATE doctors SET auto_call = ? WHERE user_id = ?', [enabled ? 1 : 0, req.user.id]);
+      if (!r.affectedRows) {
+        return res.status(403).json({ success: false, error: { code: 'NOT_A_DOCTOR', message: 'Tài khoản không phải bác sĩ' } });
+      }
+      res.json({
+        success: true,
+        auto_call: enabled,
+        message: enabled
+          ? 'Đã bật tự gọi số: đến giờ hẹn, hệ thống tự mời bệnh nhân tiếp theo vào phòng khi phòng trống'
+          : 'Đã tạm dừng tự gọi số: bác sĩ bấm "Gọi số tiếp theo" để mời bệnh nhân'
+      });
+    } catch (error) {
+      console.error('Set auto call failed:', error);
+      res.status(500).json({ success: false, error: { code: 'DATABASE_ERROR', message: 'Không lưu được cài đặt tự gọi số' } });
+    }
   }
 
   /** POST /api/queue/call/:appointmentId  - call a specific waiting/absent patient (priority, came back) */
@@ -1259,3 +1329,4 @@ module.exports.getTicketInfo = getTicketInfo;
 module.exports.getDeskTicketInfo = getDeskTicketInfo;
 module.exports.maskName = maskName;
 module.exports.checkinAnnounceText = checkinAnnounceText;
+module.exports.autoCallDue = autoCallDue;

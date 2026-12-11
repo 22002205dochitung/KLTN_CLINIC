@@ -311,4 +311,6 @@ app.listen(PORT, () => {
     require('./jobs/reminderJob').startReminderJob();
     // bank transfers: ask SePay for new incoming money (works on localhost, needs SEPAY_API_TOKEN)
     require('./jobs/sepayPollJob').startSepayPollJob();
+    // consulting rooms: call the next patient in by themselves when their slot starts (every 15 s)
+    require('./jobs/autoCallJob').startAutoCallJob();
 });
