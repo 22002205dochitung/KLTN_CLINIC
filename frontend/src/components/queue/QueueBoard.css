@@ -661,3 +661,7 @@ body.is-queue-board .install-banner {
 .qb-card.qb-desk .qb-doctor { background: #7c4a08; }
 .qb-card.qb-desk .qb-room { background: #fcd34d; color: #451a03; }
 .qb-card.qb-desk .qb-room b { font-size: 22px; }
+
+/* ===== Màn hình quầy tiếp nhận BHYT (?page=desk-board): one big desk card, no "vừa gọi" column ===== */
+.qb-body.is-single { grid-template-columns: minmax(0, 1fr); }
+.qb-grid.is-desk .qb-number { font-size: clamp(90px, 18vh, 200px); }

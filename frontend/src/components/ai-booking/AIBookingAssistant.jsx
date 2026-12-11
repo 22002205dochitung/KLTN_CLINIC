@@ -16,7 +16,7 @@ import './AIBookingAssistant.css';
 import Icon from '../common/Icon';
 const STORE_KEY = 'ai_booking_chat_v1';
 const INSURANCE_REGEX = /^[A-Z]{2}[1-5]\d{12}$/;
-const HIDDEN_PAGES = ['queue-board'];
+const HIDDEN_PAGES = ['queue-board', 'desk-board'];
 const STAFF = ['doctor', 'receptionist', 'admin'];
 const EDITABLE = [
   ['departmentId', 'Chuyên khoa'], ['examType', 'BHYT / dịch vụ'], ['date', 'Ngày'],

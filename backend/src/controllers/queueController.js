@@ -262,8 +262,13 @@ const checkinAnnounceText = (result, number, room) => {
   const where = room ? `trước phòng khám số ${room}` : 'trước phòng khám';
   if (result === 'ok') return `Đăng ký khám thành công. ${n}Mời bạn đến ngồi chờ ${where}, bác sĩ sẽ gọi số.`;
   if (result === 'already') return `Bạn đã đăng ký khám rồi. ${n}Mời bạn ngồi chờ ${where}.`;
+  // scan accepted, the desk has one more step before registering
+  if (result === 'verify') return 'Đã nhận mã lịch hẹn khám bảo hiểm y tế. Vui lòng đưa thẻ bảo hiểm y tế và giấy tờ tùy thân để lễ tân xác minh.';
+  if (result === 'late') return 'Lịch hẹn đã quá giờ khám. Vui lòng chờ lễ tân đổi sang giờ khám khác.';
+  if (result === 'unpaid') return 'Lịch hẹn chưa thanh toán. Vui lòng thanh toán tại quầy thu ngân.';
   return 'Quét mã không thành công. Vui lòng quét lại.';
 };
+const CHECKIN_RESULTS = ['ok', 'already', 'fail', 'verify', 'late', 'unpaid'];
 
 const callError = (status, code, message) => Object.assign(new Error(message), { status, code });
 const ensureNoCurrent = (g) => {
@@ -745,7 +750,7 @@ class QueueController {
       if (!ttsService.isConfigured()) {
         return res.status(503).json({ success: false, error: { code: 'TTS_NOT_CONFIGURED', message: 'Chưa cấu hình giọng đọc FPT.AI (FPT_TTS_API_KEY)' } });
       }
-      const result = ['ok', 'already', 'fail'].includes(req.query.result) ? req.query.result : 'fail';
+      const result = CHECKIN_RESULTS.includes(req.query.result) ? req.query.result : 'fail';
       const number = parseInt(req.query.number, 10);
       const room = /^[A-Za-z0-9-]{1,10}$/.test(String(req.query.room || '')) ? String(req.query.room) : '';
       const text = checkinAnnounceText(result, number > 0 && number < 1000 ? number : null, room);
@@ -1137,13 +1142,14 @@ class QueueController {
    *   call      - call a given waiting / absent number now
    *   recall    - announce a called number again
    *   absent    - the called patient is not at the desk: "lỡ lượt"
+   *   uncall    - "Hủy gọi": called by mistake, back to the waiting list (the lobby TV stops reading it out)
    *   restore   - an absent patient came back: back to the waiting list (original place)
    * Verifying the card and registering (check-in) takes the number off this queue and gives the exam number.
    */
   async deskAction(req, res) {
     try {
       const action = req.params.action;
-      if (!['call-next', 'call', 'recall', 'absent', 'restore'].includes(action)) {
+      if (!['call-next', 'call', 'recall', 'absent', 'uncall', 'restore'].includes(action)) {
         return res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Yêu cầu không hợp lệ' } });
       }
       const q = await loadDeskQueue();
@@ -1204,6 +1210,15 @@ class QueueController {
         if (t.state !== 'called') return wrongState('Chỉ đánh dấu vắng mặt được số đang được gọi.');
         await db.pool.execute('UPDATE appointments SET reception_skipped_at = NOW() WHERE id = ?', [t.id]);
         return reply(t, `Số ${pad2(t.number)} – ${t.patient_name} vắng mặt, đã chuyển sang danh sách lỡ lượt`);
+      }
+      if (action === 'uncall') {
+        if (t.state !== 'called') return wrongState('Chỉ hủy gọi được số đang được gọi.');
+        await db.pool.execute(
+          `UPDATE appointments SET reception_called_at = NULL, reception_call_count = GREATEST(reception_call_count - 1, 0)
+           WHERE id = ? AND reception_skipped_at IS NULL`,
+          [t.id]
+        );
+        return reply(t, `Đã hủy gọi số ${pad2(t.number)} – ${t.patient_name}, số trở lại hàng chờ`);
       }
       if (t.state !== 'missed') return wrongState('Chỉ đưa lại hàng chờ được số đang ở danh sách lỡ lượt.');
       await db.pool.execute('UPDATE appointments SET reception_skipped_at = NULL, reception_called_at = NULL WHERE id = ?', [t.id]);

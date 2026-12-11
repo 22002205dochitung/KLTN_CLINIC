@@ -106,7 +106,8 @@ const QRScanner = () => {
     const onVisibility = () => {
       if (document.hidden) { setScanning(false); stopAllCameraStreams(); }
     };
-    const onLeave = () => stopAllCameraStreams();
+    // closing / leaving the tab: camera off and stop talking at once
+    const onLeave = () => { stopAllCameraStreams(); stopCheckinSound(); };
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pagehide', onLeave);
     return () => {
@@ -156,6 +157,8 @@ const QRScanner = () => {
         setManualCode('');
         setScanning(false);
         setIssue({ code: e.code, message: e.message, details: e.details || {}, token: qrCode });
+        // the scan was read: say so (and what comes next) like any other scan
+        if (soundRef.current) playCheckinFeedback(e.code === 'LATE_EXPIRED' ? 'late' : 'verify');
         return false;
       }
       if (e?.code === 'ALREADY_CHECKED_IN') {
@@ -164,7 +167,7 @@ const QRScanner = () => {
         let reason = e?.message || err.response?.data?.message;
         if (!err.response) reason = 'Không kết nối được máy chủ. Kiểm tra mạng rồi quét lại.';
         else if (err.response.status === 401) reason = 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
-        next = { kind: 'fail', reason: reason || 'Mã không hợp lệ.', appointment: e?.details || null };
+        next = { kind: 'fail', reason: reason || 'Mã không hợp lệ.', appointment: e?.details || null, sound: e?.code === 'PAYMENT_REQUIRED' ? 'unpaid' : null };
       }
     }
     lastCode.current = { code: qrCode, at: Date.now() };
@@ -182,7 +185,7 @@ const QRScanner = () => {
       }, ...h].slice(0, 8));
     }
     if (soundRef.current) {
-      playCheckinFeedback(next.kind, { number: next.queue?.ticket_number, room: next.queue?.room });
+      playCheckinFeedback(next.sound || next.kind, { number: next.queue?.ticket_number, room: next.queue?.room });
     }
     return next.kind !== 'fail';
   }, []);
@@ -199,6 +202,7 @@ const QRScanner = () => {
 
   // "Đóng": close the result and leave the camera off (the desk presses "Bật Camera" when ready)
   const closeResult = useCallback(() => {
+    stopCheckinSound(); // closed: stop the announcement right away
     setFeedback(null);
     setSecondsLeft(0);
     setError('');
@@ -377,10 +381,10 @@ const QRScanner = () => {
           >
             {sound ? <><Icon name="volume" size="1em" className="ic-inline" /> Âm thanh: Bật</> : <><Icon name="volumeOff" size="1em" className="ic-inline" /> Âm thanh: Tắt</>}
           </button>
-          <p>Khám BHYT: gọi số tiếp nhận → quét mã QR của bệnh nhân (camera bên trái) → xác minh thẻ → đăng ký khám, hệ thống cấp số khám và phòng. Khám dịch vụ đã thanh toán không cần qua quầy (quét chỉ để báo đã có mặt).</p>
+          <p>Khám BHYT: gọi số tiếp nhận → quét mã QR của bệnh nhân (khung quét ở giữa) → xác minh thẻ → đăng ký khám, hệ thống cấp số khám và phòng. Khám dịch vụ đã thanh toán không cần qua quầy (quét chỉ để báo đã có mặt).</p>
         </div>
 
-        {/* Camera + manual code on the left, BHYT reception-desk queue on the right: both in view at once */}
+        {/* Camera + manual code in the middle of the page, the BHYT reception-desk queue right below */}
         <div className="ck-top">
         <div className="ck-scan-col" id="ck-scan">
         {/* Camera Scanner */}
@@ -489,7 +493,7 @@ const QRScanner = () => {
         <CheckinActionPanel
           issue={issue}
           onCheckIn={async (token) => { setIssue(null); await handleCheckIn(token); }}
-          onClose={(message) => { setIssue(null); setNotice(message || ''); setScanning(true); }}
+          onClose={(message) => { stopCheckinSound(); setIssue(null); setNotice(message || ''); setScanning(true); }}
         />
       )}
 
@@ -534,7 +538,7 @@ const QRScanner = () => {
               </>
             )}
 
-            <button type="button" className="ck-result-btn" onClick={nextPatient} autoFocus>
+            <button type="button" className="ck-result-btn" onClick={() => { stopCheckinSound(); nextPatient(); }} autoFocus>
               {fb.kind === 'fail' ? '↻ Quét lại' : 'Quét người tiếp theo'} ({secondsLeft}s)
             </button>
             <button type="button" className="ck-result-close" onClick={closeResult}>Đóng</button>

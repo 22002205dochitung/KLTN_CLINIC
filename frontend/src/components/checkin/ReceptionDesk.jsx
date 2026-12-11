@@ -94,6 +94,7 @@ const ReceptionDesk = ({ onVerify, onScan, refreshKey = 0 }) => {
                   Xác minh &amp; đăng ký
                 </button>
                 <button type="button" className="rd-btn" onClick={() => act('recall', t.appointment_id)} disabled={Boolean(busy)}>Gọi lại</button>
+                <button type="button" className="rd-btn" onClick={() => act('uncall', t.appointment_id)} disabled={Boolean(busy)} title="Gọi nhầm: ngắt tiếng gọi trên màn hình, số trở lại hàng chờ">Hủy gọi</button>
                 <button type="button" className="rd-btn is-warn" onClick={() => act('absent', t.appointment_id)} disabled={Boolean(busy)}>Vắng mặt</button>
               </>
             )))}

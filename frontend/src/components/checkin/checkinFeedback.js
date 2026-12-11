@@ -12,6 +12,10 @@ export const announceText = (result, number, room) => {
   const where = room ? `trước phòng khám số ${room}` : 'trước phòng khám';
   if (result === 'ok') return `Đăng ký khám thành công. ${n}Mời bạn đến ngồi chờ ${where}, bác sĩ sẽ gọi số.`;
   if (result === 'already') return `Bạn đã đăng ký khám rồi. ${n}Mời bạn ngồi chờ ${where}.`;
+  // scan accepted, the desk has one more step before registering
+  if (result === 'verify') return 'Đã nhận mã lịch hẹn khám bảo hiểm y tế. Vui lòng đưa thẻ bảo hiểm y tế và giấy tờ tùy thân để lễ tân xác minh.';
+  if (result === 'late') return 'Lịch hẹn đã quá giờ khám. Vui lòng chờ lễ tân đổi sang giờ khám khác.';
+  if (result === 'unpaid') return 'Lịch hẹn chưa thanh toán. Vui lòng thanh toán tại quầy thu ngân.';
   return 'Quét mã không thành công. Vui lòng quét lại.';
 };
 
@@ -28,12 +32,12 @@ const audioCtx = () => {
   }
 };
 
-/** ok/already: bright rising "ting-ting"; fail: two low buzzes */
+/** ok/already/verify: bright rising "ting-ting"; fail/late/unpaid: two low buzzes */
 const playTone = (result) => {
   const c = audioCtx();
   if (!c) return;
   const now = c.currentTime;
-  const notes = result === 'fail'
+  const notes = ['fail', 'late', 'unpaid'].includes(result)
     ? [[220, 0, 0.22, 'square'], [196, 0.3, 0.32, 'square']]
     : [[784, 0, 0.18, 'sine'], [1175, 0.16, 0.35, 'sine']];
   notes.forEach(([freq, at, len, type]) => {
@@ -70,26 +74,32 @@ export const prepareCheckinSound = () => {
   loadVoices();
 };
 
-/** Stop whatever is being said (e.g. the next patient scans before the sentence ends) */
+// bumped by every new announcement and by stop: a sentence still waiting to start is dropped
+let generation = 0;
+
+/** Stop whatever is being said (next scan, "Đóng" / "Hủy" pressed, tab closed) */
 export const stopCheckinSound = () => {
+  generation += 1;
   try { window.speechSynthesis?.cancel(); } catch (e) { /* ignore */ }
-  if (player) { player.pause(); player.onerror = null; }
+  if (player) { player.onerror = null; player.pause(); }
 };
 
-/** Tone + spoken result. result = 'ok' | 'already' | 'fail' */
+/** Tone + spoken result. result = 'ok' | 'already' | 'fail' | 'verify' (BHYT card to check) | 'late' | 'unpaid' */
 export const playCheckinFeedback = async (result, { number, room } = {}) => {
   stopCheckinSound();
+  const mine = generation;
   playTone(result);
   const text = announceText(result, number, room);
   const mode = await loadVoiceMode();
   setTimeout(() => {
+    if (mine !== generation) return; // closed / replaced meanwhile
     if (mode !== 'fpt') { speakBrowser(text); return; }
     const params = new URLSearchParams({ result });
     if (number) params.set('number', String(number));
     if (room) params.set('room', String(room));
     player = player || new Audio();
     let fellBack = false;
-    const fallback = () => { if (!fellBack) { fellBack = true; speakBrowser(text); } };
+    const fallback = () => { if (!fellBack && mine === generation) { fellBack = true; speakBrowser(text); } };
     player.onerror = fallback;
     player.src = `${API_BASE}/queue/checkin-audio?${params.toString()}`;
     player.defaultPlaybackRate = getSavedRate();

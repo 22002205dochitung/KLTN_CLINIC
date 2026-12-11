@@ -210,10 +210,15 @@ function AppContent() {
             label: 'Quản lý hàng đợi',
             roles: ['receptionist', 'admin']
           });
-          // Lobby screen with the queue (open it on the TV in the waiting room)
+          // Lobby screens (open them on the TVs): consulting rooms, and the BHYT reception desk on its own
           roleBasedItems.push({
             id: 'queue-board',
-            label: 'Màn hình hàng đợi',
+            label: 'Màn hình chờ khám',
+            roles: ['receptionist', 'admin']
+          });
+          roleBasedItems.push({
+            id: 'desk-board',
+            label: 'Màn hình quầy BHYT',
             roles: ['receptionist', 'admin']
           });
         }
@@ -399,9 +404,19 @@ function AppContent() {
     return <div className="app" style={{ minHeight: '60vh', display: 'grid', placeItems: 'center', color: '#64748b' }}>Đang tải…</div>;
   }
 
-  // Lobby queue screen: full page without the app chrome; public so a TV needs no login
-  if (currentPage === 'queue-board') {
-    return <QueueBoard mine={user?.role === 'doctor'} canManage={['receptionist', 'admin'].includes(user?.role)} onExit={user ? () => { setCurrentPage('dashboard'); setNavNonce((n) => n + 1); } : null} />;
+  // Lobby queue screens: full page without the app chrome; public so a TV needs no login.
+  // queue-board = phòng khám (khám dịch vụ + BHYT đã đăng ký), desk-board = quầy tiếp nhận BHYT
+  if (currentPage === 'queue-board' || currentPage === 'desk-board') {
+    const desk = currentPage === 'desk-board';
+    return (
+      <QueueBoard
+        key={currentPage}
+        view={desk ? 'desk' : 'rooms'}
+        mine={!desk && user?.role === 'doctor'}
+        canManage={['receptionist', 'admin'].includes(user?.role)}
+        onExit={user ? () => { setCurrentPage('dashboard'); setNavNonce((n) => n + 1); } : null}
+      />
+    );
   }
 
   // Render different pages with role-based access control

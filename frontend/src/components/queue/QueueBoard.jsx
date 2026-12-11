@@ -50,8 +50,13 @@ const playChime = (ctx) => {
  * QueueBoard - lobby screen (TV), hospital style. Public (no login).
  * When a doctor presses "Gọi số" (or "Gọi lại") the number is shown full screen with the room,
  * a chime plays and the call is read out twice in Vietnamese (after "Bật loa" was pressed once).
+ * view: 'rooms' = màn hình chờ khám (the consulting rooms: khám dịch vụ + BHYT đã đăng ký),
+ *       'desk'  = màn hình quầy tiếp nhận BHYT, 'all' = both on one screen.
+ * A call that is withdrawn while it is being read out (hủy gọi, vắng mặt, lịch bị hủy…) is cut off at once.
  */
-const QueueBoard = ({ onExit, mine = false, canManage = false }) => {
+const QueueBoard = ({ onExit, mine = false, canManage = false, view = 'rooms' }) => {
+  const showDesk = !mine && view !== 'rooms';
+  const showRooms = mine || view !== 'desk';
   // receptionist / admin: tap a "lỡ lượt" number to call that patient into the room again
   const [deskMsg, setDeskMsg] = useState(null);
   const callMissed = async (d, t) => {
@@ -124,11 +129,23 @@ const QueueBoard = ({ onExit, mine = false, canManage = false }) => {
   useEffect(() => {
     let cancelled = false;
     let hideTimer = null;
+    let speakTimer = null;   // the voice starts a moment after the chime
+    let replayTimer = null;  // FPT.AI audio is played twice
+    let shown = null;        // the call on screen now
 
     // browser voice: waits for the voice list, female Vietnamese voice (or the one picked below)
     const speak = (text) => {
       if (!soundRef.current) return;
       speakVi(text, { pitch: 1.1 });
+    };
+
+    // stop reading the current call out (it was withdrawn, or the screen is closing)
+    const stopVoice = () => {
+      clearTimeout(speakTimer);
+      clearTimeout(replayTimer);
+      try { window.speechSynthesis?.cancel(); } catch (e) { /* no speech */ }
+      const audio = player.current;
+      if (audio) { audio.onended = null; audio.onerror = null; audio.pause(); }
     };
 
     // FPT.AI voice from the server, played twice; any failure falls back to the browser voice
@@ -144,7 +161,7 @@ const QueueBoard = ({ onExit, mine = false, canManage = false }) => {
       const fallback = () => { if (played === 0) { speak(call.announce); speak(call.announce); } };
       audio.onended = () => {
         played += 1;
-        if (played < 2) setTimeout(() => audio.play().catch(() => {}), 350);
+        if (played < 2) replayTimer = setTimeout(() => audio.play().catch(() => {}), 350);
       };
       audio.onerror = fallback;
       audio.src = call.desk
@@ -159,6 +176,7 @@ const QueueBoard = ({ onExit, mine = false, canManage = false }) => {
     const showNext = () => {
       if (cancelled) return;
       const call = pending.current.shift();
+      shown = call || null;
       if (!call) {
         showing.current = false;
         setCalling(null);
@@ -170,7 +188,7 @@ const QueueBoard = ({ onExit, mine = false, canManage = false }) => {
         playChime(audioCtx.current);
         const who = call.speak_name ? `, ${call.speak_name}` : '';
         const text = call.announce || `${call.recall ? 'Kính mời lại' : 'Kính mời'} bệnh nhân số ${call.number}${who}, vào phòng khám số ${call.room}`;
-        setTimeout(() => announce({ ...call, announce: text }), 950);
+        speakTimer = setTimeout(() => announce({ ...call, announce: text }), 950);
       }
       hideTimer = setTimeout(showNext, CALL_SHOW_MS);
     };
@@ -194,9 +212,21 @@ const QueueBoard = ({ onExit, mine = false, canManage = false }) => {
 
           const current = {};
           list.forEach((d) => { current[d.doctor_id] = d.serving ? `${d.serving.number}|${d.serving.called_at}` : null; });
+          const deskKeys = new Set((desk?.called || []).map((c) => `desk|${c.number}|${c.called_at}`));
+          // is this call still on? (not hủy gọi / vắng mặt / lịch hủy / already registered since)
+          const stillOn = (c) => (c.desk ? deskKeys.has(c.key) : Boolean(current[c.doctor_id]) && `${c.doctor_id}|${current[c.doctor_id]}` === c.key);
+          if (lastCalls.current) {
+            pending.current = pending.current.filter(stillOn);
+            if (shown && !stillOn(shown)) {
+              // withdrawn while on screen: cut the voice, go to the next call (or back to the board)
+              stopVoice();
+              clearTimeout(hideTimer);
+              showNext();
+            }
+          }
           // announce new calls / recalls (not the ones already on screen when the TV was opened)
           if (lastCalls.current) {
-            list.forEach((d) => {
+            if (showRooms) list.forEach((d) => {
               const key = current[d.doctor_id];
               if (key && lastCalls.current[d.doctor_id] !== key) {
                 pending.current.push({
@@ -213,7 +243,7 @@ const QueueBoard = ({ onExit, mine = false, canManage = false }) => {
               }
             });
             // calls to the BHYT reception desk (several desks may call at once)
-            (desk?.called || []).forEach((c) => {
+            if (showDesk) (desk?.called || []).forEach((c) => {
               const key = `${c.number}|${c.called_at}`;
               if (lastDesk.current && !lastDesk.current.has(key)) {
                 pending.current.push({
@@ -241,8 +271,19 @@ const QueueBoard = ({ onExit, mine = false, canManage = false }) => {
 
     load();
     const t = setInterval(load, POLL_MS);
-    return () => { cancelled = true; clearInterval(t); clearTimeout(hideTimer); };
-  }, [mine]);
+    // closing the tab / leaving the page: silence at once
+    const onLeave = () => stopVoice();
+    window.addEventListener('pagehide', onLeave);
+    return () => {
+      cancelled = true;
+      clearInterval(t);
+      clearTimeout(hideTimer);
+      window.removeEventListener('pagehide', onLeave);
+      stopVoice();
+      pending.current = [];
+      showing.current = false;
+    };
+  }, [mine, showDesk, showRooms]);
 
   const goFullscreen = () => {
     if (document.fullscreenElement) document.exitFullscreen?.();
@@ -300,7 +341,7 @@ const QueueBoard = ({ onExit, mine = false, canManage = false }) => {
           <img src={`${process.env.PUBLIC_URL}/icons/icon-192.png`} alt="" width="56" height="56" />
           <div>
             <div className="qb-title">THCT CLINIC</div>
-            <div className="qb-sub">{mine ? 'Màn hình phòng khám' : 'Hệ thống gọi số khám bệnh'}</div>
+            <div className="qb-sub">{mine ? 'Màn hình phòng khám' : view === 'desk' ? 'Quầy tiếp nhận BHYT – gọi số xác minh thẻ' : view === 'rooms' ? 'Màn hình chờ khám – gọi số vào phòng' : 'Hệ thống gọi số khám bệnh'}</div>
           </div>
         </div>
         <div className="qb-clock" aria-live="off">
@@ -346,16 +387,22 @@ const QueueBoard = ({ onExit, mine = false, canManage = false }) => {
         </div>
       )}
 
-      <div className="qb-body">
-        {doctors.length === 0 && !mine && !(reception && (reception.called.length || reception.waiting_count || reception.missed.length)) ? (
+      <div className={`qb-body ${view === 'desk' && !mine ? 'is-single' : ''}`}>
+        {!mine && view === 'rooms' && doctors.length === 0 ? (
+          <div className="qb-empty">
+            <div className="qb-empty-icon"><Icon name="hospital" size="1em" className="ic-inline" /></div>
+            <div>Chưa có bệnh nhân chờ khám</div>
+            <small>Khám dịch vụ: thanh toán xong có số thứ tự khám · Khám BHYT: có số khám sau khi lễ tân xác minh thẻ</small>
+          </div>
+        ) : !mine && view === 'all' && doctors.length === 0 && !(reception && (reception.called.length || reception.waiting_count || reception.missed.length)) ? (
           <div className="qb-empty">
             <div className="qb-empty-icon"><Icon name="hospital" size="1em" className="ic-inline" /></div>
             <div>Chưa có bệnh nhân check-in hôm nay</div>
             <small>Khám dịch vụ: thanh toán xong có số thứ tự khám · Khám BHYT: chờ gọi số ở quầy tiếp nhận</small>
           </div>
         ) : (
-          <main className={`qb-grid ${mine ? 'is-room' : ''}`}>
-            {!mine && reception && (reception.called.length > 0 || reception.waiting_count > 0 || reception.missed.length > 0) && (
+          <main className={`qb-grid ${mine || view === 'desk' ? 'is-room' : ''} ${view === 'desk' && !mine ? 'is-desk' : ''}`}>
+            {showDesk && reception && (view === 'desk' || reception.called.length > 0 || reception.waiting_count > 0 || reception.missed.length > 0) && (
               <section className={`qb-card qb-desk ${calling && calling.desk ? 'is-flash' : ''}`} aria-label="Quầy tiếp nhận BHYT">
                 <div className="qb-doctor">
                   <div className="qb-room">QUẦY<b>BHYT</b></div>
@@ -406,7 +453,7 @@ const QueueBoard = ({ onExit, mine = false, canManage = false }) => {
                 </footer>
               </section>
             )}
-            {doctors.map((d) => (
+            {showRooms && doctors.map((d) => (
               <section
                 key={d.doctor_id}
                 className={`qb-card ${calling && calling.key.startsWith(`${d.doctor_id}|`) ? 'is-flash' : ''}`}
@@ -464,6 +511,7 @@ const QueueBoard = ({ onExit, mine = false, canManage = false }) => {
           </main>
         )}
 
+        {(mine || view !== 'desk') && (
         <aside className="qb-recent" aria-label="Số vừa gọi">
           <div className="qb-recent-title">VỪA GỌI</div>
           {recent.length === 0 ? (
@@ -480,10 +528,15 @@ const QueueBoard = ({ onExit, mine = false, canManage = false }) => {
             </ul>
           )}
         </aside>
+        )}
       </div>
 
       <div className="qb-ticker">
-        Khám dịch vụ: đến thẳng phòng khám chờ gọi số · Khám BHYT: chờ gọi số tiếp nhận tại quầy · Nếu lỡ lượt, vui lòng báo bác sĩ hoặc quầy lễ tân để được gọi lại
+        {view === 'desk' && !mine
+          ? 'Khám BHYT: chờ gọi số tiếp nhận, mang thẻ BHYT (hoặc CCCD gắn chip) và mã QR đến quầy · Lễ tân xác minh thẻ rồi cấp số khám và phòng khám · Nếu lỡ lượt, vui lòng báo quầy lễ tân để được gọi lại'
+          : view === 'rooms' || mine
+            ? 'Khám dịch vụ đã thanh toán: đến thẳng phòng khám chờ gọi số · Khám BHYT: chờ gọi số khám sau khi lễ tân xác minh thẻ · Nếu lỡ lượt, vui lòng báo bác sĩ hoặc quầy lễ tân để được gọi lại'
+            : 'Khám dịch vụ: đến thẳng phòng khám chờ gọi số · Khám BHYT: chờ gọi số tiếp nhận tại quầy · Nếu lỡ lượt, vui lòng báo bác sĩ hoặc quầy lễ tân để được gọi lại'}
       </div>
 
       {calling && (
