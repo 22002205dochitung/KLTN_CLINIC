@@ -377,13 +377,12 @@ const QRScanner = () => {
           >
             {sound ? <><Icon name="volume" size="1em" className="ic-inline" /> Âm thanh: Bật</> : <><Icon name="volumeOff" size="1em" className="ic-inline" /> Âm thanh: Tắt</>}
           </button>
-          <p>Khám BHYT: gọi số tiếp nhận, quét mã QR, xác minh thẻ rồi đăng ký khám – hệ thống cấp số khám và phòng. Khám dịch vụ đã thanh toán không cần qua quầy (quét chỉ để báo đã có mặt).</p>
+          <p>Khám BHYT: gọi số tiếp nhận → quét mã QR của bệnh nhân (camera bên trái) → xác minh thẻ → đăng ký khám, hệ thống cấp số khám và phòng. Khám dịch vụ đã thanh toán không cần qua quầy (quét chỉ để báo đã có mặt).</p>
         </div>
 
-        <div className="rd-wrap">
-          <ReceptionDesk refreshKey={deskReload} onVerify={(code) => { setScanning(false); handleCheckIn(code); }} />
-        </div>
-
+        {/* Camera + manual code on the left, BHYT reception-desk queue on the right: both in view at once */}
+        <div className="ck-top">
+        <div className="ck-scan-col" id="ck-scan">
         {/* Camera Scanner */}
         <div className="scanner-section">
           {loading ? (
@@ -432,6 +431,21 @@ const QRScanner = () => {
               </button>
             </div>
           </form>
+        </div>
+        </div>
+
+        <div className="rd-wrap">
+          <ReceptionDesk
+            refreshKey={deskReload}
+            onVerify={(code) => { setScanning(false); handleCheckIn(code); }}
+            onScan={() => {
+              setError('');
+              setScanning(true);
+              const el = document.getElementById('ck-scan');
+              if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }}
+          />
+        </div>
         </div>
 
         {/* No phone / no QR: find the booking by CCCD, phone, name, booking code */}

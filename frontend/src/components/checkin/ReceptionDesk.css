@@ -28,6 +28,12 @@
   margin-left: auto;
 }
 
+/* a global .btn-primary { width: 100% } (AuthForms.css) would stretch it across the panel */
+.rd .rd-next {
+  width: auto;
+  flex: 0 0 auto;
+}
+
 .rd-help {
   margin: 8px 0 10px;
   color: #78350f;
@@ -144,7 +150,7 @@
 }
 
 @media (max-width: 560px) {
-  .rd-next { width: 100%; margin-left: 0; }
+  .rd .rd-next { width: 100%; margin-left: 0; }
   .rd-row { grid-template-columns: auto 1fr; }
   .rd-actions { grid-column: 1 / -1; justify-content: flex-start; }
 }

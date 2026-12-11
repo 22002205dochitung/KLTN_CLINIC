@@ -981,6 +981,33 @@
 .ck-card-check.is-err { background: #fee2e2; color: #991b1b; }
 .ck-action-hint.is-info { padding: 8px 12px; border-radius: 8px; background: #fef3c7; color: #92400e; font-weight: 600; }
 
-/* BHYT reception desk queue, above the camera */
-.rd-wrap { padding: 18px 18px 0; }
-@media (max-width: 560px) { .rd-wrap { padding: 12px 12px 0; } }
+/* Top row: camera + manual code (left) beside the BHYT reception-desk queue (right) */
+.app .scanner-card > .ck-top {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+}
+.ck-top {
+  display: grid;
+  grid-template-columns: minmax(300px, 420px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  margin-bottom: 16px;
+}
+.ck-scan-col {
+  overflow: hidden;
+  border: 1px solid var(--line, #e2e8f0);
+  border-radius: var(--radius, 12px);
+  background: var(--surface, #fff);
+}
+.ck-scan-col .scanner-section { min-height: 0; padding: 18px; }
+.ck-scan-col .scanner-placeholder { padding: 18px 8px; }
+.ck-scan-col .scanner-icon { margin-bottom: 10px; font-size: 56px; }
+.ck-scan-col .scanner-placeholder p { margin-bottom: 14px; }
+.ck-scan-col .manual-input-section { padding: 16px 18px 18px; border-top: 1px solid var(--line, #e2e8f0); }
+.ck-scan-col .manual-input-section h3 { margin-bottom: 12px; font-size: 16px; }
+.ck-top .rd-wrap { padding: 0; }
+.ck-top .rd { margin: 0; }
+@media (max-width: 1000px) {
+  .ck-top { grid-template-columns: minmax(0, 1fr); }
+}
