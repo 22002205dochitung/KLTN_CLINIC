@@ -222,7 +222,7 @@ const QRScanner = () => {
   useEffect(() => {
     if (!feedback) return undefined;
     const onKey = (e) => {
-      if (['Enter', ' ', 'Escape'].includes(e.key)) { e.preventDefault(); nextPatient(); }
+      if (['Enter', ' ', 'Escape'].includes(e.key)) { e.preventDefault(); stopCheckinSound(); nextPatient(); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

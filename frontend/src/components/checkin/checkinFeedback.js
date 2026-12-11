@@ -55,8 +55,16 @@ const playTone = (result) => {
   });
 };
 
-// Same female voice as the lobby screen (waits for the voice list; uses the voice picked there)
-const speakBrowser = (text) => speakVi(text, { cancel: true });
+// Same female voice as the lobby screen (waits for the voice list; uses the voice picked there).
+// `mine` = the announcement's generation: nothing is said if "Đóng" was pressed while the voices loaded.
+const speakBrowser = async (text, mine) => {
+  await loadVoices();
+  if (mine !== generation) return;
+  speakVi(text, { cancel: true });
+};
+
+// bumped by every new announcement and by stop: a sentence still waiting to start is dropped
+let generation = 0;
 
 let voiceMode = null; // 'fpt' | 'browser'
 let player = null;
@@ -74,8 +82,6 @@ export const prepareCheckinSound = () => {
   loadVoices();
 };
 
-// bumped by every new announcement and by stop: a sentence still waiting to start is dropped
-let generation = 0;
 
 /** Stop whatever is being said (next scan, "Đóng" / "Hủy" pressed, tab closed) */
 export const stopCheckinSound = () => {
@@ -93,13 +99,13 @@ export const playCheckinFeedback = async (result, { number, room } = {}) => {
   const mode = await loadVoiceMode();
   setTimeout(() => {
     if (mine !== generation) return; // closed / replaced meanwhile
-    if (mode !== 'fpt') { speakBrowser(text); return; }
+    if (mode !== 'fpt') { speakBrowser(text, mine); return; }
     const params = new URLSearchParams({ result });
     if (number) params.set('number', String(number));
     if (room) params.set('room', String(room));
     player = player || new Audio();
     let fellBack = false;
-    const fallback = () => { if (!fellBack && mine === generation) { fellBack = true; speakBrowser(text); } };
+    const fallback = () => { if (!fellBack && mine === generation) { fellBack = true; speakBrowser(text, mine); } };
     player.onerror = fallback;
     player.src = `${API_BASE}/queue/checkin-audio?${params.toString()}`;
     player.defaultPlaybackRate = getSavedRate();
