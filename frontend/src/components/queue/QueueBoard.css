@@ -665,3 +665,84 @@ body.is-queue-board .install-banner {
 /* ===== Màn hình quầy tiếp nhận BHYT (?page=desk-board): one big desk card, no "vừa gọi" column ===== */
 .qb-body.is-single { grid-template-columns: minmax(0, 1fr); }
 .qb-grid.is-desk .qb-number { font-size: clamp(90px, 18vh, 200px); }
+
+/* ===== Màn hình chờ khám của bệnh viện (lễ tân / admin): every patient on one line, scrolling up ===== */
+.qb.is-lobby { height: 100vh; min-height: 0; overflow: hidden; }
+.qb.is-lobby .qb-body { grid-template-rows: minmax(0, 1fr); overflow: hidden; }
+.qb-lobby { display: flex; flex-direction: column; gap: 12px; min-height: 0; padding: 14px 20px 12px; }
+
+.qb-now {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  border: 1px solid #6ba3d9;
+  border-radius: 14px;
+  background: #1f5a96;
+}
+.qb-now-title { flex: 0 0 auto; color: #8edfd4; font-size: 15px; font-weight: 800; letter-spacing: 1.5px; }
+.qb-now-list { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.qb-now-item { display: inline-flex; align-items: baseline; gap: 10px; padding: 5px 14px; border-radius: 10px; background: #108578; }
+.qb-now-item.is-flash { animation: qb-flash 0.9s ease-in-out 6; }
+.qb-now-room { color: #d9f5f0; font-size: 16px; font-weight: 700; }
+.qb-now-no { color: #fde047; font-size: 30px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.qb-now-name { font-size: 20px; font-weight: 700; }
+.qb-now-none { color: #dbeafe; font-size: 17px; }
+
+.qb-table {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid #6ba3d9;
+  border-radius: 14px;
+  background: #2563a8;
+}
+.qb-row {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 2.2fr) 84px minmax(0, 2.4fr) 92px 210px;
+  align-items: center;
+  gap: 12px;
+  padding: 3px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 19px;
+  line-height: 1.35;
+}
+.qb-row > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qb-row-head { background: #1f5a96; color: #8edfd4; font-size: 14px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; }
+.qb-row-no { color: #fde047; font-size: 23px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.qb-row-name { font-weight: 700; }
+.qb-row-room { font-weight: 800; }
+.qb-row-doc { color: #dbeafe; font-size: 16px; }
+.qb-row-slot { color: #dbeafe; font-variant-numeric: tabular-nums; }
+.qb-row-state { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; }
+.qb-scroll-copy .qb-row:nth-child(even) { background: rgba(255, 255, 255, 0.04); }
+.qb-row.is-serving, .qb-scroll-copy .qb-row.is-serving:nth-child(even) { background: #108578; }
+.qb-row.is-serving .qb-row-state { color: #fff; }
+.qb-row.is-waiting .qb-row-state { color: #8edfd4; }
+.qb-row.is-later { opacity: 0.75; }
+.qb-row.is-later .qb-row-state { color: #cbd5e1; }
+.qb-row.is-missed .qb-row-state { color: #fbbf24; }
+.qb-row-recall { padding: 2px 10px; border: 2px solid #fdba74; border-radius: 8px; background: #c2410c; color: #fff; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
+
+.qb-scroll { flex: 1; min-height: 0; overflow: hidden; }
+.qb-scroll-copy { padding-bottom: 12px; }
+.qb-scroll-track.is-moving { animation: qb-scroll-up linear infinite; }
+.qb-scroll:hover .qb-scroll-track { animation-play-state: paused; }
+@keyframes qb-scroll-up { from { transform: translateY(0); } to { transform: translateY(-50%); } }
+
+.qb-lobby-stats { display: flex; justify-content: flex-end; gap: 24px; color: #dbeafe; font-size: 16px; }
+.qb-lobby-stats b { color: #fff; font-size: 20px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .qb-scroll-track.is-moving { animation: none; }
+  .qb-scroll { overflow-y: auto; }
+}
+@media (max-width: 900px) {
+  .qb.is-lobby { height: auto; overflow: visible; }
+  .qb-now { flex-direction: column; align-items: flex-start; }
+  .qb-row { grid-template-columns: 56px minmax(0, 1fr) 56px 120px; gap: 8px; padding: 6px 10px; font-size: 16px; }
+  .qb-row-doc, .qb-row-slot { display: none; }
+  .qb-row-no { font-size: 20px; }
+}

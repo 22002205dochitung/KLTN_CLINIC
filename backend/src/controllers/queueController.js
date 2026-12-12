@@ -69,6 +69,25 @@ const boardPayload = (groups, desk = null) => {
     last_number: g.tickets.length ? Math.max(...g.tickets.map((t) => t.number)) : 0
   }));
 
+  // Lobby list: every patient of the hospital still to be seen today, one line each, in number order
+  // (serving = being called in, waiting = may be called now, later = slot not started yet, missed = lỡ lượt)
+  const patients = groups
+    .flatMap((g) => g.tickets
+      .filter((t) => t.state !== 'done')
+      .map((t) => ({
+        number: t.number,
+        name: String(t.patient_name || '').trim(),
+        room: g.room,
+        doctor_name: g.doctor_name,
+        department_name: g.department_name,
+        time_slot: t.time_slot || '',
+        exam_type: t.exam_type,
+        state: t.state === 'serving' || t.state === 'missed' ? t.state : t.ready ? 'waiting' : 'later',
+        ...(t.state === 'missed' ? { appointment_id: t.id, doctor_id: g.doctor_id } : {})
+      })))
+    .sort((a, b) => a.number - b.number || String(a.room || '').localeCompare(String(b.room || ''), 'vi', { numeric: true }));
+  const done_total = groups.reduce((sum, g) => sum + (g.done_count || 0), 0);
+
   const recent_calls = groups
     .flatMap((g) => g.tickets
       .filter((t) => t.called_at)
@@ -103,7 +122,7 @@ const boardPayload = (groups, desk = null) => {
     }
     : null;
 
-  return { generated_at: new Date().toISOString(), doctors, reception, recent_calls, voice: ttsService.isConfigured() ? 'fpt' : 'browser' };
+  return { generated_at: new Date().toISOString(), doctors, patients, done_total, reception, recent_calls, voice: ttsService.isConfigured() ? 'fpt' : 'browser' };
 };
 
 const roomOrder = (x, y) => String(x.room || '').localeCompare(String(y.room || ''), 'vi', { numeric: true })

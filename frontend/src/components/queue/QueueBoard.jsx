@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { API_BASE } from '../../config/api';
 import './QueueBoard.css';
@@ -47,16 +47,53 @@ const playChime = (ctx) => {
 };
 
 /**
+ * A list that scrolls up by itself, round and round, when it is taller than its box (lobby TV):
+ * the rows are drawn twice and the track moves up by one copy, so the loop has no jump.
+ */
+const ScrollList = ({ items, renderRow, secondsPerRow = 2.6 }) => {
+  const box = useRef(null);
+  const first = useRef(null);
+  const [overflow, setOverflow] = useState(false);
+  useLayoutEffect(() => {
+    const check = () => {
+      if (box.current && first.current) setOverflow(first.current.offsetHeight > box.current.clientHeight + 2);
+    };
+    check();
+    if (!window.ResizeObserver) return undefined;
+    const ro = new window.ResizeObserver(check);
+    ro.observe(box.current);
+    ro.observe(first.current);
+    return () => ro.disconnect();
+  }, [items]);
+  return (
+    <div className="qb-scroll" ref={box}>
+      <div
+        className={`qb-scroll-track ${overflow ? 'is-moving' : ''}`}
+        style={overflow ? { animationDuration: `${Math.max(12, Math.round(items.length * secondsPerRow))}s` } : undefined}
+      >
+        <div className="qb-scroll-copy" ref={first}>{items.map((it) => renderRow(it, 'a'))}</div>
+        {overflow && <div className="qb-scroll-copy" aria-hidden="true">{items.map((it) => renderRow(it, 'b'))}</div>}
+      </div>
+    </div>
+  );
+};
+
+const LOBBY_STATE = { serving: 'Đang mời vào khám', waiting: 'Đang chờ', later: 'Chờ đến giờ', missed: 'Lỡ lượt' };
+
+/**
  * QueueBoard - lobby screen (TV), hospital style. Public (no login).
  * When a doctor presses "Gọi số" (or "Gọi lại") the number is shown full screen with the room,
  * a chime plays and the call is read out twice in Vietnamese (after "Bật loa" was pressed once).
- * view: 'rooms' = màn hình chờ khám (the consulting rooms: khám dịch vụ + BHYT đã đăng ký),
+ * view: 'rooms' = màn hình chờ khám (the consulting rooms: khám dịch vụ + BHYT đã đăng ký) - on the lobby TV
+ *         a strip of the numbers being called in + every patient of the hospital, one line each, scrolling up,
  *       'desk'  = màn hình quầy tiếp nhận BHYT, 'all' = both on one screen.
  * A call that is withdrawn while it is being read out (hủy gọi, vắng mặt, lịch bị hủy…) is cut off at once.
  */
 const QueueBoard = ({ onExit, mine = false, canManage = false, view = 'rooms' }) => {
   const showDesk = !mine && view !== 'rooms';
   const showRooms = mine || view !== 'desk';
+  // lobby TV of the whole hospital (receptionist / admin / public): one scrolling line per patient
+  const lobby = !mine && view === 'rooms';
   // receptionist / admin: tap a "lỡ lượt" number to call that patient into the room again
   const [deskMsg, setDeskMsg] = useState(null);
   const callMissed = async (d, t) => {
@@ -72,6 +109,8 @@ const QueueBoard = ({ onExit, mine = false, canManage = false, view = 'rooms' })
   const [doctors, setDoctors] = useState([]);
   const [reception, setReception] = useState(null); // BHYT reception desk (lobby board only)
   const [recent, setRecent] = useState([]);
+  const [patients, setPatients] = useState([]);   // lobby list: everyone still to be seen today
+  const [doneTotal, setDoneTotal] = useState(0);
   const [error, setError] = useState('');
   const [now, setNow] = useState(new Date());
   const [sound, setSound] = useState(readSoundPref);
@@ -206,6 +245,8 @@ const QueueBoard = ({ onExit, mine = false, canManage = false, view = 'rooms' })
           const desk = res.data?.data?.reception || null;
           setReception(desk);
           setRecent(res.data?.data?.recent_calls || []);
+          setPatients(res.data?.data?.patients || []);
+          setDoneTotal(Number(res.data?.data?.done_total) || 0);
           voiceMode.current = res.data?.data?.voice === 'fpt' ? 'fpt' : 'browser';
           setServerVoice(voiceMode.current);
           setError('');
@@ -335,7 +376,7 @@ const QueueBoard = ({ onExit, mine = false, canManage = false, view = 'rooms' })
   const days = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'];
 
   return (
-    <div className="qb">
+    <div className={`qb ${lobby ? 'is-lobby' : ''}`}>
       <header className="qb-head">
         <div className="qb-brand">
           <img src={`${process.env.PUBLIC_URL}/icons/icon-192.png`} alt="" width="56" height="56" />
@@ -387,13 +428,63 @@ const QueueBoard = ({ onExit, mine = false, canManage = false, view = 'rooms' })
         </div>
       )}
 
-      <div className={`qb-body ${view === 'desk' && !mine ? 'is-single' : ''}`}>
-        {!mine && view === 'rooms' && doctors.length === 0 ? (
-          <div className="qb-empty">
-            <div className="qb-empty-icon"><Icon name="hospital" size="1em" className="ic-inline" /></div>
-            <div>Chưa có bệnh nhân chờ khám</div>
-            <small>Khám dịch vụ: thanh toán xong có số thứ tự khám · Khám BHYT: có số khám sau khi lễ tân xác minh thẻ</small>
-          </div>
+      <div className={`qb-body ${(view === 'desk' && !mine) || lobby ? 'is-single' : ''}`}>
+        {lobby ? (
+          patients.length === 0 ? (
+            <div className="qb-empty">
+              <div className="qb-empty-icon"><Icon name="hospital" size="1em" className="ic-inline" /></div>
+              <div>Chưa có bệnh nhân chờ khám</div>
+              <small>Khám dịch vụ: thanh toán xong có số thứ tự khám · Khám BHYT: có số khám sau khi lễ tân xác minh thẻ</small>
+            </div>
+          ) : (
+            <main className="qb-lobby">
+              {/* who is being called in right now, one chip per room */}
+              <section className="qb-now" aria-label="Đang mời vào khám">
+                <div className="qb-now-title">ĐANG MỜI VÀO KHÁM</div>
+                <div className="qb-now-list">
+                  {doctors.filter((d) => d.serving).length === 0 ? (
+                    <div className="qb-now-none">Các phòng đang chuẩn bị gọi số</div>
+                  ) : doctors.filter((d) => d.serving).map((d) => (
+                    <div key={d.doctor_id} className={`qb-now-item ${calling && calling.key.startsWith(`${d.doctor_id}|`) ? 'is-flash' : ''}`}>
+                      <span className="qb-now-room">P.{d.room || '—'}</span>
+                      <b className="qb-now-no">{pad(d.serving.number)}</b>
+                      <span className="qb-now-name">{d.serving.name}</span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+
+              <section className="qb-table" aria-label="Danh sách bệnh nhân chờ khám">
+                <div className="qb-row qb-row-head" role="row">
+                  <span>STT</span><span>Bệnh nhân</span><span>Phòng</span><span className="qb-row-doc">Bác sĩ · Chuyên khoa</span><span className="qb-row-slot">Giờ hẹn</span><span>Trạng thái</span>
+                </div>
+                <ScrollList
+                  items={patients}
+                  renderRow={(p, copy) => (
+                    <div key={`${copy}-${p.room}-${p.number}`} className={`qb-row is-${p.state}`} role="row">
+                      <span className="qb-row-no">{pad(p.number)}</span>
+                      <span className="qb-row-name">{p.name}</span>
+                      <span className="qb-row-room">{p.room || '—'}</span>
+                      <span className="qb-row-doc">{p.doctor_name}{p.department_name ? ` · ${String(p.department_name).replace(/^Khoa\s+/, '')}` : ''}</span>
+                      <span className="qb-row-slot">{String(p.time_slot).split('-')[0]}</span>
+                      <span className="qb-row-state">
+                        {LOBBY_STATE[p.state] || p.state}
+                        {p.state === 'missed' && canManage && p.appointment_id && copy === 'a' && (
+                          <button type="button" className="qb-row-recall" onClick={() => callMissed({ room: p.room }, p)} title={`Gọi lại ${p.name} vào phòng ${p.room}`}>Gọi lại</button>
+                        )}
+                      </span>
+                    </div>
+                  )}
+                />
+              </section>
+
+              <footer className="qb-lobby-stats">
+                <span>Đang chờ: <b>{patients.filter((p) => p.state === 'waiting' || p.state === 'later').length}</b></span>
+                <span>Lỡ lượt: <b>{patients.filter((p) => p.state === 'missed').length}</b></span>
+                <span>Đã khám: <b>{doneTotal}</b></span>
+              </footer>
+            </main>
+          )
         ) : !mine && view === 'all' && doctors.length === 0 && !(reception && (reception.called.length || reception.waiting_count || reception.missed.length)) ? (
           <div className="qb-empty">
             <div className="qb-empty-icon"><Icon name="hospital" size="1em" className="ic-inline" /></div>
@@ -511,7 +602,7 @@ const QueueBoard = ({ onExit, mine = false, canManage = false, view = 'rooms' })
           </main>
         )}
 
-        {(mine || view !== 'desk') && (
+        {(mine || view === 'all') && (
         <aside className="qb-recent" aria-label="Số vừa gọi">
           <div className="qb-recent-title">VỪA GỌI</div>
           {recent.length === 0 ? (
