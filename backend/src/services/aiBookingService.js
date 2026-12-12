@@ -744,7 +744,9 @@ async function clinicInfo() {
     closed_weekdays: CLINIC_CLOSED_WEEKDAYS.map((d) => WEEKDAY_NAMES[d]),
     slot_length_minutes: 30,
     booking_days_ahead: MAX_DAYS_AHEAD,
-    cancel_or_reschedule: `Tự đổi hoặc huỷ trong mục "Lịch hẹn". Lịch chưa thanh toán huỷ lúc nào cũng được (trước khi check-in). Lịch đã thanh toán chỉ tự huỷ được trước giờ khám ít nhất ${CANCEL_MIN_HOURS} tiếng và phí đã chuyển khoản không hoàn lại.`,
+    cancel_or_reschedule: CANCEL_MIN_HOURS > 0
+      ? `Tự đổi hoặc huỷ trong mục "Lịch hẹn". Lịch chưa thanh toán huỷ lúc nào cũng được (trước khi check-in). Lịch đã thanh toán chỉ tự huỷ được trước giờ khám ít nhất ${CANCEL_MIN_HOURS} tiếng và phí đã chuyển khoản không hoàn lại.`
+      : 'Tự đổi hoặc huỷ trong mục "Lịch hẹn" bất cứ lúc nào trước khi check-in. Phí đã chuyển khoản không hoàn lại khi tự huỷ.',
     late_arrival: `Đến trễ tối đa ${LATE_GRACE_MINUTES} phút vẫn được check-in; trễ hơn thì lễ tân đổi sang khung giờ khác hoặc huỷ.`,
     payment: `Đặt lịch online thanh toán chuyển khoản (SePay / VietQR): khám dịch vụ trả phí khám, khám BHYT trả phí giữ chỗ${deposit > 0 ? ` ${money(deposit)}` : ' (hiện không thu)'}. Lịch có số tiền phải trả được giữ chỗ ${PAYMENT_HOLD_MINUTES} phút; quá hạn chưa chuyển khoản thì tự huỷ.`,
     bring_when_visiting: 'Mã QR lịch hẹn (trong mục "Mã QR của tôi"), CCCD; khám BHYT mang thẻ BHYT hoặc CCCD gắn chip.',

@@ -128,8 +128,11 @@ const validateInsurance = (number, expiry, appointmentDate) => {
  * (xếp hàng theo thứ tự đến thực tế); quá ngưỡng thì lễ tân đổi giờ hoặc hủy lịch.
  */
 const LATE_GRACE_MINUTES = Math.max(0, Number(process.env.LATE_GRACE_MINUTES) || 30);
-/** Bệnh nhân chỉ được tự hủy lịch trước giờ khám ít nhất CANCEL_MIN_HOURS giờ */
-const CANCEL_MIN_HOURS = Math.max(0, Number(process.env.CANCEL_MIN_HOURS ?? 2));
+/**
+ * Hạn tự hủy lịch đã thanh toán: CANCEL_MIN_HOURS giờ trước giờ khám. Mặc định 0 = hủy được bất cứ lúc nào
+ * trước khi check-in (quyết định 12/2026; chính sách hoàn tiền tính sau). Đặt CANCEL_MIN_HOURS=2 để bật lại.
+ */
+const CANCEL_MIN_HOURS = Math.max(0, Number(process.env.CANCEL_MIN_HOURS ?? 0));
 
 /** Start of a booked slot as a local Date. date = 'YYYY-MM-DD' or a Date, slot = '08:30-09:00' */
 const slotStart = (date, slot) => {

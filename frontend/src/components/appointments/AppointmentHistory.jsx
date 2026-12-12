@@ -441,9 +441,7 @@ const AppointmentHistory = ({ onBack, initialFilter, onBookFollowUp }) => {
                       <small>
                         Huỷ lịch hẹn này?
                         {paidFee(appointment) && <b style={{ color: '#b91c1c' }}> {appointment.exam_type === 'insurance' ? 'Phí giữ chỗ' : 'Phí khám'} đã thanh toán sẽ không được hoàn lại.</b>}
-                        <br /><span style={{ color: '#6b7280' }}>{paidFee(appointment)
-                          ? 'Lịch đã thanh toán chỉ huỷ được trước giờ khám ít nhất 2 giờ.'
-                          : 'Lịch chưa thanh toán được huỷ ngay, không mất phí.'}</span>
+                        {!paidFee(appointment) && <><br /><span style={{ color: '#6b7280' }}>Lịch chưa thanh toán được huỷ ngay, không mất phí.</span></>}
                       </small>
                       <button type="button" onClick={() => setConfirmingId(null)} disabled={cancellingId === appointment.id}
                         style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid #d1d5db', background: '#fff', cursor: 'pointer' }}>

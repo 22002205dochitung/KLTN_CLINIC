@@ -5,8 +5,8 @@ import { API_BASE } from '../../config/api';
 /**
  * "Huỷ lịch hẹn" right on the booking result (form and AI assistant): ask once, then
  * PUT /appointments/:id/cancel with the patient's token.
- * Not paid yet: cancelled at once, any time before check-in. Paid: the server applies the
- * "at least 2 hours before" rule (its message is shown) and the fee is not refunded.
+ * Any booking not checked in yet can be cancelled at once; a paid fee is not refunded (refund flow: later).
+ * If the server has a cancel deadline (CANCEL_MIN_HOURS) its message is shown.
  * paid = the fee was actually paid; feeLabel = 'Phí khám' (dịch vụ) / 'Phí giữ chỗ' (BHYT).
  */
 const CancelBookingButton = ({ appointmentId, paid = false, feeLabel = 'Phí khám', onCancelled, compact = false }) => {
@@ -58,8 +58,7 @@ const CancelBookingButton = ({ appointmentId, paid = false, feeLabel = 'Phí kh�
       <div style={{ fontSize: '0.88rem', color: '#374151', marginTop: 4 }}>
         {paid ? (
           <>
-            <b style={{ color: '#b91c1c' }}>{feeLabel} đã thanh toán sẽ không được hoàn lại. </b>
-            <span style={{ color: '#6b7280' }}>Lịch đã thanh toán chỉ huỷ được trước giờ khám ít nhất 2 giờ.</span>
+            <b style={{ color: '#b91c1c' }}>{feeLabel} đã thanh toán sẽ không được hoàn lại.</b>
           </>
         ) : 'Lịch chưa thanh toán sẽ được huỷ ngay, không mất phí, chỗ được trả lại cho người khác.'}
       </div>
