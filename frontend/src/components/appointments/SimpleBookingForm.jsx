@@ -500,6 +500,18 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
               </small>
             </div>
           )}
+          {/* Khám BHYT: the doctor is assigned by the system (the patient only chose department + time) */}
+          {insurance && appointmentResult.doctor_name && (
+            <div className="assigned-doctor" role="status" style={{ margin: '0 auto 14px', maxWidth: 520, textAlign: 'left' }}>
+              <span className="assigned-doctor-icon" aria-hidden="true"><Icon name="doctor" size="1.4em" /></span>
+              <div>
+                <small>Bác sĩ khám (hệ thống phân)</small>
+                <strong>{appointmentResult.doctor_name}</strong>
+                <span>{[appointmentResult.department_name, `${appointmentResult.time_slot} · ${formatDate(appointmentResult.appointment_date)}`].filter(Boolean).join(' · ')}</span>
+                <span>Đến quầy tiếp nhận xác minh thẻ BHYT, rồi đến phòng khám của bác sĩ chờ gọi số trên màn hình chờ khám.</span>
+              </div>
+            </div>
+          )}
           {!awaitingPay && <QueueTicket appointment={ticketAppt} />}
           {hasNumber && !awaitingPay && (
             <p className="queue-ticket-mail-note">Số thứ tự{insurance ? '' : ', phòng khám'} và mã QR cũng được gửi tới email của bạn.</p>

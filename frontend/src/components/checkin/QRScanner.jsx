@@ -515,13 +515,14 @@ const QRScanner = () => {
                 <span>SỐ THỨ TỰ KHÁM</span>
                 <strong>{pad2(ticket)}</strong>
                 {fb.queue.room && <em>Phòng khám {fb.queue.room}</em>}
+                {fb.appointment?.doctor_name && <em className="ck-result-doctor">{fb.appointment.doctor_name}</em>}
               </div>
             )}
 
             {fb.kind === 'ok' && (
               <p className="ck-result-msg">
                 {fb.insurance
-                  ? <>Đã xác minh thẻ BHYT. Mời bạn đến <b>ngồi chờ trước phòng khám {fb.queue?.room}</b>, bác sĩ sẽ <b>gọi số</b> trên loa và màn hình.</>
+                  ? <>Đã xác minh thẻ BHYT. Mời bạn đến <b>ngồi chờ trước phòng khám {fb.queue?.room}</b>{fb.appointment?.doctor_name ? ` (${fb.appointment.doctor_name})` : ''}, đến lượt <b>số khám</b> của bạn sẽ hiện trên <b>màn hình chờ khám</b> và được đọc trên loa.</>
                   : <>Bạn <b>không cần chờ ở quầy</b>: mời lên thẳng <b>phòng khám {fb.queue?.room}</b>, bác sĩ gọi theo số thứ tự.</>}
                 {fb.queue && (fb.queue.patients_ahead > 0
                   ? <> Còn <b>{fb.queue.patients_ahead}</b> người trước bạn.</>

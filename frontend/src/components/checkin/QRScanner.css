@@ -1011,3 +1011,5 @@
 .ck-top .rd-wrap { padding: 0; }
 .ck-top .rd { margin: 0; }
 
+/* doctor of the room, under the room on the check-in result */
+.ck-result-ticket .ck-result-doctor { font-size: 0.7em; font-style: normal; opacity: 0.85; }
