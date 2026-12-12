@@ -452,7 +452,7 @@ const ResultCard = ({ appointment, redirecting = false, payError = '', canCancel
         : <ChatQR appointment={appointment} />}
       {canCancel && !redirecting && (
         <div style={{ marginTop: 10 }}>
-          <CancelBookingButton compact appointmentId={appointment.id} paid={feePaid} onCancelled={() => onCancelled && onCancelled({ feePaid })} />
+          <CancelBookingButton compact appointmentId={appointment.id} paid={feePaid} feeLabel={insurance ? 'Phí giữ chỗ' : 'Phí khám'} onCancelled={() => onCancelled && onCancelled({ feePaid })} />
         </div>
       )}
     </div>

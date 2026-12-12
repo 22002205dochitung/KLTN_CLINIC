@@ -582,9 +582,10 @@ class AppointmentService {
         throw new Error('CANNOT_CANCEL: Không thể hủy lịch hẹn đã qua ngày khám');
       }
 
-      // Thời hạn hủy: phải hủy trước giờ khám ít nhất CANCEL_MIN_HOURS giờ
+      // Thời hạn hủy: lịch đã thanh toán (đã giữ chỗ chắc chắn) phải hủy trước giờ khám ít nhất CANCEL_MIN_HOURS giờ.
+      // Lịch chưa thanh toán (đang giữ chỗ chờ chuyển khoản / trả tại quầy) hủy lúc nào cũng được: chỉ là trả chỗ sớm.
       const { CANCEL_MIN_HOURS, slotStart } = require('../config/booking');
-      if (CANCEL_MIN_HOURS > 0 && appointment.time_slot) {
+      if (CANCEL_MIN_HOURS > 0 && appointment.time_slot && appointment.payment_status === 'paid') {
         const start = slotStart(appointment.appointment_date, appointment.time_slot);
         if (start.getTime() - Date.now() < CANCEL_MIN_HOURS * 3600000) {
           throw new Error(`CANNOT_CANCEL: Chỉ được hủy lịch trước giờ khám ít nhất ${CANCEL_MIN_HOURS} giờ. Vui lòng liên hệ quầy lễ tân.`);

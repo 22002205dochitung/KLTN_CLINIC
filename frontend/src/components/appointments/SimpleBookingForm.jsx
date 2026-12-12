@@ -643,7 +643,7 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
 
           {isPatient && (
             <div style={{ marginTop: 16 }}>
-              <CancelBookingButton appointmentId={appointmentResult.id} paid={feePaid} onCancelled={() => setCancelled(true)} />
+              <CancelBookingButton appointmentId={appointmentResult.id} paid={feePaid} feeLabel={insurance ? 'Phí giữ chỗ' : 'Phí khám'} onCancelled={() => setCancelled(true)} />
             </div>
           )}
         </div>

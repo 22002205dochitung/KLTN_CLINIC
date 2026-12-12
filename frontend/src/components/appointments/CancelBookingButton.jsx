@@ -4,11 +4,12 @@ import { API_BASE } from '../../config/api';
 
 /**
  * "Huỷ lịch hẹn" right on the booking result (form and AI assistant): ask once, then
- * PUT /appointments/:id/cancel with the patient's token. Works whether the fee is paid or not;
- * the server still applies the "at least 2 hours before" rule and its message is shown.
- * paid = the exam fee was actually paid (not BHYT / free) → warn it is not refunded.
+ * PUT /appointments/:id/cancel with the patient's token.
+ * Not paid yet: cancelled at once, any time before check-in. Paid: the server applies the
+ * "at least 2 hours before" rule (its message is shown) and the fee is not refunded.
+ * paid = the fee was actually paid; feeLabel = 'Phí khám' (dịch vụ) / 'Phí giữ chỗ' (BHYT).
  */
-const CancelBookingButton = ({ appointmentId, paid = false, onCancelled, compact = false }) => {
+const CancelBookingButton = ({ appointmentId, paid = false, feeLabel = 'Phí khám', onCancelled, compact = false }) => {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -55,10 +56,12 @@ const CancelBookingButton = ({ appointmentId, paid = false, onCancelled, compact
     <div role="alertdialog" style={{ border: '1px solid #fecaca', background: '#fef2f2', borderRadius: 10, padding: compact ? 10 : 14, textAlign: 'left' }}>
       <strong style={{ color: '#991b1b' }}>Huỷ lịch hẹn này?</strong>
       <div style={{ fontSize: '0.88rem', color: '#374151', marginTop: 4 }}>
-        {paid
-          ? <b style={{ color: '#b91c1c' }}>Phí khám đã thanh toán sẽ không được hoàn lại. </b>
-          : 'Lịch chưa thanh toán sẽ được huỷ ngay, không mất phí. '}
-        <span style={{ color: '#6b7280' }}>Chỉ huỷ được trước giờ khám ít nhất 2 giờ.</span>
+        {paid ? (
+          <>
+            <b style={{ color: '#b91c1c' }}>{feeLabel} đã thanh toán sẽ không được hoàn lại. </b>
+            <span style={{ color: '#6b7280' }}>Lịch đã thanh toán chỉ huỷ được trước giờ khám ít nhất 2 giờ.</span>
+          </>
+        ) : 'Lịch chưa thanh toán sẽ được huỷ ngay, không mất phí, chỗ được trả lại cho người khác.'}
       </div>
       {error && <div style={{ color: '#b91c1c', fontSize: '0.88rem', marginTop: 6 }}>{error}</div>}
       <div style={{ display: 'flex', gap: 8, marginTop: 10, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
