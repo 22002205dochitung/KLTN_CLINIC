@@ -157,5 +157,5 @@ echo "Tài khoản admin demo: admin@clinic.com / Password123!  – hãy đổi 
 echo ""
 echo "Việc còn lại (sửa file $ENV_FILE rồi chạy: pm2 restart thct-clinic --update-env):"
 grep -q '^SMTP_PASS=.\+' "$ENV_FILE" || echo "  • SMTP_USER / SMTP_PASS (Gmail + mật khẩu ứng dụng): gửi mã OTP đăng ký, mail nhắc lịch"
-grep -q '^ANTHROPIC_API_KEY=.\+' "$ENV_FILE" || echo "  • ANTHROPIC_API_KEY: bật AI thật cho Trợ lý Khỉ (để trống vẫn chạy chế độ cơ bản)"
+grep -q '^ANTHROPIC_API_KEY=.\+' "$ENV_FILE" || echo "  • ANTHROPIC_API_KEY: bật AI thật cho Trợ lý THCT (để trống vẫn chạy chế độ cơ bản)"
 grep -q '^SEPAY_PG_MERCHANT_ID=.\+' "$ENV_FILE" || echo "  • SEPAY_PG_*: cổng thanh toán SePay; IPN URL khai báo trong SePay: https://$DOMAIN/api/payments/sepay/ipn"

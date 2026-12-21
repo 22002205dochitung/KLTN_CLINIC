@@ -525,7 +525,7 @@ const AIBookingAssistant = () => {
   }, [messages, draft]);
 
   const start = useCallback(() => {
-    setMessages([{ id: newId(), role: 'assistant', text: 'Chào bạn! Mình là Trợ lý Khỉ, giúp bạn đặt lịch khám. Bạn cứ nhắn tự nhiên, VD: "Mai 9 giờ khám tai mũi họng bằng BHYT".' }]);
+    setMessages([{ id: newId(), role: 'assistant', text: 'Chào bạn! Mình là Trợ lý THCT, giúp bạn đặt lịch khám. Bạn cứ nhắn tự nhiên, VD: "Mai 9 giờ khám tai mũi họng bằng BHYT".' }]);
     setDraft({});
   }, []);
 
@@ -636,7 +636,7 @@ const AIBookingAssistant = () => {
           <header className="aib-head">
             <span className="aib-head-avatar"><MonkeySvg pose="idle" /></span>
             <span className="aib-head-title">
-              <strong>Trợ lý Khỉ</strong>
+              <strong>Trợ lý THCT</strong>
               <small>Trợ lý {aiOn ? 'AI ' : ''}đặt lịch khám{aiOn ? '' : ' · chế độ cơ bản'}</small>
             </span>
             <img className="aib-head-logo" src={`${process.env.PUBLIC_URL}/icons/icon-192.png`} alt="THCT Clinic" title="THCT Clinic" width="28" height="28" />
@@ -683,7 +683,7 @@ const AIBookingAssistant = () => {
               ref={inputRef}
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Nhắn cho Trợ lý Khỉ… (VD: đau họng, mai 9h, BHYT)"
+              placeholder="Nhắn cho Trợ lý THCT… (VD: đau họng, mai 9h, BHYT)"
               maxLength={500}
               aria-label="Tin nhắn"
             />

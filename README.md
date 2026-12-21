@@ -22,7 +22,7 @@
 
 **THCT Clinic** số hoá toàn bộ quy trình đó trên một website:
 
-- Bệnh nhân **đặt lịch trước** theo chuyên khoa, bác sĩ, khung giờ – qua form hoặc bằng cách **nhắn tin với Trợ lý AI "Khỉ"** ("Mai 9 giờ khám tai mũi họng bằng BHYT").
+- Bệnh nhân **đặt lịch trước** theo chuyên khoa, bác sĩ, khung giờ – qua form hoặc bằng cách **nhắn tin với Trợ lý AI "THCT"** ("Mai 9 giờ khám tai mũi họng bằng BHYT").
 - Thanh toán phí khám bằng **chuyển khoản VietQR / SePay**, hệ thống **tự đối soát** khi tiền về.
 - Đến bệnh viện chỉ cần đưa **mã QR** cho lễ tân check-in, nhận số thứ tự và theo dõi trên **màn hình hàng đợi**.
 - Bác sĩ khám, ghi **hồ sơ y tế điện tử**, **kê đơn** từ danh mục thuốc, hẹn **tái khám**.
@@ -41,7 +41,7 @@
 ### Bệnh nhân
 - Đăng ký, đăng nhập, quên mật khẩu (OTP qua email); khai báo sức khoẻ: CCCD, nhóm máu, dị ứng, bệnh mãn tính, thẻ BHYT.
 - Đặt lịch khám: chọn chuyên khoa → bác sĩ → ngày → khung giờ 30 phút (06:30–18:00), chọn khám dịch vụ hoặc BHYT.
-- Đặt lịch bằng **Trợ lý AI "Khỉ"** (chat tiếng Việt, tự hiểu triệu chứng để gợi ý chuyên khoa).
+- Đặt lịch bằng **Trợ lý AI "THCT"** (chat tiếng Việt, tự hiểu triệu chứng để gợi ý chuyên khoa).
 - Thanh toán chuyển khoản bằng mã **VietQR** hoặc cổng **SePay**; nhận **email xác nhận kèm mã QR** check-in.
 - "Lịch hẹn của tôi": xem, huỷ lịch, **đặt tái khám** theo lịch bác sĩ hẹn.
 - Xem **hồ sơ y tế**, chẩn đoán, **đơn thuốc**, lịch sử thanh toán; nhận email **nhắc tái khám**.

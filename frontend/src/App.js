@@ -83,7 +83,7 @@ function AppContent() {
     }
   }, [currentPage, user, authLoading]);
 
-  // Booking needs an account: the booking form / Trợ lý Khỉ ask to log in or register through this event
+  // Booking needs an account: the booking form / Trợ lý THCT ask to log in or register through this event
   useEffect(() => {
     const onLogin = (e) => {
       setAuthModalMode(e.detail === 'register' ? 'register' : 'login');

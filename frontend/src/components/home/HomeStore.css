@@ -7,7 +7,7 @@
 /* ---------- hero ---------- */
 .hs-hero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr); /* full-width banner: booking moved to the Trợ lý Khỉ assistant */
+  grid-template-columns: minmax(0, 1fr); /* full-width banner: booking moved to the Trợ lý THCT assistant */
   gap: 14px;
 }
 

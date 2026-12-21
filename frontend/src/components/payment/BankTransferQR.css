@@ -124,7 +124,7 @@
 }
 
 .btqr-row {
-  /* label on its own line, value + copy button below: works in any width (also the narrow Trợ lý Khỉ panel) */
+  /* label on its own line, value + copy button below: works in any width (also the narrow Trợ lý THCT panel) */
   display: flex;
   flex-wrap: wrap;
   align-items: center;

@@ -14,7 +14,7 @@ const welcomeMessage = (u) => {
     ['Thẻ BHYT', u.insurance_number ? `${u.insurance_number}${u.insurance_expiry ? ` · hạn ${dmy(u.insurance_expiry)}` : ''}` : 'Chưa có (thêm khi đặt lịch khám BHYT)']
   ];
   const steps = [
-    'Đặt lịch khám: chọn khám BHYT hoặc khám dịch vụ, chuyên khoa và giờ khám – hoặc nhắn cho Trợ lý Khỉ trên trang chủ.',
+    'Đặt lịch khám: chọn khám BHYT hoặc khám dịch vụ, chuyên khoa và giờ khám – hoặc nhắn cho Trợ lý THCT trên trang chủ.',
     'Thanh toán chuyển khoản online (nếu có phí) – lịch được giữ chỗ 15 phút.',
     'Đến khám: mở "Mã QR của tôi" để lễ tân check-in, theo dõi số thứ tự trên điện thoại.',
     'Xem lại kết quả khám và đơn thuốc trong mục "Hồ sơ y tế". Phòng khám sẽ gửi email nhắc trước ngày khám.'

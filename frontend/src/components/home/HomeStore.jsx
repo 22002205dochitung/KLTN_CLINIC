@@ -29,7 +29,7 @@ const shortDept = (name) => String(name).replace(/^Khoa\s+/i, '').replace(/^Khá
 const initials = (name) => String(name || '').replace(/^(ThS\.)?\s*BS\.\s*/i, '').split(/\s+/).slice(-2).map((w) => w[0]).join('').toUpperCase();
 
 /**
- * HomeStore - trang chủ kiểu thương mại điện tử: banner + lối tắt (đặt lịch do Trợ lý Khỉ đảm nhận), cam kết dịch vụ,
+ * HomeStore - trang chủ kiểu thương mại điện tử: banner + lối tắt (đặt lịch do Trợ lý THCT đảm nhận), cam kết dịch vụ,
  * danh mục chuyên khoa, bác sĩ nổi bật, quy trình khám và số liệu.
  */
 const HomeStore = ({ user, onNavigate, onBook }) => {
@@ -69,7 +69,7 @@ const HomeStore = ({ user, onNavigate, onBook }) => {
 
   return (
     <div className="hs">
-      {/* ---------- Hero banner (booking is done with the Trợ lý Khỉ assistant) ---------- */}
+      {/* ---------- Hero banner (booking is done with the Trợ lý THCT assistant) ---------- */}
       <section className="hs-hero">
         <div className="hs-banner" aria-label="Banner">
           {SLIDES.map((img, i) => (
