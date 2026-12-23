@@ -35,12 +35,16 @@ const payText = (a) => {
  */
 export const printAppointmentSlip = (appointment) => {
   const a = appointment || {};
+  const fee = Number(a.consultation_fee ?? a.consultationFee ?? 0);
+  const paymentStatus = a.payment_status ?? a.paymentStatus;
+  const paymentMethod = a.payment_method ?? a.paymentMethod;
+  if (fee > 0 && paymentMethod === 'bank_transfer' && paymentStatus !== 'paid') return false;
+
   const token = a.qr_code_token || a.qrCodeToken;
   const win = window.open('', '_blank', 'width=560,height=820');
   if (!win) return false;
   win.document.write('<p style="font-family:sans-serif;padding:24px">Đang tạo phiếu khám…</p>');
 
-  const fee = a.consultation_fee ?? a.consultationFee;
   const printedAt = new Date();
   const ticket = ticketOf(a);           // số khám + phòng, or số tiếp nhận BHYT
   const insurance = a.exam_type === 'insurance';

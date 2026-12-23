@@ -324,6 +324,8 @@ class AppointmentService {
           a.created_at,
           COALESCE(a.exam_type, 'service') AS exam_type,
           a.payment_status,
+          a.payment_method,
+          a.consultation_fee,
           a.queue_number,
           a.reception_number,
           d.room,
@@ -350,8 +352,16 @@ class AppointmentService {
 
       const appointment = results[0];
 
-      // Generate QR code if status is booked
-      if (appointment.status === 'booked') {
+      // No check-in QR is exposed before an online booking fee is paid.
+      if (appointment.payment_method === 'bank_transfer'
+        && Number(appointment.consultation_fee || 0) > 0
+        && appointment.payment_status !== 'paid') {
+        appointment.qr_code_token = null;
+        appointment.qr_code = null;
+      }
+
+      // Generate QR code if status is booked and payment allows the token to be visible
+      if (appointment.status === 'booked' && appointment.qr_code_token) {
         const qrCodeImage = await qrService.generateQRCode(appointment.qr_code_token);
         appointment.qr_code = qrCodeImage;
       }
@@ -447,6 +457,14 @@ class AppointmentService {
       // Generate QR codes for booked appointments
       const appointmentsWithQR = await Promise.all(
         results.map(async (appointment) => {
+          const requiresPayment = appointment.payment_method === 'bank_transfer'
+            && Number(appointment.consultation_fee || 0) > 0
+            && appointment.payment_status !== 'paid';
+          if (requiresPayment) {
+            appointment.qr_code_token = null;
+            appointment.qr_code = null;
+            return appointment;
+          }
           if (appointment.status === 'booked') {
             const qrCodeImage = await qrService.generateQRCode(appointment.qr_code_token);
             return { ...appointment, qr_code: qrCodeImage };

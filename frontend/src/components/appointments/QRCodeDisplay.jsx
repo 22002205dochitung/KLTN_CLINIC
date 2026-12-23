@@ -45,6 +45,12 @@ const QRCodeDisplay = ({ appointment, onDownload }) => {
 
   if (!appointment) return null;
 
+  const fee = Number(appointment.consultation_fee ?? appointment.consultationFee ?? 0);
+  const paymentStatus = appointment.payment_status ?? appointment.paymentStatus;
+  const paymentMethod = appointment.payment_method ?? appointment.paymentMethod;
+  const feeNotPaid = fee > 0 && paymentMethod === 'bank_transfer' && paymentStatus !== 'paid';
+  if (feeNotPaid) return null;
+
   return (
     <div className="qr-display-container">
       <div className="qr-card">

@@ -526,9 +526,11 @@ const SimpleBookingForm = ({ isModal = false, onClose = null, prefill = null }) 
                   ? <p>Đã thanh toán phí giữ chỗ. Đến <strong>quầy tiếp nhận</strong> trước giờ hẹn 15–30 phút và chờ gọi số tiếp nhận; lễ tân đối chiếu mã QR, xác minh thẻ BHYT rồi <strong>cấp số khám và phòng khám</strong>. Nhớ mang thẻ BHYT hoặc CCCD gắn chip.</p>
                   : <p>Đã thanh toán phí khám. Đến thẳng phòng khám trước giờ hẹn 10–15 phút và chờ gọi số, <strong>không cần qua quầy tiếp nhận</strong>.</p>)}
               {awaitingPay && appointmentResult.hold_seconds_left > 0 && <HoldCountdown seconds={appointmentResult.hold_seconds_left} />}
-              <div ref={payRef} style={{ scrollMarginTop: 90 }}>
-                <BankTransferQR appointmentId={appointmentResult.id} onPaid={(info) => { setPaidNow(true); setPaidInfo(info); }} />
-              </div>
+              {awaitingPay && (
+                <div ref={payRef} style={{ scrollMarginTop: 90 }}>
+                  <BankTransferQR appointmentId={appointmentResult.id} onPaid={(info) => { setPaidNow(true); setPaidInfo(info); }} />
+                </div>
+              )}
             </>
           ) : (
             <p>
