@@ -4,8 +4,11 @@ import { API_BASE } from '../../config/api';
 import './QueueEstimate.css';
 
 import Icon from '../common/Icon';
+import { ensurePushSubscription } from '../../utils/pushNotifications';
 /**
  * QueueEstimate - "when will I be seen?" for an appointment today (refreshes every 15s).
+ * With notifications allowed, the browser is also registered for web push, so "sắp đến lượt" / "đến lượt bạn"
+ * still arrive when the app is closed (UC 3.2.4.17, luồng phụ 3.1).
  */
 // "Sắp đến lượt" when at most this many people are still ahead (use case 3.2.2.15, step 6)
 const NEAR_AHEAD = 2;
@@ -77,6 +80,11 @@ const QueueEstimate = ({ appointmentId, compact = false }) => {
     if (!('Notification' in window)) return;
     Notification.requestPermission().then(setPermission).catch(() => {});
   };
+
+  // notifications allowed → register this device for push (once per login; no-op when unsupported)
+  useEffect(() => {
+    if (permission === 'granted') ensurePushSubscription();
+  }, [permission]);
 
   useEffect(() => {
     let cancelled = false;

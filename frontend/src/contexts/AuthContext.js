@@ -1,5 +1,6 @@
 import React, { createContext, useState, useContext, useEffect, useCallback } from 'react';
 import authAPI from '../services/authAPI';
+import { removePushSubscription } from '../utils/pushNotifications';
 
 const AuthContext = createContext();
 
@@ -184,7 +185,9 @@ export const AuthProvider = ({ children }) => {
   const logout = useCallback(async () => {
     try {
       setLoading(true);
-      
+      // this browser stops receiving the patient's queue notifications (needs the token, so before logout)
+      await removePushSubscription();
+
       // Call logout API (non-blocking)
       await authAPI.logout();
     } catch (error) {

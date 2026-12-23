@@ -166,15 +166,30 @@ const ensureClinicSettingsTable = () => ensureTableExists('clinic_settings', `
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
 `);
 
+// UC Quản lý danh mục khoa/bác sĩ: a department or doctor that cannot be deleted (it has bookings / shifts)
+// is deactivated instead – hidden from booking, history kept.
+const ensureActiveColumns = async () => {
+    for (const table of ['doctors', 'departments']) {
+        const [columns] = await pool.execute(`SHOW COLUMNS FROM ${table} LIKE 'is_active'`);
+        if (columns.length === 0) {
+            await pool.execute(`ALTER TABLE ${table} ADD COLUMN is_active TINYINT(1) NOT NULL DEFAULT 1`);
+            console.log(`✅ Added missing column to ${table}: is_active`);
+        }
+    }
+};
+
 const ensureClinicSchemaCompatibility = async () => {
     try {
         await ensurePaymentTransactionsTable();
         await ensureClinicSettingsTable();
+        await ensureActiveColumns();
         await ensureAppointmentColumns();
         await ensureMedicalRecordColumns();
         await removeSystemNotes();
         // queue numbers (số khám / số tiếp nhận BHYT) – required lazily: that service needs this module
         await require('../services/queueNumberService').ensureSchema();
+        // web push subscriptions + "already pushed" markers (thông báo đẩy gần tới lượt)
+        await require('../services/pushService').ensureSchema();
     } catch (error) {
         console.warn('⚠️ Schema compatibility check warning:', error.message);
     }

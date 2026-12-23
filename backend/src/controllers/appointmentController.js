@@ -41,7 +41,9 @@ const readExamType = (body, appointmentDate, paymentMethod) => {
 
 /** Errors that mean "this day / time is not open for this doctor" */
 const DAY_BLOCK_MESSAGES = {
-  CLINIC_CLOSED: 'Phòng khám không làm việc ngày này. Vui lòng chọn ngày khác.',
+  DOCTOR_INACTIVE: 'Bác sĩ này hiện không nhận lịch khám. Vui lòng chọn bác sĩ khác.',
+  DEPARTMENT_INACTIVE: 'Chuyên khoa này đang tạm ngừng nhận lịch khám. Vui lòng chọn chuyên khoa khác.',
+  CLINIC_CLOSED: 'Bệnh viện không làm việc ngày này. Vui lòng chọn ngày khác.',
   DOCTOR_ON_LEAVE: 'Bác sĩ nghỉ ngày này. Vui lòng chọn ngày khác hoặc bác sĩ khác.',
   NO_SHIFT: 'Bác sĩ không có ca trực ngày này. Vui lòng chọn ngày khác hoặc bác sĩ khác.',
   OUTSIDE_SHIFT: 'Khung giờ này nằm ngoài ca trực của bác sĩ. Vui lòng chọn khung giờ khác.'
@@ -84,6 +86,7 @@ class AppointmentController {
           name,
           description
         FROM departments
+        WHERE is_active = 1
         ORDER BY name
       `;
 
@@ -105,7 +108,7 @@ class AppointmentController {
         FROM doctors d
         JOIN users u ON d.user_id = u.id
         JOIN departments dep ON d.department_id = dep.id
-        WHERE u.role = 'doctor'
+        WHERE u.role = 'doctor' AND d.is_active = 1 AND dep.is_active = 1
         ORDER BY dep.name, u.fullname
       `;
 

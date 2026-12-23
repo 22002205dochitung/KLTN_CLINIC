@@ -31,7 +31,7 @@ const listDoctors = async () => {
      FROM doctors d
      JOIN users u ON u.id = d.user_id
      JOIN departments dep ON dep.id = d.department_id
-     WHERE u.role = 'doctor'
+     WHERE u.role = 'doctor' AND d.is_active = 1 AND dep.is_active = 1
      ORDER BY dep.name, u.fullname`
   );
   return rows.map((r) => ({
@@ -69,7 +69,8 @@ const doctorDirectoryController = {
       // departments with their doctor count (all, not only matches, for the filter chips)
       const [departments] = await pool.execute(
         `SELECT dep.id, dep.name, dep.description, COUNT(d.id) AS doctor_count
-         FROM departments dep LEFT JOIN doctors d ON d.department_id = dep.id
+         FROM departments dep LEFT JOIN doctors d ON d.department_id = dep.id AND d.is_active = 1
+         WHERE dep.is_active = 1
          GROUP BY dep.id, dep.name, dep.description ORDER BY dep.name`
       );
       res.json({

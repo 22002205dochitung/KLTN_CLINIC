@@ -1,5 +1,5 @@
 const auditLogService = require('../services/auditLogService');
-const { executeQuery, queryFirst } = require('../config/database');
+const { executeQuery, queryFirst, transaction } = require('../config/database');
 const paymentService = require('../services/paymentService');
 const { toCsv } = require('../utils/csv');
 
@@ -25,11 +25,14 @@ class AdminController {
                     d.id,
                     d.name,
                     d.description,
-                    COUNT(doc.id) as doctor_count
+                    d.is_active,
+                    COUNT(doc.id) as doctor_count,
+                    (SELECT COUNT(*) FROM appointments a JOIN doctors d2 ON d2.id = a.doctor_id
+                      WHERE d2.department_id = d.id) AS appointment_count
                 FROM departments d
                 LEFT JOIN doctors doc ON d.id = doc.department_id
-                GROUP BY d.id, d.name, d.description
-                ORDER BY d.name
+                GROUP BY d.id, d.name, d.description, d.is_active
+                ORDER BY d.is_active DESC, d.name
             `);
 
             res.json({
@@ -211,12 +214,14 @@ class AdminController {
                 [id]
             );
             
+            // UC 3.2.4.24 alt 6.2: a department with doctors or bookings is not deleted – deactivate it instead
             if (doctorsResult.count > 0) {
-                return res.status(400).json({
+                return res.status(409).json({
                     success: false,
                     error: {
                         code: 'DEPARTMENT_HAS_DOCTORS',
-                        message: `Không thể xóa khoa này vì còn ${doctorsResult.count} bác sĩ được gán vào khoa`
+                        message: `Không thể xoá khoa "${department.name}" vì còn ${doctorsResult.count} bác sĩ hoặc lịch hẹn liên quan. Hãy vô hiệu hoá khoa thay vì xoá.`,
+                        canDeactivate: true
                     }
                 });
             }
@@ -264,12 +269,16 @@ class AdminController {
                     u.email,
                     u.phone,
                     u.role,
+                    d.is_active,
                     dept.name as department_name,
+                    dept.is_active AS department_active,
+                    (SELECT COUNT(*) FROM appointments a WHERE a.doctor_id = d.id) AS appointment_count,
+                    (SELECT COUNT(*) FROM doctor_shifts s WHERE s.doctor_id = d.id) AS shift_count,
                     (SELECT UNIX_TIMESTAMP(p.updated_at) FROM doctor_photos p WHERE p.doctor_id = d.id) AS photo_version
                 FROM doctors d
                 JOIN users u ON d.user_id = u.id
                 LEFT JOIN departments dept ON d.department_id = dept.id
-                ORDER BY dept.name, u.fullname
+                ORDER BY d.is_active DESC, dept.name, u.fullname
             `);
 
             res.json({
@@ -515,6 +524,188 @@ class AdminController {
                     message: 'Lỗi khi cập nhật hồ sơ bác sĩ'
                 }
             });
+        }
+    }
+
+    /**
+     * Delete a doctor (UC 3.2.4.25 Quản lý danh mục bác sĩ)
+     * DELETE /api/admin/doctors/:id
+     * Refused (409) while the doctor has appointments or shifts – alt flow 6.2 proposes deactivating instead.
+     * The login account goes too, unless it also holds the person's own patient history (then it becomes a patient account).
+     */
+    async deleteDoctor(req, res) {
+        try {
+            const id = Number(req.params.id);
+            if (!Number.isInteger(id) || id <= 0) {
+                return res.status(400).json({ success: false, error: { code: 'INVALID_ID', message: 'Mã bác sĩ không hợp lệ' } });
+            }
+            const doctor = await queryFirst(
+                `SELECT d.id, d.user_id, u.fullname, u.email FROM doctors d JOIN users u ON u.id = d.user_id WHERE d.id = ?`,
+                [id]
+            );
+            if (!doctor) {
+                return res.status(404).json({ success: false, error: { code: 'DOCTOR_NOT_FOUND', message: 'Không tìm thấy bác sĩ' } });
+            }
+
+            const usage = await queryFirst(
+                `SELECT (SELECT COUNT(*) FROM appointments WHERE doctor_id = ?) AS appointments,
+                        (SELECT COUNT(*) FROM doctor_shifts WHERE doctor_id = ?) AS shifts`,
+                [id, id]
+            );
+            const appointments = Number(usage.appointments);
+            const shifts = Number(usage.shifts);
+            if (appointments > 0 || shifts > 0) {
+                const parts = [appointments > 0 && `${appointments} lịch hẹn`, shifts > 0 && `${shifts} ca trực`].filter(Boolean).join(' và ');
+                return res.status(409).json({
+                    success: false,
+                    error: {
+                        code: 'DOCTOR_IN_USE',
+                        message: `Không thể xoá bác sĩ ${doctor.fullname} vì còn ${parts} liên quan. Hãy vô hiệu hoá tài khoản thay vì xoá.`,
+                        canDeactivate: true,
+                        appointments,
+                        shifts
+                    }
+                });
+            }
+
+            // the same login may also be someone's own patient account
+            const own = await queryFirst(
+                `SELECT (SELECT COUNT(*) FROM appointments WHERE patient_id = ?) AS visits,
+                        (SELECT COUNT(*) FROM payment_transactions WHERE patient_id = ?) AS payments`,
+                [doctor.user_id, doctor.user_id]
+            ).catch(() => ({ visits: 0, payments: 0 }));
+            const keepAccount = Number(own.visits) + Number(own.payments) > 0;
+
+            await transaction(async (conn) => {
+                // leaves, photo, prescription templates and reviews go with the doctor (ON DELETE CASCADE)
+                await conn.execute('DELETE FROM doctors WHERE id = ?', [id]);
+                if (keepAccount) {
+                    await conn.execute(`UPDATE users SET role = 'patient' WHERE id = ?`, [doctor.user_id]);
+                } else {
+                    await conn.execute('DELETE FROM user_sessions WHERE user_id = ?', [doctor.user_id]);
+                    await conn.execute('DELETE FROM users WHERE id = ?', [doctor.user_id]);
+                }
+            });
+
+            await auditLogService.logActivity({
+                userId: req.user.userId,
+                eventType: 'doctor_deleted',
+                eventDetails: { doctorId: id, userId: doctor.user_id, email: doctor.email, accountKept: keepAccount },
+                ipAddress: req.ip || 'unknown',
+                userAgent: req.get ? req.get('User-Agent') : null
+            }).catch(() => {});
+
+            res.json({
+                success: true,
+                message: keepAccount
+                    ? `Đã xoá bác sĩ ${doctor.fullname}. Tài khoản được giữ lại dưới dạng tài khoản bệnh nhân vì có lịch sử khám của chính người này.`
+                    : `Đã xoá bác sĩ ${doctor.fullname}`
+            });
+        } catch (error) {
+            console.error('Delete doctor error:', error);
+            res.status(500).json({ success: false, error: { code: 'INTERNAL_ERROR', message: 'Lỗi khi xoá bác sĩ' } });
+        }
+    }
+
+    /**
+     * Activate / deactivate a doctor (UC 3.2.4.25 alt 6.2: "vô hiệu hoá tài khoản thay vì xoá")
+     * PUT /api/admin/doctors/:id/active   Body: { active: boolean }
+     * Inactive: hidden from booking, cannot log in; history stays. Deactivating returns the upcoming bookings
+     * so the admin can call those patients (they are not cancelled automatically, like a doctor's day off).
+     */
+    async setDoctorActive(req, res) {
+        try {
+            const id = Number(req.params.id);
+            const active = req.body && req.body.active;
+            if (!Number.isInteger(id) || id <= 0 || typeof active !== 'boolean') {
+                return res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Cần mã bác sĩ và trạng thái active (true/false)' } });
+            }
+            const doctor = await queryFirst(
+                'SELECT d.id, d.user_id, u.fullname FROM doctors d JOIN users u ON u.id = d.user_id WHERE d.id = ?',
+                [id]
+            );
+            if (!doctor) {
+                return res.status(404).json({ success: false, error: { code: 'DOCTOR_NOT_FOUND', message: 'Không tìm thấy bác sĩ' } });
+            }
+            await executeQuery('UPDATE doctors SET is_active = ? WHERE id = ?', [active ? 1 : 0, id]);
+
+            const upcoming = active ? [] : await executeQuery(
+                `SELECT a.id, DATE_FORMAT(a.appointment_date, '%Y-%m-%d') AS appointment_date, a.time_slot,
+                        u.fullname AS patient_name, u.phone AS patient_phone
+                 FROM appointments a JOIN users u ON u.id = a.patient_id
+                 WHERE a.doctor_id = ? AND a.status = 'booked' AND a.appointment_date >= CURDATE()
+                 ORDER BY a.appointment_date, a.time_slot`,
+                [id]
+            );
+
+            await auditLogService.logActivity({
+                userId: req.user.userId,
+                eventType: active ? 'doctor_activated' : 'doctor_deactivated',
+                eventDetails: { doctorId: id, upcoming: upcoming.length },
+                ipAddress: req.ip || 'unknown',
+                userAgent: req.get ? req.get('User-Agent') : null
+            }).catch(() => {});
+
+            res.json({
+                success: true,
+                message: active
+                    ? `Đã kích hoạt lại bác sĩ ${doctor.fullname}`
+                    : `Đã vô hiệu hoá bác sĩ ${doctor.fullname}: không còn nhận lịch mới và không đăng nhập được`,
+                data: { doctor_id: id, is_active: active ? 1 : 0, upcoming }
+            });
+        } catch (error) {
+            console.error('Set doctor active error:', error);
+            res.status(500).json({ success: false, error: { code: 'INTERNAL_ERROR', message: 'Lỗi khi cập nhật trạng thái bác sĩ' } });
+        }
+    }
+
+    /**
+     * Activate / deactivate a department (UC 3.2.4.24 alt 6.2: "vô hiệu hoá thay vì xoá")
+     * PUT /api/admin/departments/:id/active   Body: { active: boolean }
+     */
+    async setDepartmentActive(req, res) {
+        try {
+            const id = Number(req.params.id);
+            const active = req.body && req.body.active;
+            if (!Number.isInteger(id) || id <= 0 || typeof active !== 'boolean') {
+                return res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Cần mã khoa và trạng thái active (true/false)' } });
+            }
+            const department = await queryFirst('SELECT id, name FROM departments WHERE id = ?', [id]);
+            if (!department) {
+                return res.status(404).json({ success: false, error: { code: 'DEPARTMENT_NOT_FOUND', message: 'Không tìm thấy khoa' } });
+            }
+            await executeQuery('UPDATE departments SET is_active = ? WHERE id = ?', [active ? 1 : 0, id]);
+
+            const upcoming = active ? [] : await executeQuery(
+                `SELECT a.id, DATE_FORMAT(a.appointment_date, '%Y-%m-%d') AS appointment_date, a.time_slot,
+                        u.fullname AS patient_name, u.phone AS patient_phone, du.fullname AS doctor_name
+                 FROM appointments a
+                 JOIN doctors d ON d.id = a.doctor_id
+                 JOIN users u ON u.id = a.patient_id
+                 JOIN users du ON du.id = d.user_id
+                 WHERE d.department_id = ? AND a.status = 'booked' AND a.appointment_date >= CURDATE()
+                 ORDER BY a.appointment_date, a.time_slot`,
+                [id]
+            );
+
+            await auditLogService.logActivity({
+                userId: req.user.userId,
+                eventType: active ? 'department_activated' : 'department_deactivated',
+                eventDetails: { departmentId: id, upcoming: upcoming.length },
+                ipAddress: req.ip || 'unknown',
+                userAgent: req.get ? req.get('User-Agent') : null
+            }).catch(() => {});
+
+            res.json({
+                success: true,
+                message: active
+                    ? `Đã kích hoạt lại khoa "${department.name}"`
+                    : `Đã vô hiệu hoá khoa "${department.name}": không còn nhận lịch mới`,
+                data: { department_id: id, is_active: active ? 1 : 0, upcoming }
+            });
+        } catch (error) {
+            console.error('Set department active error:', error);
+            res.status(500).json({ success: false, error: { code: 'INTERNAL_ERROR', message: 'Lỗi khi cập nhật trạng thái khoa' } });
         }
     }
 

@@ -1349,3 +1349,5 @@ module.exports.getDeskTicketInfo = getDeskTicketInfo;
 module.exports.maskName = maskName;
 module.exports.checkinAnnounceText = checkinAnnounceText;
 module.exports.autoCallDue = autoCallDue;
+module.exports.loadQueues = loadQueues;         // jobs/queuePushJob.js – thông báo đẩy gần tới lượt
+module.exports.loadDeskQueue = loadDeskQueue;

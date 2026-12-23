@@ -1,4 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import axios from 'axios';
+import { API_BASE } from '../../config/api';
+import PatientProfileCard from '../medical-records/PatientProfileCard';
+import MedicalRecordDetails from '../medical-records/MedicalRecordDetails';
 import {
   CheckedInPatientsList,
   CreateMedicalRecordForm,
@@ -18,6 +22,56 @@ import Icon from '../common/Icon';
  *   3. Hẹn tái khám & hoàn tất lịch hẹn
  */
 const STEPS = ['Hồ sơ khám', 'Kê đơn thuốc', 'Hoàn tất'];
+
+/**
+ * UC 3.2.4.19 Xem hồ sơ bệnh án bệnh nhân: before examining the patient picked from the queue, the doctor sees
+ * their information, earlier visits, diagnoses and prescriptions ("Đây là lần khám đầu tiên" when none).
+ */
+const PatientHistoryPanel = ({ patientId, fallback }) => {
+  const [data, setData] = useState({ records: [], prescriptions: [], patient: null });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [openRecord, setOpenRecord] = useState(null);
+
+  useEffect(() => {
+    if (!patientId) { setLoading(false); return undefined; }
+    let cancelled = false;
+    setLoading(true);
+    axios.get(`${API_BASE}/medical-records/patient/${patientId}`, {
+      headers: { Authorization: `Bearer ${localStorage.getItem('auth_token')}` }
+    })
+      .then((res) => {
+        if (cancelled) return;
+        setData({
+          records: res.data.data?.records || [],
+          prescriptions: res.data.data?.prescriptions || [],
+          patient: res.data.data?.patient || null
+        });
+      })
+      .catch((err) => { if (!cancelled) setError(err?.response?.data?.error?.message || 'Không thể tải hồ sơ bệnh án. Vui lòng thử lại.'); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [patientId]);
+
+  if (!patientId) return null;
+  if (openRecord) return <MedicalRecordDetails medicalRecordId={openRecord} onBack={() => setOpenRecord(null)} />;
+  return (
+    <details className="exam-flow-history" open style={{ marginBottom: 16 }}>
+      <summary style={{ cursor: 'pointer', fontWeight: 600, padding: '6px 0' }}>
+        Hồ sơ bệnh án của bệnh nhân {loading ? '' : `(${data.records.length} lần khám trước)`}
+      </summary>
+      {error ? <p className="exam-flow-muted">{error}</p> : (
+        <PatientProfileCard
+          patient={data.patient || fallback}
+          records={data.records}
+          prescriptions={data.prescriptions}
+          loading={loading}
+          onOpenRecord={setOpenRecord}
+        />
+      )}
+    </details>
+  );
+};
 
 const DoctorExamFlow = ({ patient: initialPatient, onExit, onNextPatient }) => {
   const [patient, setPatient] = useState(initialPatient || null);
@@ -55,6 +109,13 @@ const DoctorExamFlow = ({ patient: initialPatient, onExit, onNextPatient }) => {
           ))}
         </ol>
       </div>
+
+      {step === 0 && (
+        <PatientHistoryPanel
+          patientId={patient.patient_id}
+          fallback={{ id: patient.patient_id, fullname: patient.patient_fullname || patient.patient_name, phone: patient.patient_phone }}
+        />
+      )}
 
       {step === 0 && (
         <CreateMedicalRecordForm

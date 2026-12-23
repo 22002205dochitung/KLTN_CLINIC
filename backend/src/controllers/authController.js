@@ -493,6 +493,20 @@ class AuthController {
                 });
             }
 
+            // UC Quản lý danh mục bác sĩ: the admin deactivated this doctor instead of deleting them
+            if (user.role === 'doctor') {
+                const doctorRow = await queryFirst('SELECT is_active FROM doctors WHERE user_id = ?', [user.user_id]).catch(() => null);
+                if (doctorRow && Number(doctorRow.is_active) === 0) {
+                    return res.status(403).json({
+                        success: false,
+                        error: {
+                            code: 'ACCOUNT_DISABLED',
+                            message: 'Tài khoản bác sĩ đã bị vô hiệu hoá. Vui lòng liên hệ quản trị viên.'
+                        }
+                    });
+                }
+            }
+
             // Reset login attempts on successful login and update last_login
             await executeQuery(
                 'UPDATE users SET login_attempts = 0, locked_until = NULL, last_login = NOW() WHERE id = ?',

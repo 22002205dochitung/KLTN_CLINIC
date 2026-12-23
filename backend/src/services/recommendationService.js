@@ -152,7 +152,8 @@ class RecommendationService {
     const [rows] = await pool.execute(
       `SELECT dep.id, dep.name, dep.keywords, COUNT(d.id) AS doctor_count
        FROM departments dep
-       LEFT JOIN doctors d ON d.department_id = dep.id
+       LEFT JOIN doctors d ON d.department_id = dep.id AND d.is_active = 1
+       WHERE dep.is_active = 1
        GROUP BY dep.id, dep.name, dep.keywords`
     );
     return rows.map((r) => ({
@@ -369,7 +370,7 @@ class RecommendationService {
               (SELECT COUNT(*) FROM appointments a3 WHERE a3.doctor_id = d.id AND a3.status = 'booked'
                  AND a3.appointment_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 7 DAY)) AS load_next_week
        FROM doctors d JOIN users u ON u.id = d.user_id
-       WHERE d.department_id = ?`,
+       WHERE d.department_id = ? AND d.is_active = 1`,
       [departmentId]
     );
     if (!rows.length) return null;

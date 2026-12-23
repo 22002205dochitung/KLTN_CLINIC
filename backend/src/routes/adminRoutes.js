@@ -119,11 +119,14 @@ router.get('/departments', adminController.getDepartments);
 router.post('/departments', adminController.createDepartment);
 router.put('/departments/:id', adminController.updateDepartment);
 router.delete('/departments/:id', adminController.deleteDepartment);
+router.put('/departments/:id/active', adminController.setDepartmentActive);   // vô hiệu hoá / kích hoạt lại khoa
 
 // Doctor management (Requirements 17.1-17.7)
 router.get('/doctors', adminController.getDoctors);
 router.post('/doctors', adminController.createDoctor);
 router.put('/doctors/:id', adminController.updateDoctor);
+router.delete('/doctors/:id', adminController.deleteDoctor);                  // chặn khi còn lịch hẹn / ca trực
+router.put('/doctors/:id/active', adminController.setDoctorActive);           // vô hiệu hoá / kích hoạt lại bác sĩ
 
 // Audit logs and security monitoring
 router.get('/audit-logs', adminController.getAuditLogs);

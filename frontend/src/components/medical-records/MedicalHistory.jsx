@@ -99,7 +99,7 @@ const MedicalHistory = ({ onViewDetails }) => {
           </div>
           <div className="empty-state">
             <div className="empty-icon"><Icon name="file" size="1em" className="ic-inline" /></div>
-            <h3>Chưa có hồ sơ y tế</h3>
+            <h3>Chưa có lịch sử khám bệnh</h3>
             <p>Bạn chưa có lịch sử khám bệnh nào được hoàn thành.</p>
           </div>
         </div>

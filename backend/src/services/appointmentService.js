@@ -37,10 +37,22 @@ class AppointmentService {
    * @returns {Promise<null|{code: string, message: string, reason?: string}>}
    */
   async getDayBlock(doctorId, date, conn = db.pool) {
+    // a deactivated doctor / department takes no new bookings (UC Quản lý danh mục khoa, bác sĩ)
+    const [[active]] = await conn.execute(
+      `SELECT d.is_active AS doctor_active, dep.is_active AS department_active
+       FROM doctors d LEFT JOIN departments dep ON dep.id = d.department_id WHERE d.id = ?`,
+      [doctorId]
+    ).catch((e) => (e.code === 'ER_BAD_FIELD_ERROR' ? [[null]] : Promise.reject(e)));
+    if (active && Number(active.doctor_active) === 0) {
+      return { code: 'DOCTOR_INACTIVE', message: 'Bác sĩ này hiện không nhận lịch khám. Vui lòng chọn bác sĩ khác.' };
+    }
+    if (active && active.department_active !== null && Number(active.department_active) === 0) {
+      return { code: 'DEPARTMENT_INACTIVE', message: 'Chuyên khoa này đang tạm ngừng nhận lịch khám. Vui lòng chọn chuyên khoa khác.' };
+    }
     if (isClinicClosed(date)) {
       return {
         code: 'CLINIC_CLOSED',
-        message: `Phòng khám nghỉ ${WEEKDAY_NAMES[weekdayOf(date)]}. Vui lòng chọn ngày khác.`
+        message: `Bệnh viện nghỉ ${WEEKDAY_NAMES[weekdayOf(date)]}. Vui lòng chọn ngày khác.`
       };
     }
     const [leaves] = await conn.execute(

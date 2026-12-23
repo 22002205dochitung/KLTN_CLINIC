@@ -101,7 +101,7 @@ const PatientProfileCard = ({ patient, records = [], prescriptions = [], loading
       {tab === 'history' && (
         <div role="tabpanel">
           {loading ? <p className="ppc-empty">Đang tải…</p> : records.length === 0 ? (
-            <p className="ppc-empty">{self ? 'Bạn chưa có lần khám nào.' : 'Bệnh nhân chưa có lần khám nào.'}</p>
+            <p className="ppc-empty">{self ? 'Chưa có lịch sử khám bệnh.' : 'Đây là lần khám đầu tiên của bệnh nhân.'}</p>
           ) : (
             <div className="ppc-table-wrap">
               <table className="ppc-table">
@@ -153,7 +153,7 @@ const PatientProfileCard = ({ patient, records = [], prescriptions = [], loading
       {tab === 'rx' && (
         <div role="tabpanel">
           {loading ? <p className="ppc-empty">Đang tải…</p> : visits.length === 0 ? (
-            <p className="ppc-empty">{self ? 'Bạn chưa có đơn thuốc nào.' : 'Bệnh nhân chưa có đơn thuốc nào.'}</p>
+            <p className="ppc-empty">{self ? 'Chưa có đơn thuốc.' : 'Bệnh nhân chưa có đơn thuốc nào.'}</p>
           ) : visits.map((v) => (
             <div className="ppc-rx" key={v.id}>
               <div className="ppc-rx-head">

@@ -188,11 +188,12 @@ app.use('/api/doctors', doctorDirectoryRoutes);         // Public doctor / speci
 app.use('/api/prescription-templates', prescriptionTemplatesRoutes); // Doctor's saved prescriptions (đơn thuốc mẫu)
 app.use('/api/insurance-discounts', insuranceDiscountRoutes); // BHYT chi trả % theo tuổi
 app.use('/api/ai-booking', aiBookingRoutes);                  // Trợ lý AI đặt lịch (chatbot)
+app.use('/api/push', require('./routes/pushRoutes'));         // Thông báo đẩy khi gần tới lượt (Web Push)
 
 // Legacy departments endpoint (consider moving to appointmentRoutes)
 app.get('/api/departments', async (req, res) => {
     try {
-        const [results] = await dbPool.query('SELECT * FROM departments');
+        const [results] = await dbPool.query('SELECT * FROM departments WHERE is_active = 1');
         res.json({
             success: true,
             departments: results
@@ -313,4 +314,6 @@ app.listen(PORT, () => {
     require('./jobs/sepayPollJob').startSepayPollJob();
     // consulting rooms: call the next patient in by themselves when their slot starts (every 15 s)
     require('./jobs/autoCallJob').startAutoCallJob();
+    // web push: "sắp đến lượt" / "đến lượt bạn" even when the app is closed (every 15 s)
+    require('./jobs/queuePushJob').startQueuePushJob();
 });
